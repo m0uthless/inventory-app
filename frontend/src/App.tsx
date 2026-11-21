@@ -15,6 +15,7 @@ const Sites = lazy(() => import('./pages/Sites'))
 const Contacts = lazy(() => import('./pages/Contacts'))
 const Inventory = lazy(() => import('./pages/Inventory'))
 const Monitor = lazy(() => import('./pages/Monitor'))
+const Devices = lazy(() => import('./pages/Devices'))
 const Audit = lazy(() => import('./pages/Audit'))
 const Maintenance = lazy(() => import('./pages/Maintenance'))
 const MaintenancePlans = lazy(() => import('./pages/MaintenancePlans'))
@@ -112,6 +113,10 @@ const router = createBrowserRouter([
       {
         path: 'monitors',
         element: <RequirePerm perm="inventory.view_monitor">{lazyEl(<Monitor />)}</RequirePerm>,
+      },
+      {
+        path: 'devices',
+        element: <RequirePerm perm="device.view_device">{lazyEl(<Devices />)}</RequirePerm>,
       },
 
       {

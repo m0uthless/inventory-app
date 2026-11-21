@@ -67,6 +67,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'Siti', path: '/sites', icon: <CampoIcon name="pin" />, perm: 'crm.view_site' },
       { label: 'Contatti', path: '/contacts', icon: <CampoIcon name="users" />, perm: 'crm.view_contact' },
       { label: 'Monitor', path: '/monitors', icon: <CampoIcon name="monitor" />, perm: 'inventory.view_monitor' },
+      { label: 'Device', path: '/devices', icon: <CampoIcon name="activity" />, perm: 'device.view_device' },
     ],
   },
   {
@@ -133,6 +134,7 @@ const ROUTE_TITLES: Array<[prefix: string, title: string]> = [
   ['/contacts', 'Contatti'],
   ['/inventory', 'Inventari'],
   ['/monitors', 'Monitor'],
+  ['/devices', 'Device'],
   ['/maintenance', 'Manutenzione'],
   ['/issues', 'Issue'],
   ['/tasks', 'Task di area'],

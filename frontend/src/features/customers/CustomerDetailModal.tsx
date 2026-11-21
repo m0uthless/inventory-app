@@ -159,9 +159,9 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
   const scrollTo = (id: string) => document.getElementById(`cust-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const stat = (id: string, n: number | null, one: string, many: string, warn?: string) => <BandStat key={id} n={n} one={one} many={many} warn={warn} onClick={() => scrollTo(id)} />
 
-  const [editingDevice, setEditingDevice] = React.useState<DeviceListItem | null>(null)
+  const [addingDevice, setAddingDevice] = React.useState(false)
   // Con ‹ › la finestra resta aperta (niente nuova animazione): lo stato locale riparte col nuovo cliente.
-  React.useEffect(() => { setMenu(null); setSecret(null); setEditingDevice(null); setEditing(false) }, [d.id])
+  React.useEffect(() => { setMenu(null); setSecret(null); setAddingDevice(false); setEditing(false) }, [d.id])
 
   const siteStats = React.useMemo(() => {
     const inv = new Map<number, number>(); (invs ?? []).forEach((i) => { if (i.site) inv.set(i.site, (inv.get(i.site) ?? 0) + 1) })
@@ -252,15 +252,18 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
 
           <Anchor id="cust-inv"><InventoriesSection invs={invs} go={go} emptyText="Nessun inventario per questo cliente." onOpen={(i) => openRec({ kind: 'inventory', id: i.id, label: i.name || i.hostname || `Inventario #${i.id}` })} resetKey={d.id} /></Anchor>
 
-          {p.showDevices && devices && devices.length ? (
-            <RecordSection title={<>Device<SectionCount n={devices.length} /></>} hint="Gestiti dal Portal; da qui si modificano i campi base.">
-              <RecordRows>
-                {devices.map((dv) => (
-                  <RecordRow key={dv.id} title={deviceLabel(dv)}
-                    sub={[dv.site_display_name || dv.site_name, dv.inventario ? `Inv. ${dv.inventario}` : null].filter(Boolean).join(' · ') || undefined}
-                    end={dv.status_name ?? undefined} onClick={p.canEditDevices ? () => setEditingDevice(dv) : undefined} />
-                ))}
-              </RecordRows>
+          {p.showDevices && devices ? (
+            <RecordSection title={<>Device<SectionCount n={devices.length} /></>} hint="I device seguiti da un vendor dell'elenco «Vendor»."
+              end={p.canEditDevices && !deleted ? <Button size="small" onClick={() => setAddingDevice(true)}>Aggiungi device</Button> : undefined}>
+              {devices.length ? (
+                <RecordRows>
+                  {devices.map((dv) => (
+                    <RecordRow key={dv.id} title={deviceLabel(dv)}
+                      sub={[dv.vendor, dv.site_display_name || dv.site_name, dv.reparto].filter(Boolean).join(' · ') || undefined}
+                      end={dv.status_name ?? undefined} onClick={() => go(`/devices${buildQuery({ open: dv.id })}`)} />
+                  ))}
+                </RecordRows>
+              ) : <RecordEmpty>Nessun device seguito per questo cliente.</RecordEmpty>}
             </RecordSection>
           ) : null}
 
@@ -357,8 +360,8 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
         </Box>
       </Box>
 
-      {editingDevice ? (
-        <DeviceDialog open customerId={d.id} device={editingDevice} onClose={() => setEditingDevice(null)} onSaved={() => { setEditingDevice(null); setDevReload((n) => n + 1) }} />
+      {addingDevice ? (
+        <DeviceDialog open customerId={d.id} onClose={() => setAddingDevice(false)} onSaved={() => { setAddingDevice(false); setDevReload((n) => n + 1) }} />
       ) : null}
     </RecordModal>
   )

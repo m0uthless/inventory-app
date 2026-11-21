@@ -26,6 +26,7 @@ import {
 import { fetchAll } from '../../api/fetchAll'
 
 type SiteOption = { id: number; name?: string | null; display_name?: string | null }
+type CustomerOption = { id: number; name: string; display_name?: string | null }
 
 const asId = (v: unknown): number | '' => {
   const s = String(v ?? '')
@@ -34,7 +35,8 @@ const asId = (v: unknown): number | '' => {
 
 export type DeviceDialogProps = {
   open: boolean
-  customerId: number
+  /** Cliente del device; se manca (pagina Device) il cliente si sceglie nel modulo. */
+  customerId?: number | null
   /** Se presente il dialog è in modifica (PATCH), altrimenti in creazione (POST). */
   device?: Pick<DeviceListItem, 'id'> | null
   onClose: () => void
@@ -46,7 +48,7 @@ export type DeviceDialogProps = {
  * vendor obbligatorio (senza, il device non esiste in Archie). Inventario, IP,
  * AE Title e i flag VLAN/DoseSR/WiFi/RIS-PACS restano gestiti dal Portal.
  */
-export default function DeviceDialog({ open, customerId, device, onClose, onSaved }: DeviceDialogProps) {
+export default function DeviceDialog({ open, customerId: fixedCustomer = null, device, onClose, onSaved }: DeviceDialogProps) {
   const toast = useToast()
   const mode: 'create' | 'edit' = device ? 'edit' : 'create'
   const deviceId = device?.id ?? null
@@ -61,6 +63,15 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
   const [statuses, setStatuses] = React.useState<DeviceLookup[]>([])
   const [manufacturers, setManufacturers] = React.useState<DeviceLookup[]>([])
   const [vendors, setVendors] = React.useState<string[]>([])
+  const [customers, setCustomers] = React.useState<CustomerOption[]>([])
+  const [pickedCustomer, setPickedCustomer] = React.useState<number | ''>('')
+  const customerId = fixedCustomer ?? (pickedCustomer === '' ? null : pickedCustomer)
+
+  React.useEffect(() => {
+    if (!open || fixedCustomer != null) return
+    setPickedCustomer('')
+    fetchAll<CustomerOption>('/customers/', { ordering: 'name' }).then(setCustomers).catch((e) => toast.error(apiErrorToMessage(e)))
+  }, [open, fixedCustomer, toast])
 
   React.useEffect(() => {
     if (!open) return
@@ -70,7 +81,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
     setLoading(true)
 
     const lookups = Promise.all([
-      fetchAll<SiteOption>('/sites/', { customer: customerId, ordering: 'name' }),
+      customerId != null ? fetchAll<SiteOption>('/sites/', { customer: customerId, ordering: 'name' }) : Promise.resolve([] as SiteOption[]),
       fetchAll<DeviceLookup>('/device-types/'),
       fetchAll<DeviceLookup>('/device-statuses/'),
       fetchAll<DeviceLookup>('/device-manufacturers/'),
@@ -107,6 +118,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
   const save = async () => {
     if (saving) return
     const missing: Record<string, string> = {}
+    if (customerId == null) missing.customer = 'Scegli il cliente.'
     if (form.site === '') missing.site = 'Campo obbligatorio.'
     if (form.type === '') missing.type = 'Campo obbligatorio.'
     if (form.status === '') missing.status = 'Campo obbligatorio.'
@@ -118,7 +130,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
 
     setSaving(true)
     setErrors({})
-    const payload = buildDevicePayload(form, mode, customerId)
+    const payload = buildDevicePayload(form, mode, customerId as number)
     try {
       const res =
         mode === 'create'
@@ -178,7 +190,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
     <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>{mode === 'create' ? 'Nuovo device' : 'Modifica device'}</DialogTitle>
       <DialogContent dividers>
-        {errors._error || errors.non_field_errors || errors.customer ? (
+        {errors._error || errors.non_field_errors || (errors.customer && fixedCustomer != null) ? (
           <Typography variant="body2" color="error" sx={{ mb: 1 }}>
             {errors._error || errors.non_field_errors || errors.customer}
           </Typography>
@@ -187,6 +199,12 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
           Numero di inventario, IP, AE Title, VLAN, WiFi e RIS/PACS si gestiscono dal Portal.
         </Alert>
         <Stack spacing={1.5}>
+          {fixedCustomer == null && mode === 'create' ? (
+            <TextField select size="small" fullWidth required label="Cliente" data-testid="dev-customer" value={pickedCustomer}
+              onChange={(e) => { setPickedCustomer(asId(e.target.value)); set('site', '') }} error={Boolean(errors.customer)} helperText={errors.customer || ''}>
+              {customers.map((c) => <MenuItem key={c.id} value={c.id}>{c.display_name || c.name}</MenuItem>)}
+            </TextField>
+          ) : null}
           {selectField(
             'site',
             'Sito',
