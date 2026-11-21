@@ -9,19 +9,25 @@ const form: DeviceBaseForm = {
   manufacturer: 4,
   model: 'Model X',
   serial_number: 'SN-1',
-  inventario: 'INV-9',
   note: 'nota',
+  vendor: 'Philips',
+  reparto: 'Radiologia',
+  room: 'Sala 2',
+  location: 'Piano terra',
 }
 
 describe('buildDevicePayload', () => {
-  it('create: include customer e solo i campi base, esclude ip/wifi/reparto', () => {
+  it('create: include customer e i campi di Archie, esclude ip/wifi/inventario', () => {
     const payload = buildDevicePayload(
-      { ...form, ip: '1.2.3.4', wifi: true, reparto: 'Radiologia' } as unknown as DeviceBaseForm,
+      { ...form, ip: '1.2.3.4', wifi: true, inventario: 'INV-1' } as unknown as DeviceBaseForm,
       'create',
       7,
     )
     expect(Object.keys(payload).sort()).toEqual(['customer', ...DEVICE_BASE_FIELDS].sort())
     expect(payload.customer).toBe(7)
+    expect(payload).toMatchObject({ vendor: 'Philips', reparto: 'Radiologia', room: 'Sala 2', location: 'Piano terra' })
+    expect(payload).not.toHaveProperty('inventario')
+    expect(payload).not.toHaveProperty('ip')
   })
 
   it('edit: niente customer', () => {

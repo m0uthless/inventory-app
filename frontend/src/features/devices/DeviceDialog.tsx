@@ -42,9 +42,9 @@ export type DeviceDialogProps = {
 }
 
 /**
- * Creazione/modifica di un device da Archie — SOLO campi base
- * (vedi DEVICE_BASE_FIELDS). IP, AE Title, reparto, stanza, posizione, flag
- * VLAN/DoseSR/WiFi/RIS-PACS restano gestiti dal Portal e non vengono inviati.
+ * Creazione/modifica di un device da Archie: i campi di DEVICE_BASE_FIELDS, con il
+ * vendor obbligatorio (senza, il device non esiste in Archie). Inventario, IP,
+ * AE Title e i flag VLAN/DoseSR/WiFi/RIS-PACS restano gestiti dal Portal.
  */
 export default function DeviceDialog({ open, customerId, device, onClose, onSaved }: DeviceDialogProps) {
   const toast = useToast()
@@ -60,6 +60,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
   const [types, setTypes] = React.useState<DeviceLookup[]>([])
   const [statuses, setStatuses] = React.useState<DeviceLookup[]>([])
   const [manufacturers, setManufacturers] = React.useState<DeviceLookup[]>([])
+  const [vendors, setVendors] = React.useState<string[]>([])
 
   React.useEffect(() => {
     if (!open) return
@@ -73,12 +74,14 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
       fetchAll<DeviceLookup>('/device-types/'),
       fetchAll<DeviceLookup>('/device-statuses/'),
       fetchAll<DeviceLookup>('/device-manufacturers/'),
-    ]).then(([s, t, st, m]) => {
+      api.get<string[]>('/vendors/').then((r) => (Array.isArray(r.data) ? r.data : [])),
+    ]).then(([s, t, st, m, v]) => {
       if (cancelled) return
       setSites(s)
       setTypes(t)
       setStatuses(st)
       setManufacturers(m)
+      setVendors(v)
     })
 
     const detail =
@@ -107,6 +110,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
     if (form.site === '') missing.site = 'Campo obbligatorio.'
     if (form.type === '') missing.type = 'Campo obbligatorio.'
     if (form.status === '') missing.status = 'Campo obbligatorio.'
+    if (!form.vendor.trim()) missing.vendor = 'Scegli il vendor.'
     if (Object.keys(missing).length) {
       setErrors(missing)
       return
@@ -150,6 +154,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
       fullWidth
       required={required}
       label={label}
+      data-testid={`dev-${key}`}
       value={form[key]}
       onChange={(e) => set(key, asId(e.target.value))}
       error={Boolean(errors[key])}
@@ -179,8 +184,7 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
           </Typography>
         ) : null}
         <Alert severity="info" sx={{ mb: 2, fontSize: 13 }}>
-          Da Archie si gestiscono solo i dati anagrafici del device. IP, AE Title, reparto, WiFi e RIS/PACS si
-          gestiscono dal Portal.
+          Numero di inventario, IP, AE Title, VLAN, WiFi e RIS/PACS si gestiscono dal Portal.
         </Alert>
         <Stack spacing={1.5}>
           {selectField(
@@ -189,6 +193,25 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
             sites.map((s) => ({ id: s.id, label: s.display_name || s.name || `Sito #${s.id}` })),
             true,
           )}
+          <TextField
+            select
+            size="small"
+            fullWidth
+            required
+            label="Vendor"
+            data-testid="dev-vendor"
+            value={form.vendor}
+            onChange={(e) => set('vendor', e.target.value)}
+            error={Boolean(errors.vendor)}
+            helperText={errors.vendor || 'Chi segue il device: senza vendor il device non compare in Archie.'}
+            disabled={loading}
+          >
+            {[...vendors, ...(form.vendor && !vendors.includes(form.vendor) ? [form.vendor] : [])].map((v) => (
+              <MenuItem key={v} value={v}>
+                {vendors.includes(v) ? v : `${v} (non più nell'elenco)`}
+              </MenuItem>
+            ))}
+          </TextField>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
             {selectField('type', 'Tipo', types.map((t) => ({ id: t.id, label: t.name })), true)}
             {selectField('status', 'Stato', statuses.map((t) => ({ id: t.id, label: t.name })), true)}
@@ -217,16 +240,21 @@ export default function DeviceDialog({ open, customerId, device, onClose, onSave
               helperText={errors.serial_number || ''}
               disabled={loading}
             />
-            <TextField
-              size="small"
-              fullWidth
-              label="Inventario"
-              value={form.inventario}
-              onChange={(e) => set('inventario', e.target.value)}
-              error={Boolean(errors.inventario)}
-              helperText={errors.inventario || ''}
-              disabled={loading}
-            />
+          </Stack>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+            {(['reparto', 'room', 'location'] as const).map((k) => (
+              <TextField
+                key={k}
+                size="small"
+                fullWidth
+                label={{ reparto: 'Reparto', room: 'Stanza/Sala', location: 'Posizione' }[k]}
+                value={form[k]}
+                onChange={(e) => set(k, e.target.value)}
+                error={Boolean(errors[k])}
+                helperText={errors[k] || ''}
+                disabled={loading}
+              />
+            ))}
           </Stack>
           <TextField
             size="small"
