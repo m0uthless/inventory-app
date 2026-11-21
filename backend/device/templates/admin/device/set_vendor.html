@@ -1,0 +1,14 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<form method="post">{% csrf_token %}
+  <p>Vendor da impostare su {{ devices|length }} device:</p>
+  <ul>{% for d in devices %}<li>{{ d }}{% if d.vendor %} — oggi «{{ d.vendor }}»{% endif %}<input type="hidden" name="{{ action_checkbox_name }}" value="{{ d.pk }}"></li>{% endfor %}</ul>
+  <p><select name="vendor" required>
+    <option value="">—</option>
+    {% for v in vendors %}<option value="{{ v }}">{{ v }}</option>{% endfor %}
+  </select></p>
+  <input type="hidden" name="action" value="set_vendor">
+  <input type="hidden" name="apply" value="1">
+  <input type="submit" value="Imposta">
+</form>
+{% endblock %}
