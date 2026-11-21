@@ -4,12 +4,13 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import MailOutlineRoundedIcon from '@mui/icons-material/MailOutlineRounded'
 import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined'
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
+import StorefrontOutlinedIcon from '@mui/icons-material/StorefrontOutlined'
 import { apiErrorToMessage } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { appSettingsApi, settingValues, type AppSettingsData, type SettingValue } from '../features/settings/appSettingsApi'
+import { appSettingsApi, parseLines, settingValues, type AppSettingsData, type SettingValue } from '../features/settings/appSettingsApi'
 import { parseEmails } from '../features/settings/emails'
 import { PageHead } from '../ui/campo'
 import NotFound from './NotFound'
@@ -18,7 +19,8 @@ const EMAILS = 'contracts.reminder_emails'
 const DEFAULT_DAYS = 'contracts.reminder_default_days'
 const EVERY = 'contracts.reminder_every_days'
 const M_EMAILS = 'maintenance.office_emails'
-const EMAIL_KEYS = [EMAILS, M_EMAILS]
+const VENDORS = 'general.vendors'
+const TEXT_KEYS = [EMAILS, M_EMAILS, VENDORS]
 const navSx = { justifyContent: 'flex-start', gap: 1, height: 34, px: 1.25, borderRadius: '8px', fontSize: 13, fontWeight: 600, '&:hover': { bgcolor: 'archie.surface2' } } as const
 const LEADS = [30, 60, 90, 180]
 const card = { bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '10px' } as const
@@ -47,6 +49,8 @@ function AppSettingsPage() {
   const emails = parseEmails(String(draft[EMAILS] ?? ''))
   const mEmails = parseEmails(String(draft[M_EMAILS] ?? ''))
   const savedEmails = parseEmails(String(saved[EMAILS] ?? '')).list
+  const vendors = parseLines(String(draft[VENDORS] ?? ''))
+  const vendorsBad = vendors.length === 0
   const every = Number(draft[EVERY])
   const everyBad = !Number.isInteger(every) || every < 1 || every > 60
   const set = (k: string, v: SettingValue) => setDraft((d) => ({ ...d, [k]: v }))
@@ -54,7 +58,7 @@ function AppSettingsPage() {
   const save = async () => {
     setSaving(true)
     try {
-      const body = Object.fromEntries(changed.map((k) => [k, EMAIL_KEYS.includes(k) ? String(draft[k]) : Number(draft[k])]))
+      const body = Object.fromEntries(changed.map((k) => [k, TEXT_KEYS.includes(k) ? String(draft[k]) : Number(draft[k])]))
       const d = await appSettingsApi.patch(body)
       setData(d); setDraft(settingValues(d))
       toast.success('Impostazioni salvate')
@@ -81,6 +85,9 @@ function AppSettingsPage() {
       {!data ? <CircularProgress size={22} /> : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0,1fr)', md: '220px minmax(0, 720px)' }, gap: 2.5, alignItems: 'start' }}>
           <Box component="nav" aria-label="Sezioni" sx={{ display: 'grid', gap: 0.5 }}>
+            <ButtonBase onClick={() => document.getElementById('set-general')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} sx={navSx}>
+              <StorefrontOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />Anagrafiche
+            </ButtonBase>
             <ButtonBase onClick={() => document.getElementById('set-contracts')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} sx={navSx}>
               <DescriptionOutlinedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />Contratti
             </ButtonBase>
@@ -90,6 +97,26 @@ function AppSettingsPage() {
           </Box>
 
           <Box sx={{ display: 'grid', gap: 2.5 }}>
+          <Box component="section" aria-labelledby="set-general" sx={{ ...card, p: { xs: 2, sm: 2.5 }, display: 'grid', gap: 2.25, scrollMarginTop: 16 }}>
+            <Box>
+              <Typography id="set-general" component="h2" sx={{ fontSize: 16, fontWeight: 650 }}>Elenco dei vendor</Typography>
+              <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.5, mt: 0.5 }}>
+                Le società tra cui si sceglie la Società di un contratto. Togliere una voce non la toglie dai contratti che già la usano.
+              </Typography>
+            </Box>
+            <Box sx={{ display: 'grid', gap: 0.75 }}>
+              <TextField label="Vendor" multiline minRows={3} value={String(draft[VENDORS] ?? '')} onChange={(e) => set(VENDORS, e.target.value)} error={vendorsBad} />
+              <Typography sx={{ ...help, color: vendorsBad ? 'error.main' : 'text.secondary', fontWeight: vendorsBad ? 600 : 400 }} role={vendorsBad ? 'alert' : undefined}>
+                {vendorsBad ? 'Serve almeno una voce.' : 'Una voce per riga, al massimo 50.'}
+              </Typography>
+              {vendors.length ? (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+                  {vendors.map((v) => <Chip key={v} size="small" label={v} />)}
+                </Box>
+              ) : null}
+            </Box>
+          </Box>
+
           <Box component="section" aria-labelledby="set-contracts" sx={{ ...card, p: { xs: 2, sm: 2.5 }, display: 'grid', gap: 2.25, scrollMarginTop: 16 }}>
             <Box>
               <Typography id="set-contracts" component="h2" sx={{ fontSize: 16, fontWeight: 650 }}>Promemoria di rinnovo</Typography>
@@ -180,7 +207,7 @@ function AppSettingsPage() {
           <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{changed.length} {changed.length === 1 ? 'modifica da salvare' : 'modifiche da salvare'}</Typography>
           <Box sx={{ flex: 1 }} />
           <Button onClick={() => setDraft(saved)} disabled={saving}>Annulla</Button>
-          <Button variant="contained" onClick={() => void save()} disabled={saving || emails.invalid.length > 0 || mEmails.invalid.length > 0 || everyBad}>Salva</Button>
+          <Button variant="contained" onClick={() => void save()} disabled={saving || emails.invalid.length > 0 || mEmails.invalid.length > 0 || everyBad || vendorsBad}>Salva</Button>
         </Box>
       ) : null}
     </Box>

@@ -14,8 +14,10 @@ vi.mock('@shared/api/client', () => ({ api }))
 vi.mock('@shared/ui/toast', () => ({ useToast: () => toast }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ me: { id: 1, is_superuser: false }, loading: false, hasPerm: (p: string) => auth.allowed && p === 'core.manage_app_settings' }) }))
 
-const data = (emails = 'contratti@biotron.it; amministrazione@biotron.it', days = 90, every = 10) => ({
-  sections: [{ key: 'contracts', label: 'Contratti', settings: [
+const data = (emails = 'contratti@biotron.it; amministrazione@biotron.it', days = 90, every = 10, vendors = ['Biotron', 'Philips', 'Medical Imaging']) => ({
+  sections: [{ key: 'general', label: 'Anagrafiche', settings: [
+    { key: 'general.vendors', label: 'Vendor', kind: 'lines', value: vendors, default: ['Biotron', 'Philips', 'Medical Imaging'], min: null, max: 50 },
+  ] }, { key: 'contracts', label: 'Contratti', settings: [
     { key: 'contracts.reminder_emails', label: "Indirizzi dell'ufficio", kind: 'emails', value: emails, default: '', min: null, max: null },
     { key: 'contracts.reminder_default_days', label: 'Avviso predefinito per i nuovi contratti', kind: 'int', value: days, default: 90, min: 1, max: 365 },
     { key: 'contracts.reminder_every_days', label: 'Ripeti il promemoria ogni', kind: 'int', value: every, default: 10, min: 1, max: 60 },
@@ -92,6 +94,33 @@ describe('Impostazioni di Archie', () => {
   it('Manutenzione: un indirizzo non valido blocca il salvataggio', async () => {
     show()
     fireEvent.change(await screen.findByLabelText('Indirizzi per le scadenze'), { target: { value: 'non-una-email' } })
+    expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled()
+  })
+
+  it('Anagrafiche: l\'elenco Vendor una voce per riga, con le etichette', async () => {
+    show()
+    const box = await screen.findByLabelText('Vendor')
+    expect(box).toHaveValue('Biotron\nPhilips\nMedical Imaging')
+    expect(screen.getByRole('button', { name: /Anagrafiche/ })).toBeInTheDocument()
+    expect(screen.getByText('Medical Imaging')).toBeInTheDocument()
+  })
+
+  it('Anagrafiche: salva l\'elenco come testo e mostra le voci normalizzate', async () => {
+    api.patch.mockResolvedValue({ data: data(undefined, 90, 10, ['Biotron', 'Philips']) })
+    show()
+    const box = await screen.findByLabelText('Vendor')
+    fireEvent.change(box, { target: { value: 'Biotron\nPhilips\nphilips\n' } })
+    expect(screen.getAllByText('Philips')).toHaveLength(1)
+    expect(screen.getByText('1 modifica da salvare')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/app-settings/', { 'general.vendors': 'Biotron\nPhilips\nphilips\n' }))
+  })
+
+  it('Anagrafiche: elenco vuoto blocca il salvataggio', async () => {
+    show()
+    const box = await screen.findByLabelText('Vendor')
+    fireEvent.change(box, { target: { value: '  \n' } })
+    expect(screen.getByText('Serve almeno una voce.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled()
   })
 })
