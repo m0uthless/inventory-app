@@ -7,12 +7,16 @@ il versionamento segue [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Added
+
+- Device in Archie: nuova pagina Device (Anagrafiche) con la finestra del device, e «Aggiungi device» nella finestra del cliente, anche per i clienti senza Portal. In Archie compaiono solo i device seguiti, cioè con il **vendor** uguale a una voce dell'elenco «Vendor» delle Impostazioni (nuovo campo `vendor`, obbligatorio creando un device da Archie); gli altri, e quelli con un vendor tolto dall'elenco, per Archie non esistono. Da Archie si modificano identità, vendor, reparto, stanza e posizione; numero di inventario, IP, AE title, VLAN, WiFi, RIS/PACS e DoseSR si vedono in sola lettura e restano del Portal, che non vede né scrive il vendor. Il vendor dei device già presenti dal Portal si assegna dall'admin di Django (colonna modificabile, filtri «Senza vendor» / «Fuori elenco», azioni «Imposta vendor…» e «Togli il vendor»), con ogni cambio nell'Audit. Nei contratti si collegano solo device seguiti; filtro `GET /api/contracts/?device=<id>`. Migrazione `device.0011`.
+
 ### Changed
 
 - Il vendor (Biotron, Philips, Medical Imaging…) non è più un dato del cliente: spariscono dall'elenco Clienti la colonna, il filtro e la tessera «Per vendor», dalla finestra del cliente il campo e l'etichetta in testata, dal Site Repository il pallino accanto al cliente, dall'export Excel la colonna «Cliente stato»; l'import clienti da CSV ignora le colonne `status`. Tolto il lookup con l'API `/api/customer-statuses/`. Il vendor andrà sugli inventari e sui device, in un lavoro successivo. Migrazioni `crm.0012`, `core.0053`.
 - Contratti, Società: si sceglie dall'elenco «Vendor» delle Impostazioni di Archie (nuova sezione «Anagrafiche», una voce per riga, letto da tutti gli utenti di Archie con `GET /api/vendors/`), è obbligatoria e non viene più proposta dal cliente. Una società tolta dall'elenco resta sui contratti che già l'hanno. Nell'API `company` è il nome (tolto `company_label`, filtro `?company=<nome>`). Migrazioni `contracts.0005`, che copia la Società dei contratti esistenti, e `contracts.0006`, che corregge il vecchio refuso «Medial Imaging» in «Medical Imaging».
 
-**Dopo il deploy**: lanciare `migrate`; controllare l'elenco in «Impostazioni di Archie › Anagrafiche» (parte con Biotron, Philips, Medical Imaging; i contratti conservano la loro Società anche se non è nell'elenco); controllare le Società rimaste fuori dall'elenco (per esempio «Dismesso», ereditata dal vendor del cliente) con il filtro Società dei Contratti e correggerle a mano. Le migrazioni non si annullano: per tornare indietro serve il backup del database.
+**Dopo il deploy**: lanciare `migrate`; controllare l'elenco in «Impostazioni di Archie › Anagrafiche» (parte con Biotron, Philips, Medical Imaging; i contratti conservano la loro Società anche se non è nell'elenco); controllare le Società rimaste fuori dall'elenco (per esempio «Dismesso», ereditata dal vendor del cliente) con il filtro Società dei Contratti e correggerle a mano. Le migrazioni non si annullano: per tornare indietro serve il backup del database. Per i device: dall'admin di Django assegnare il vendor ai device del Portal seguiti da Biotron (finché non lo hanno, in Archie non se ne vede nessuno) e controllare che i gruppi dei tecnici abbiano i permessi su Device (vedere, creare, modificare).
 
 ## [1.2.0] - 2026-11-21
 

@@ -9978,6 +9978,7 @@ export interface components {
       rispacs?: boolean
       /** DoseSR */
       dose?: boolean
+      vendor?: string
       note?: string | null
       /** Posizione */
       location?: string | null
@@ -10027,6 +10028,7 @@ export interface components {
       rispacs?: boolean
       /** DoseSR */
       dose?: boolean
+      vendor?: string
       /** Format: date-time */
       readonly updated_at: string
       /** Format: date-time */
@@ -11784,6 +11786,7 @@ export interface components {
       rispacs?: boolean
       /** DoseSR */
       dose?: boolean
+      vendor?: string
       note?: string | null
       /** Posizione */
       location?: string | null
@@ -15900,6 +15903,7 @@ export interface operations {
          */
         contract_type?: 'altro' | 'assistenza' | 'licenza' | 'noleggio'
         customer?: number
+        device?: number
         /**
          * @description * `ok` - ok
          *     * `renew` - renew
@@ -18091,6 +18095,7 @@ export interface operations {
         site?: number
         status?: number
         type?: number
+        vendor?: string
         vlan?: boolean
         wifi?: boolean
       }
