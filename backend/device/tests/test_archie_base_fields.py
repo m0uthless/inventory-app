@@ -93,7 +93,7 @@ def test_patch_base_fields_preserves_portal_fields():
     user = _internal_user(perms=["view_device", "change_device"])
     dev = Device.objects.create(
         customer=customer, site=site, type=dtype, status=dstatus,
-        model="X1", ip="10.0.0.5", wifi=True, reparto="RX",
+        model="X1", ip="10.0.0.5", wifi=True, reparto="RX", vendor="Biotron",
     )
     resp = _client(user).patch(f"/api/devices/{dev.id}/", {"model": "X2"}, format="json")
     assert resp.status_code == 200, resp.data

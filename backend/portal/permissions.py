@@ -147,6 +147,21 @@ def _bypasses_portal_scope(request) -> bool:
     return ambito != "portal"
 
 
+def is_archie_context(request) -> bool:
+    """True se la request arriva da Archie: utente con accesso ad Archie (o
+    superuser) e sessione NON aperta con ambito "portal". Si guarda l'ambito e
+    non `_bypasses_portal_scope`, perché un superuser che lavora dal Portal deve
+    restare in contesto Portal (spec Device in Archie, 2026-11-21)."""
+    user = getattr(request, "user", None)
+    if not user or not getattr(user, "is_authenticated", False):
+        return False
+    if not (getattr(user, "is_superuser", False) or _can_access_archie(user)):
+        return False
+    session = getattr(request, "session", None)
+    ambito = session.get(SESSION_AMBITO_KEY) if session is not None else None
+    return ambito != "portal"
+
+
 # ─── Permission classes DRF ───────────────────────────────────────────────────
 
 class IsPortalUser(BasePermission):

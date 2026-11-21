@@ -35,6 +35,7 @@ def _wifi_detail(user):
     customer = Customer.objects.create(name='DeviceUpload')
     site = Site.objects.create(customer=customer, name='HQ', status=site_status)
     device = Device.objects.create(
+        vendor="Biotron",  # seguito: visibile anche in contesto Archie (spec 2026-11-21)
         customer=customer,
         site=site,
         type=device_type,

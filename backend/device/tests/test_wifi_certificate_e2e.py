@@ -81,6 +81,7 @@ def _make_device(user, *, suffix="a", wifi=True):
     customer = Customer.objects.create(name=f"WifiE2E_{suffix}")
     site = Site.objects.create(customer=customer, name="HQ", status=site_status)
     return Device.objects.create(
+        vendor="Biotron",  # seguito: visibile anche in contesto Archie (spec 2026-11-21)
         customer=customer, site=site, type=device_type, status=device_status,
         wifi=wifi, created_by=user, updated_by=user,
     )

@@ -40,6 +40,7 @@ def test_device_wifi_certificato_uses_protected_api_url_and_x_accel_redirect():
     customer = Customer.objects.create(name='DeviceMedia')
     site = Site.objects.create(customer=customer, name='HQ', status=site_status)
     device = Device.objects.create(
+        vendor="Biotron",  # seguito: visibile anche in contesto Archie (spec 2026-11-21)
         customer=customer,
         site=site,
         type=device_type,
