@@ -260,6 +260,16 @@ class ContractSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "devices": f"Dispositivi non appartenenti al cliente del contratto: {foreign}.",
             })
+        # Nuovi collegamenti solo a device seguiti (vendor in elenco); quelli già
+        # collegati restano anche se nel frattempo hanno perso il vendor.
+        if "devices" in attrs:
+            from core.app_settings import vendor_list
+
+            already = set(inst.devices.values_list("pk", flat=True)) if inst is not None else set()
+            vendors = vendor_list()
+            unfollowed = [d.pk for d in devices if d.pk not in already and d.vendor not in vendors]
+            if unfollowed:
+                raise serializers.ValidationError({"devices": f"Dispositivi non seguiti in Archie: {unfollowed}."})
 
         # Società: obbligatoria in creazione e scelta dall'elenco «Vendor»; una
         # voce poi tolta dall'elenco resta valida sui contratti che già l'hanno.
@@ -299,6 +309,7 @@ class ContractFilter(filters.FilterSet):
     customer = filters.NumberFilter(field_name="customer_id")
     seller   = filters.NumberFilter(field_name="seller_id")
     company  = filters.CharFilter(field_name="company")
+    device   = filters.NumberFilter(field_name="devices")
     # Contratti attivi nell'anno indicato: start_date.year <= y <= end_date.year.
     # Limitato a 1..9999 (range di datetime.date): fuori range → 400, non 500.
     year = filters.NumberFilter(method="filter_year", min_value=1, max_value=9999)

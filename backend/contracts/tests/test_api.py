@@ -59,14 +59,14 @@ def _customer(suffix="a"):
     return Customer.objects.create(name=f"ContrattiAPI_{suffix}")
 
 
-def _device(customer, suffix="a"):
+def _device(customer, suffix="a", vendor="Biotron"):
     site_status = SiteStatus.objects.get_or_create(key="contracts_api_ss", defaults={"label": "Active"})[0]
     device_status = DeviceStatus.objects.get_or_create(name="Attivo_contracts_api")[0]
     device_type = DeviceType.objects.get_or_create(name="Modalita_contracts_api")[0]
     site = Site.objects.create(customer=customer, name=f"HQ_{suffix}", status=site_status)
     return Device.objects.create(
         customer=customer, site=site, type=device_type, status=device_status,
-        model="CT 64", serial_number=f"SN-{suffix}-{uuid.uuid4().hex[:6]}",
+        model="CT 64", serial_number=f"SN-{suffix}-{uuid.uuid4().hex[:6]}", vendor=vendor,
     )
 
 
@@ -583,3 +583,36 @@ def test_legacy_portal_user_link_does_not_block_other_edits():
     # Cambiare utente ricontrolla la regola.
     other = User.objects.create_user(username=f"altro_portal_{uuid.uuid4().hex[:6]}", password="pw")
     assert client.patch(f"/api/sellers/{s.id}/", {"user": other.id}, format="json").status_code == 400
+
+
+# ─── Device seguiti (spec Device in Archie, 2026-11-21) ─────────────────────
+
+def test_contract_rejects_new_unfollowed_device():
+    customer = _customer("unf")
+    dev = _device(customer, "unf", vendor="")
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.post("/api/contracts/", _payload(customer, devices=[dev.id]), format="json")
+    assert resp.status_code == 400
+    assert resp.data["devices"] == [f"Dispositivi non seguiti in Archie: [{dev.id}]."]
+
+
+def test_contract_filter_by_device():
+    customer = _customer("flt")
+    d1, d2 = _device(customer, "f1"), _device(customer, "f2")
+    c1 = _contract(customer)
+    c1.devices.set([d1])
+    _contract(customer).devices.set([d2])
+    resp = _client(_internal_user(["view_contract"])).get(f"/api/contracts/?device={d1.id}")
+    assert [r["id"] for r in resp.data["results"]] == [c1.id]
+
+
+def test_contract_keeps_device_that_lost_vendor():
+    customer = _customer("lost")
+    dev = _device(customer, "lost")
+    contract = _contract(customer)
+    contract.devices.set([dev])
+    Device.objects.filter(pk=dev.pk).update(vendor="")
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.patch(f"/api/contracts/{contract.id}/", {"title": "Nuovo", "devices": [dev.id]}, format="json")
+    assert resp.status_code == 200, resp.data
+    assert [d["id"] for d in client.get(f"/api/contracts/{contract.id}/").data["devices_detail"]] == [dev.id]
