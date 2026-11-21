@@ -6,7 +6,7 @@ import { formatEuro } from '../purchaseorders/types'
 import { daysLabel, dShort } from './contractModel'
 import { PeriodBar } from './contractUi'
 import {
-  DURATIONS, REMINDER_PRESETS, TYPE_CARDS, addDays, endOf, invoiceCount, isIsoDate, monthsBetween, parseMoney,
+  DURATIONS, REMINDER_PRESETS, companyOptions, TYPE_CARDS, addDays, endOf, invoiceCount, isIsoDate, monthsBetween, parseMoney,
   type ContractForm, type FormErrors,
 } from './contractForm'
 import { BILLING_FREQ_OPTIONS, CONTRACT_STATUS_OPTIONS, type CustomerOption, type ExpiryState, type Seller } from './types'
@@ -138,12 +138,6 @@ export function StatusChips({ f, set }: PartProps) {
       <ChoiceChips label="Stato del contratto" value={f.status} onChange={(v) => set('status', v)} options={CONTRACT_STATUS_OPTIONS} />
     </Box>
   )
-}
-
-/** Le voci dell'elenco «Vendor», più quella del contratto se nel frattempo è stata tolta dall'elenco. */
-export function companyOptions(companies: string[], current: string): { value: string; label: string }[] {
-  const opts = companies.map((c) => ({ value: c, label: c }))
-  return current && !companies.includes(current) ? [...opts, { value: current, label: `${current} (non più nell'elenco)` }] : opts
 }
 
 export function SellerCompany({ f, set, errors, sellers, companies }: PartProps & { sellers: Seller[]; companies: string[] }) {

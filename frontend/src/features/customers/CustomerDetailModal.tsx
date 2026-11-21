@@ -8,7 +8,7 @@ import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import {
   BandChip, BandEditing, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLoader as Loader, RecordModal, RecordNotes, RecordRow, RecordRows,
-  RecordSection, RecordSelect, RecordValue, SectionCount, SoftTag, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, useShownWhenReady,
+  RecordSection, RecordValue, SectionCount, SoftTag, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, useShownWhenReady,
 } from '../../ui/campo'
 import AddressMap from '../../ui/AddressMap'
 import DeviceDialog from '../devices/DeviceDialog'
@@ -37,8 +37,6 @@ export type CustomerModalDetail = {
   primary_contact_id?: number | null
   vat_number?: string | null
   tax_code?: string | null
-  status?: number | null
-  status_label?: string | null
   notes?: string | null
   has_vpn?: boolean | null
   deleted_at?: string | null
@@ -49,17 +47,15 @@ type SiteRow = { id: number; name?: string | null; display_name?: string | null;
 type DriveRow = { id: number; name: string; updated_at: string; size_human?: string }
 
 
-type Draft = { name: string; display_name: string; status: string; vat_number: string; tax_code: string; province: string; notes: string }
+type Draft = { name: string; display_name: string; vat_number: string; tax_code: string; province: string; notes: string }
 const toDraft = (d: CustomerModalDetail): Draft => ({
-  name: d.name ?? '', display_name: d.display_name ?? '', status: d.status ? String(d.status) : '', vat_number: d.vat_number ?? '',
+  name: d.name ?? '', display_name: d.display_name ?? '', vat_number: d.vat_number ?? '',
   tax_code: d.tax_code ?? '', province: d.province ?? '', notes: d.notes ?? '',
 })
 
 export type CustomerDetailModalProps = {
   detail: CustomerModalDetail | null
   loading: boolean
-  statuses: { id: number; label: string }[]
-  vendorColor: (label: string) => string
   canChange: boolean
   canDelete: boolean
   canEditVpn: boolean
@@ -141,7 +137,7 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
     try {
       // Solo i campi cambiati: un campo vuoto mai toccato resta com'era (es. nome breve null).
       const value: Record<keyof Draft, unknown> = {
-        name: draft.name.trim(), display_name: draft.display_name.trim() || draft.name.trim(), status: draft.status ? Number(draft.status) : null,
+        name: draft.name.trim(), display_name: draft.display_name.trim() || draft.name.trim(),
         vat_number: draft.vat_number.trim() || null, tax_code: draft.tax_code.trim() || null, province: draft.province.trim().toUpperCase() || null, notes: draft.notes,
       }
       await api.patch(`/customers/${d.id}/`, Object.fromEntries(changed.map((k) => [k, value[k]])))
@@ -158,7 +154,6 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
 
   // ── Testata ─────────────────────────────────────────────────────
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
-  const vendorLabel = p.statuses.find((s) => String(s.id) === v.status)?.label ?? d.status_label ?? ''
   const nextContract = (contracts ?? []).map((c) => ({ c, n: daysTo(c.end_date) })).filter((x) => x.n >= 0).sort((a, b) => a.n - b.n)[0]
   const soon = nextContract && nextContract.n <= EXPIRING_DAYS ? nextContract : null
   const scrollTo = (id: string) => document.getElementById(`cust-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -203,7 +198,6 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
     <RecordModal open={shown} onClose={p.onClose} ariaLabel={`Cliente ${d.display_name || d.name}`} compact
       title={v.display_name.trim() || d.display_name || d.name}
       status={<>
-        {vendorLabel ? <BandChip><Box component="i" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: p.vendorColor(vendorLabel) }} />{vendorLabel}</BandChip> : null}
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {editing ? <BandEditing /> : null}
       </>}
@@ -301,10 +295,6 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
             <RecordGrid>
               {field('Ragione sociale', 'name', { wide: true })}
               {field('Nome breve', 'display_name', { wide: true, placeholder: draft.name })}
-              {editing ? (
-                <RecordSelect label="Vendor" value={draft.status} onChange={set('status')} dirty={isDirty('status')}
-                  options={p.statuses.map((st) => ({ value: String(st.id), label: st.label, mark: <Box component="i" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: p.vendorColor(st.label) }} /> }))} />
-              ) : <RecordValue label="Vendor">{vendorLabel ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Box component="i" sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: p.vendorColor(vendorLabel) }} />{vendorLabel}</Box> : null}</RecordValue>}
               <RecordValue label="Codice" mono>{d.code}</RecordValue>
               {field('P.IVA', 'vat_number', { mono: true, placeholder: '11 cifre', missing: true })}
               {field('Codice fiscale', 'tax_code', { mono: true })}
@@ -375,6 +365,6 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
 }
 
 const CUSTOMER_FIELDS: Record<string, string> = {
-  name: 'la ragione sociale', display_name: 'il nome breve', status: 'il vendor', vat_number: 'la P.IVA', tax_code: 'il codice fiscale',
+  name: 'la ragione sociale', display_name: 'il nome breve', vat_number: 'la P.IVA', tax_code: 'il codice fiscale',
   province: 'la provincia', notes: 'le note', tags: 'i tag', custom_fields: 'i campi personalizzati', code: 'il codice',
 }

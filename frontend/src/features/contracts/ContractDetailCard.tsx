@@ -19,7 +19,7 @@ import {
   BILLING_FREQ_OPTIONS, CONTRACT_STATUS_OPTIONS, CONTRACT_TYPE_OPTIONS,
   type ContractDetail, type Seller,
 } from './types'
-import { companyOptions } from './ContractFormParts'
+import { companyOptions } from './contractForm'
 
 /*
  * Finestra del contratto (DESIGN.md › Record window, anteprima design-previews/ctr-base.html): testata con

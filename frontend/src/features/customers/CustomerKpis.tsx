@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { Box, Tooltip } from '@mui/material'
 import { api } from '@shared/api/client'
-import { KpiStrip, KpiTile, KpiTopList, Meter, SegmentBar } from '../../ui/campo'
+import { KpiStrip, KpiTile, KpiTopList, Meter } from '../../ui/campo'
 import { ClockIcon, dIt } from './customerUi'
 
 export type CustomerSummary = {
@@ -22,7 +22,6 @@ export type CustomerSummary = {
   under_contract: number
   with_vpn: number
   growth: { month: string; count: number }[]
-  by_vendor: { key: string | null; label: string | null; count: number }[]
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -40,9 +39,6 @@ type Props = {
   summary: CustomerSummary | null
   view: string
   onView: (key: string) => void
-  /** Clic su un vendor del riparto: filtra la lista. */
-  onVendor: (key: string) => void
-  vendorColor: (label: string) => string
 }
 
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
@@ -70,7 +66,7 @@ function ExpiryTrack({ items, days }: { items: CustomerSummary['expiring']; days
 }
 
 /** Indicatori della pagina Clienti (DESIGN.md › KPI strip). */
-export default function CustomerKpis({ summary: s, view, onView, onVendor, vendorColor }: Props) {
+export default function CustomerKpis({ summary: s, view, onView }: Props) {
   const toggle = (k: string) => () => onView(view === k ? 'all' : k)
   const complete = s && s.total ? Math.round(((s.total - s.incomplete) / s.total) * 100) : 0
   return (
@@ -103,15 +99,6 @@ export default function CustomerKpis({ summary: s, view, onView, onVendor, vendo
           <Tooltip title={`${complete}% delle anagrafiche complete`}>
             <Box><Meter value={complete} label="Anagrafiche complete" /></Box>
           </Tooltip>
-        ) : null}
-      </KpiTile>
-
-      <KpiTile label="Per vendor" wide>
-        {s && s.by_vendor.length ? (
-          <SegmentBar
-            parts={s.by_vendor.map((v) => ({ key: v.key ?? '', label: v.label || 'Senza vendor', value: v.count, display: String(v.count), color: vendorColor(v.label || '') }))}
-            onPick={onVendor}
-          />
         ) : null}
       </KpiTile>
     </KpiStrip>

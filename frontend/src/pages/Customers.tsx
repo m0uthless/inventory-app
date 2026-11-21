@@ -39,13 +39,11 @@ import CustomerDialog from '../features/customers/CustomerDialog'
 import CustomerDetailModal from '../features/customers/CustomerDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
 import CustomerKpis, { useCustomerSummary } from '../features/customers/CustomerKpis'
-import { daysTo, dIt, EXPIRING_DAYS, ExpiryMark, VendorMark, vendorColorOf } from '../features/customers/customerUi'
+import { daysTo, dIt, EXPIRING_DAYS, ExpiryMark } from '../features/customers/customerUi'
 import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
-import { useStatusTokens } from '../theme/AppThemeProvider'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import LanOutlinedIcon from '@mui/icons-material/LanOutlined'
 
-type LookupItem = { id: number; label: string; key?: string }
 
 type CustomerRow = {
   id: number
@@ -63,8 +61,6 @@ type CustomerRow = {
   vat_number?: string | null
   tax_code?: string | null
 
-  status?: number | null
-  status_label?: string | null
 
   notes?: string | null
   has_vpn?: boolean | null
@@ -86,7 +82,6 @@ type CustomerDetail = CustomerRow & {
 }
 
 type CustomerForm = {
-  status: number | ''
   name: string
   display_name: string
   vat_number: string
@@ -127,7 +122,7 @@ function VpnPill({ row, onClick, size = 'grid' }: { row: CustomerRow; onClick: (
 const numCell = (v?: number | null) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{v ?? 0}</Box>
 const missing = (t: string) => <Box component="span" sx={{ fontSize: 12, fontWeight: 550, color: 'warning.main' }}>{t}</Box>
 
-function buildColumns(onVpnClick: (row: CustomerRow) => void, vendorColor: (l: string) => string, onIssues: (row: CustomerRow) => void): GridColDef<CustomerRow>[] {
+function buildColumns(onVpnClick: (row: CustomerRow) => void, onIssues: (row: CustomerRow) => void): GridColDef<CustomerRow>[] {
   return [
     { field: 'id', headerName: 'ID', width: 70, align: 'right', headerAlign: 'right' },
     {
@@ -142,12 +137,6 @@ function buildColumns(onVpnClick: (row: CustomerRow) => void, vendorColor: (l: s
           {p.row.has_vpn && <VpnPill row={p.row} onClick={onVpnClick} />}
         </Box>
       ),
-    },
-    {
-      // Il lookup "stato" del cliente contiene il vendor (Philips, Biotron, …):
-      // colore di riconoscimento, mai semaforico.
-      field: 'status_label', headerName: 'Vendor', width: 136,
-      renderCell: (p) => <VendorMark label={p.value as string} color={vendorColor((p.value as string) || '')} />,
     },
     {
       field: 'city', headerName: 'Città · prov.', width: 132,
@@ -203,7 +192,7 @@ const touchLinkSx = {
   '& svg': { color: 'primary.main' }, '&:active': { bgcolor: 'action.selected' },
 } as const
 
-function makeRenderCustomerCard(onVpnClick: (row: CustomerRow) => void, vendorColor: (l: string) => string): MobileCardRenderFn<CustomerRow> {
+function makeRenderCustomerCard(onVpnClick: (row: CustomerRow) => void): MobileCardRenderFn<CustomerRow> {
   return ({ row, onOpen }) => {
     const phone = row.primary_contact_phone?.trim() || ''
     const email = row.primary_contact_email?.trim() || ''
@@ -213,8 +202,7 @@ function makeRenderCustomerCard(onVpnClick: (row: CustomerRow) => void, vendorCo
           <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{row.display_name || row.name}</Typography>
           {row.open_issues_count ? <Box component="span" sx={{ fontSize: 12, fontWeight: 600, px: '7px', borderRadius: '5px', bgcolor: 'archie.neutralBg' }}>{row.open_issues_count}</Box> : null}
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, fontSize: 13 }}>
-          <VendorMark label={row.status_label} color={vendorColor(row.status_label || '')} />
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 1, fontSize: 13 }}>
           <Box component="span" sx={{ color: 'text.secondary' }}>{row.city}{row.province ? ` ${row.province}` : ''}</Box>
         </Box>
         {phone || email || row.has_vpn ? (
@@ -230,9 +218,9 @@ function makeRenderCustomerCard(onVpnClick: (row: CustomerRow) => void, vendorCo
 }
 
 type CustView = 'all' | 'iss' | 'exp' | 'inc'
-type ColQ = { code: string; name: string; vendor: string; city: string; contact: string; vat: string }
-const EMPTY_COLQ: ColQ = { code: '', name: '', vendor: '', city: '', contact: '', vat: '' }
-type ViewState = { view: CustView; status: string; vpn: string; contact: string }
+type ColQ = { code: string; name: string; city: string; contact: string; vat: string }
+const EMPTY_COLQ: ColQ = { code: '', name: '', city: '', contact: '', vat: '' }
+type ViewState = { view: CustView; vpn: string; contact: string }
 
 // prettier-ignore
 export default function Customers() {
@@ -240,7 +228,6 @@ export default function Customers() {
   const toast = useToast()
   const navigate = useNavigate()
   const loc = useLocation()
-  const tokens = useStatusTokens()
   
   const canChange = hasPerm(PERMS.crm.customer.change)
   const canDelete = hasPerm(PERMS.crm.customer.delete)
@@ -249,22 +236,21 @@ export default function Customers() {
 
   const grid = useServerGrid({
     defaultOrdering: 'display_name',
-    allowedOrderingFields: ['id', 'code', 'display_name', 'status_label', 'city', 'province', 'primary_contact_name', 'vat_number', 'tax_code', 'sites_count', 'assets_count', 'open_issues_count', 'next_contract_end'],
+    allowedOrderingFields: ['id', 'code', 'display_name', 'city', 'province', 'primary_contact_name', 'vat_number', 'tax_code', 'sites_count', 'assets_count', 'open_issues_count', 'next_contract_end'],
     defaultPageSize: 25,
   })
 
   // Vista (schede) e filtri da intestazione, nell'URL.
   const [viewRaw, setViewRaw] = useUrlStringParam('vista')
   const view: CustView = (['all', 'iss', 'exp', 'inc'] as const).includes(viewRaw as CustView) ? (viewRaw as CustView) : 'all'
-  const [statusFilter, setStatusFilter] = useUrlStringParam('status')
   const [vpnFilter, setVpnFilter] = useUrlStringParam('has_vpn')
   const [contactFilter, setContactFilter] = useUrlStringParam('has_contact')
   const filterOpts = React.useMemo(() => ({ patch: { page: 1 }, keepOpen: true }), [])
   const setView = (v: string) => { setSavedId(null); setViewRaw(v === 'all' ? '' : v, filterOpts) }
-  const hasActiveFilters = Boolean(statusFilter || vpnFilter || contactFilter)
+  const hasActiveFilters = Boolean(vpnFilter || contactFilter)
   const resetFilters = React.useCallback(() => {
-    setStatusFilter('', { patch: { page: 1, has_vpn: '', has_contact: '' }, keepOpen: true })
-  }, [setStatusFilter])
+    setVpnFilter('', { patch: { page: 1, has_contact: '' }, keepOpen: true })
+  }, [setVpnFilter])
 
   // Ricerca per colonna (lente)
   const [colSearchOpen, setColSearchOpen] = React.useState(false)
@@ -279,7 +265,7 @@ export default function Customers() {
   const applySaved = (id: string) => {
     const v = saved.views.find((x) => x.id === id); if (!v) return
     setSavedId(id)
-    setViewRaw(v.state.view === 'all' ? '' : v.state.view, { patch: { page: 1, status: v.state.status, has_vpn: v.state.vpn, has_contact: v.state.contact }, keepOpen: true })
+    setViewRaw(v.state.view === 'all' ? '' : v.state.view, { patch: { page: 1, has_vpn: v.state.vpn, has_contact: v.state.contact }, keepOpen: true })
   }
 
   const { setQ: setGridQ } = grid
@@ -304,34 +290,29 @@ export default function Customers() {
     }
   }, [grid.view, grid.search, colQActive, view, setGridQ, hasActiveFilters, resetFilters, loc.pathname, loc.search, navigate])
 
-  const [statuses, setStatuses] = React.useState<LookupItem[]>([])
-  const vendorOrder = React.useMemo(() => [...statuses].sort((a, b) => a.id - b.id).map((x) => x.label), [statuses])
-  const vendorColor = React.useCallback((l: string) => vendorColorOf(l, tokens.clientChipPalette, vendorOrder), [tokens.clientChipPalette, vendorOrder])
 
   const listParams = React.useMemo(
     () =>
       buildDrfListParams({
         search: grid.search,
         ordering: grid.ordering,
-        orderingMap: { display_name: 'name', status_label: 'status__label' },
+        orderingMap: { display_name: 'name' },
         page0: grid.paginationModel.page,
         pageSize: grid.paginationModel.pageSize,
         includeDeleted: grid.includeDeleted,
         onlyDeleted: grid.onlyDeleted,
         extra: {
-          ...(statusFilter ? { status: statusFilter } : {}),
           ...(vpnFilter ? { has_vpn: vpnFilter } : {}),
           ...(contactFilter ? { has_contact: contactFilter } : {}),
           ...(view === 'iss' ? { has_open_issues: 'true' } : view === 'exp' ? { contract_expiring: 'true' } : view === 'inc' ? { incomplete: 'true' } : {}),
           ...(colQ.code ? { code_q: colQ.code } : {}),
           ...(colQ.name ? { name_q: colQ.name } : {}),
-          ...(colQ.vendor ? { status: colQ.vendor } : {}),
           ...(colQ.city ? { city_q: colQ.city } : {}),
           ...(colQ.contact ? { contact_q: colQ.contact } : {}),
           ...(colQ.vat ? { vat_q: colQ.vat } : {}),
         },
       }),
-    [statusFilter, vpnFilter, contactFilter, view, colQ, grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, grid.includeDeleted, grid.onlyDeleted],
+    [vpnFilter, contactFilter, view, colQ, grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, grid.includeDeleted, grid.onlyDeleted],
   )
 
   const { rows, rowCount, loading, reload: reloadList } = useDrfList<CustomerRow>('/customers/', listParams, (e: unknown) => toast.error(apiErrorToMessage(e)))
@@ -356,7 +337,7 @@ export default function Customers() {
   const [dlgMode, setDlgMode] = React.useState<'create' | 'edit'>('create')
   const [dlgSaving, setDlgSaving] = React.useState(false)
   const [dlgId, setDlgId] = React.useState<number | null>(null)
-  const [form, setForm] = React.useState<CustomerForm>({ status: '', name: '', display_name: '', vat_number: '', tax_code: '', province: '', custom_fields: {}, notes: '' })
+  const [form, setForm] = React.useState<CustomerForm>({ name: '', display_name: '', vat_number: '', tax_code: '', province: '', custom_fields: {}, notes: '' })
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({})
 
   const address = React.useMemo(() => {
@@ -388,17 +369,6 @@ export default function Customers() {
     [toast, grid.includeDeleted],
   )
 
-  const loadStatuses = React.useCallback(async () => {
-    try {
-      const res = await api.get('/customer-statuses/')
-      const data = res.data
-      setStatuses(Array.isArray(data) ? data : (data.results ?? []))
-    } catch (e) {
-      toast.error(apiErrorToMessage(e))
-    }
-  }, [toast])
-
-  React.useEffect(() => { loadStatuses() }, [loadStatuses])
 
   // open drawer from URL (?open=ID)
   const lastOpenRef = React.useRef<number | null>(null)
@@ -492,8 +462,8 @@ export default function Customers() {
     navigate(`/issues${buildQuery({ cliente: row.display_name || row.name })}`)
   }, [navigate])
 
-  const columns = React.useMemo<GridColDef<CustomerRow>[]>(() => buildColumns(openVpnModal, vendorColor, openIssues), [openVpnModal, vendorColor, openIssues])
-  const renderCustomerCard = React.useMemo(() => makeRenderCustomerCard(openVpnModal, vendorColor), [openVpnModal, vendorColor])
+  const columns = React.useMemo<GridColDef<CustomerRow>[]>(() => buildColumns(openVpnModal, openIssues), [openVpnModal, openIssues])
+  const renderCustomerCard = React.useMemo(() => makeRenderCustomerCard(openVpnModal), [openVpnModal])
 
   const yesNo = (v: string, yes: string, no: string) => (v === 'true' ? yes : v === 'false' ? no : v)
   const filterConfig = React.useMemo<Record<string, ColumnFilterConfig>>(() => {
@@ -505,19 +475,16 @@ export default function Customers() {
       children: <FilterOptionList label={label} options={options} selected={value ? [value] : []} onChange={(vals) => set(vals[0] ?? '')} single />,
     })
     return {
-      status_label: make('Vendor', statusFilter, (v) => setStatusFilter(v, filterOpts), statuses.map((st) => ({ value: String(st.id), label: st.label }))),
       display_name: make('VPN', vpnFilter, (v) => setVpnFilter(v, filterOpts), [{ value: 'true', label: 'Con VPN' }, { value: 'false', label: 'Senza VPN' }]),
       primary_contact_name: make('Contatto primario', contactFilter, (v) => setContactFilter(v, filterOpts), [{ value: 'true', label: 'Con contatto' }, { value: 'false', label: 'Senza contatto' }]),
     }
-  }, [statusFilter, vpnFilter, contactFilter, statuses, filterOpts, setStatusFilter, setVpnFilter, setContactFilter])
+  }, [vpnFilter, contactFilter, filterOpts, setVpnFilter, setContactFilter])
 
   const activeFilters: ActiveFilter[] = [
-    statusFilter ? { key: 'status', label: 'Vendor', values: statuses.find((s) => String(s.id) === statusFilter)?.label ?? statusFilter } : null,
     vpnFilter ? { key: 'vpn', label: 'VPN', values: yesNo(vpnFilter, 'Con VPN', 'Senza VPN') } : null,
     contactFilter ? { key: 'contact', label: 'Contatto primario', values: yesNo(contactFilter, 'Con contatto', 'Senza contatto') } : null,
   ].filter((x): x is ActiveFilter => Boolean(x))
   const removeFilter = (key: string) => {
-    if (key === 'status') setStatusFilter('', filterOpts)
     if (key === 'vpn') setVpnFilter('', filterOpts)
     if (key === 'contact') setContactFilter('', filterOpts)
   }
@@ -534,7 +501,6 @@ export default function Customers() {
         { label: 'Codice', getValue: (r) => r.code },
         { label: 'Cliente', getValue: (r) => r.display_name },
         { label: 'Ragione sociale', getValue: (r) => r.name },
-        { label: 'Vendor', getValue: (r) => r.status_label ?? '' },
         { label: 'Città', getValue: (r) => r.city ?? '' },
         { label: 'Provincia', getValue: (r) => r.province ?? '' },
         { label: 'Contatto primario', getValue: (r) => r.primary_contact_name ?? '' },
@@ -564,7 +530,7 @@ export default function Customers() {
   const openCreate = React.useCallback(() => {
     setDlgMode('create')
     setDlgId(null)
-    setForm({ status: '', name: '', display_name: '', vat_number: '', tax_code: '', province: '', custom_fields: {}, notes: '' })
+    setForm({ name: '', display_name: '', vat_number: '', tax_code: '', province: '', custom_fields: {}, notes: '' })
     setDlgOpen(true)
     setFieldErrors({})
   }, [])
@@ -583,7 +549,7 @@ export default function Customers() {
     setDlgMode('edit')
     setDlgId(detail.id)
     setForm({
-      status: detail.status ?? '', name: detail.name ?? '', display_name: detail.display_name ?? '', vat_number: detail.vat_number ?? '',
+      name: detail.name ?? '', display_name: detail.display_name ?? '', vat_number: detail.vat_number ?? '',
       tax_code: detail.tax_code ?? '', province: detail.province ?? '', custom_fields: detail.custom_fields ?? {}, notes: detail.notes ?? '',
     })
     setDlgOpen(true)
@@ -594,12 +560,10 @@ export default function Customers() {
   const save = async () => {
     // Validazione client-side: popola fieldErrors come gli errori del backend.
     const clientErrors: Record<string, string> = {}
-    if (form.status === '') clientErrors.status = 'Seleziona un vendor.'
     if (!String(form.name).trim()) clientErrors.name = 'Il nome è obbligatorio.'
     if (Object.keys(clientErrors).length) { setFieldErrors(clientErrors); return }
 
     const payload: Record<string, unknown> = {
-      status: Number(form.status),
       name: form.name.trim(),
       display_name: (form.display_name || '').trim() || form.name.trim(),
       vat_number: (form.vat_number || '').trim() || null,
@@ -675,8 +639,7 @@ export default function Customers() {
         title="Clienti"
         actions={<Can perm={PERMS.crm.customer.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo cliente</Button></Can>}
       />
-      <CustomerKpis summary={summary} view={view} onView={setView} vendorColor={vendorColor}
-        onVendor={(key) => { const st = statuses.find((x) => x.key === key); if (st) setStatusFilter(statusFilter === String(st.id) ? '' : String(st.id), filterOpts) }} />
+      <CustomerKpis summary={summary} view={view} onView={setView} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
@@ -697,7 +660,7 @@ export default function Customers() {
           }
         />
         <SaveViewDialog open={saveOpen} onClose={() => setSaveOpen(false)}
-          onSave={(name) => { const v = saved.add(name, { view, status: statusFilter, vpn: vpnFilter, contact: contactFilter }); setSavedId(v.id) }} />
+          onSave={(name) => { const v = saved.add(name, { view, vpn: vpnFilter, contact: contactFilter }); setSavedId(v.id) }} />
         <EntityListCard
           sx={{ border: 0, borderRadius: 0 }}
           flush
@@ -730,7 +693,6 @@ export default function Customers() {
               fields: {
                 code: { value: colQ.code, onChange: setCol('code'), placeholder: '#' },
                 display_name: { value: colQ.name, onChange: setCol('name'), placeholder: 'Nome o ragione sociale' },
-                status_label: { value: colQ.vendor, onChange: setCol('vendor'), options: statuses.map((st) => ({ value: String(st.id), label: st.label })) },
                 city: { value: colQ.city, onChange: setCol('city'), placeholder: 'Città o provincia' },
                 primary_contact_name: { value: colQ.contact, onChange: setCol('contact'), placeholder: 'Nome o telefono' },
                 vat_number: { value: colQ.vat, onChange: setCol('vat'), placeholder: 'P.IVA' },
@@ -776,8 +738,6 @@ export default function Customers() {
           <CustomerDetailModal
             detail={detail}
             loading={detailLoading}
-            statuses={statuses}
-            vendorColor={vendorColor}
             canChange={canChange}
             canDelete={canDelete}
             canEditVpn={canEditVpn}
@@ -817,7 +777,6 @@ export default function Customers() {
         mode={dlgMode}
         saving={dlgSaving}
         errors={fieldErrors}
-        statuses={statuses}
         form={form}
         onClose={() => setDlgOpen(false)}
         onSave={save}

@@ -107,6 +107,12 @@ export function validate(f: ContractForm, title: string, canViewValue: boolean, 
   return Object.fromEntries(Object.entries(e).filter(([k]) => fields.includes(k as keyof FormErrors))) as FormErrors
 }
 
+/** Le voci dell'elenco «Vendor», più quella del contratto se nel frattempo è stata tolta dall'elenco. */
+export function companyOptions(companies: string[], current: string): { value: string; label: string }[] {
+  const opts = companies.map((c) => ({ value: c, label: c }))
+  return current && !companies.includes(current) ? [...opts, { value: current, label: `${current} (non più nell'elenco)` }] : opts
+}
+
 export function toPayload(f: ContractForm, title: string, canViewValue: boolean): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     code: f.code.trim(), title: title.trim(), customer: f.customer, contract_type: f.contract_type,

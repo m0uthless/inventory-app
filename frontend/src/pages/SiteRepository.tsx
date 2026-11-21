@@ -17,12 +17,10 @@ import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMe
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
 import { useOwnPageHeader } from '../layout/PageHeaderContext'
-import { useStatusTokens } from '../theme/AppThemeProvider'
 import { CampoIcon } from '../ui/campo'
 import { resolveItalianProvince } from '../data/italianProvinces'
 import type { RegionId } from '../data/italianRegions'
 import VpnModal from '../features/customers/VpnModal'
-import { vendorColorOf } from '../features/customers/customerUi'
 import InventoryDetailModal, { type InventoryModalDetail as InventoryCardDetail } from '../features/inventory/InventoryDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
 import { AssetTypeIcon } from '../features/inventory/inventoryUi'
@@ -65,7 +63,6 @@ export default function SiteRepository() {
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const tokens = useStatusTokens()
 
   const canViewSecrets = hasPerm(PERMS.inventory.inventory.view_secrets)
   const canChange = hasPerm(PERMS.inventory.inventory.change)
@@ -90,17 +87,13 @@ export default function SiteRepository() {
     return () => { alive = false }
   }, [reloadKey, toast])
 
-  const [vendors, setVendors] = React.useState<Lookup[]>([])
   const [statuses, setStatuses] = React.useState<Lookup[]>([])
   const [types, setTypes] = React.useState<Lookup[]>([])
   React.useEffect(() => {
     const list = <T,>(d: T[] | Page<T>) => (Array.isArray(d) ? d : d.results ?? [])
-    api.get('/customer-statuses/').then((r) => setVendors(list<Lookup>(r.data))).catch(() => {})
     Promise.all([api.get('/inventory-statuses/'), api.get('/inventory-types/')])
       .then(([s, t]) => { setStatuses(list<Lookup>(s.data)); setTypes(list<Lookup>(t.data)) }).catch(() => {})
   }, [])
-  const vendorOrder = React.useMemo(() => [...vendors].sort((a, b) => a.id - b.id).map((v) => v.label), [vendors])
-  const vendorColor = React.useCallback((l?: string | null) => vendorColorOf(l ?? '', tokens.clientChipPalette, vendorOrder), [tokens.clientChipPalette, vendorOrder])
 
   // ── Sistemi con issue aperte (riquadro sotto la cartina) ──
   const [hot, setHot] = React.useState<RepoAsset[] | null>(null)
@@ -386,7 +379,7 @@ export default function SiteRepository() {
       </Box>
 
       {searching ? (
-        <SearchResults q={q.trim()} found={found} customers={customers ?? []} selectedId={selectedId} vendorColor={vendorColor}
+        <SearchResults q={q.trim()} found={found} customers={customers ?? []} selectedId={selectedId}
           onOpenAsset={openAsset} onReveal={reveal} onClear={() => setQ('')} onAssetMenu={openMenu('asset')} />
       ) : (
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0,1fr)' }, gap: 1.5, alignItems: 'start' }}>
@@ -488,7 +481,7 @@ export default function SiteRepository() {
                       {open ? (
                         <Box sx={{ display: 'grid', gap: 1, pt: 0.5, pr: 1.5, pb: 1.5, pl: { xs: 1, sm: 4.25 }, bgcolor: 'archie.surface2' }}>
                           {st.cs.map((c) => (
-                            <CustomerBlock key={c.id} c={c} vendorColor={vendorColor(c.status_label)} open={openCust.has(c.id)} onToggle={() => toggleCustomer(c.id)}
+                            <CustomerBlock key={c.id} c={c} open={openCust.has(c.id)} onToggle={() => toggleCustomer(c.id)}
                               content={content[c.id]} openSites={openSite} onToggleSite={(id) => toggle(setOpenSite, id)} selectedId={selectedId} onOpenAsset={openAsset}
                               actions={{ onVpn: setVpn, onOpenCustomer: (x) => goCustomer(x.id), onExport: (x) => void exportCustomer(x) }}
                               onCustomerMenu={openMenu('customer')} onSiteMenu={openMenu('site')} onAssetMenu={openMenu('asset')} />
@@ -536,12 +529,11 @@ export default function SiteRepository() {
 
 // ─── Risultati di ricerca ────────────────────────────────────────────────────
 
-function SearchResults({ q, found, customers, selectedId, vendorColor, onOpenAsset, onReveal, onClear, onAssetMenu }: {
+function SearchResults({ q, found, customers, selectedId, onOpenAsset, onReveal, onClear, onAssetMenu }: {
   q: string
   found: { q: string; assets: RepoAsset[]; sites: (RepoSite & { customer_name?: string })[] } | null
   customers: RepoCustomer[]
   selectedId: number | null
-  vendorColor: (l?: string | null) => string
   onOpenAsset: (a: RepoAsset) => void
   onReveal: (customerId: number, siteId?: number | null) => void
   onClear: () => void
@@ -601,7 +593,7 @@ function SearchResults({ q, found, customers, selectedId, vendorColor, onOpenAss
                 <ButtonBase key={c.id} onClick={() => onReveal(c.id)} sx={rowSx}>
                   <Box component="span" sx={{ color: 'primary.main', display: 'grid', placeItems: 'center' }}><CampoIcon name="building" size={17} /></Box>
                   <NameCell title={<Highlight text={c.display_name || c.name} q={q} />}
-                    sub={c.status_label ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.625 }}><Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: vendorColor(c.status_label) }} />{c.status_label}</Box> : undefined} />
+                    sub={c.primary_contact_name || undefined} />
                   <Box component="span" sx={{ fontSize: 11, color: 'text.disabled' }}>{provOf(c.id) || 'Senza provincia'}</Box>
                   <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>{c.sites_with_assets_count ?? 0} siti · {c.assets_count ?? 0} asset</Box>
                   <Box component="span" sx={{ color: 'text.disabled', display: 'inline-flex' }}><CampoIcon name="chevR" size={14} /></Box>

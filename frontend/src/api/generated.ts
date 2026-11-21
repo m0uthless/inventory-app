@@ -1652,6 +1652,28 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/contracts/value-by-customer/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * @description Valore dei contratti per cliente, dal più alto (sezione «Valore» della pagina).
+     *
+     *     `scope=active` (default): attivi non scaduti, come `active_value` di `stats`;
+     *     `scope=all`: storico non eliminato senza bozze. Solo con il permesso sui valori.
+     */
+    get: operations['contracts_value_by_customer_retrieve']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/custom-field-definitions/': {
     parameters: {
       query?: never
@@ -1884,38 +1906,6 @@ export interface paths {
     }
     /** @description Restituisce i sistemi RIS/PACS collegati ai device del customer autenticato. */
     get: operations['customer_rispacs_retrieve']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/customer-statuses/': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get: operations['customer_statuses_list']
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  '/api/customer-statuses/{id}/': {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    get: operations['customer_statuses_retrieve']
     put?: never
     post?: never
     delete?: never
@@ -4004,6 +3994,27 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/inventories/{id}/secrets/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * @description Password dell'inventario in chiaro, solo con `inventory.view_secrets`.
+     *
+     *     Ogni lettura resta nell'Audit (`view_secret`, i nomi dei campi, mai i valori).
+     */
+    get: operations['inventories_secrets_retrieve']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/inventories/bulk_purge/': {
     parameters: {
       query?: never
@@ -4349,6 +4360,114 @@ export interface paths {
     patch: operations['issues_partial_update']
     trace?: never
   }
+  '/api/issues/{id}/attachments/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * @description ViewSet per Issue.
+     *
+     *     Eredita da:
+     *     - RestoreActionMixin  → action `restore` standard (response con serializer)
+     *     - SoftDeleteAuditMixin → perform_destroy (soft-delete), perform_create, perform_update
+     *
+     *     Override specifici:
+     *     - perform_create: passa solo created_by (Issue non ha updated_by); audit
+     *       changes include title per la leggibilità nel log.
+     *     - perform_update: audit diff limitato a status/priority (i campi chiave
+     *       che interessano nelle notifiche e nei report).
+     *     - get_queryset: usa apply_soft_delete_filters standard + annotazione
+     *       comments_count.
+     */
+    get: operations['issues_attachments_retrieve']
+    put?: never
+    /**
+     * @description ViewSet per Issue.
+     *
+     *     Eredita da:
+     *     - RestoreActionMixin  → action `restore` standard (response con serializer)
+     *     - SoftDeleteAuditMixin → perform_destroy (soft-delete), perform_create, perform_update
+     *
+     *     Override specifici:
+     *     - perform_create: passa solo created_by (Issue non ha updated_by); audit
+     *       changes include title per la leggibilità nel log.
+     *     - perform_update: audit diff limitato a status/priority (i campi chiave
+     *       che interessano nelle notifiche e nei report).
+     *     - get_queryset: usa apply_soft_delete_filters standard + annotazione
+     *       comments_count.
+     */
+    post: operations['issues_attachments_create']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/issues/{id}/attachments/{att_pk}/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /**
+     * @description ViewSet per Issue.
+     *
+     *     Eredita da:
+     *     - RestoreActionMixin  → action `restore` standard (response con serializer)
+     *     - SoftDeleteAuditMixin → perform_destroy (soft-delete), perform_create, perform_update
+     *
+     *     Override specifici:
+     *     - perform_create: passa solo created_by (Issue non ha updated_by); audit
+     *       changes include title per la leggibilità nel log.
+     *     - perform_update: audit diff limitato a status/priority (i campi chiave
+     *       che interessano nelle notifiche e nei report).
+     *     - get_queryset: usa apply_soft_delete_filters standard + annotazione
+     *       comments_count.
+     */
+    delete: operations['issues_attachments_destroy']
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/issues/{id}/attachments/{att_pk}/download/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * @description ViewSet per Issue.
+     *
+     *     Eredita da:
+     *     - RestoreActionMixin  → action `restore` standard (response con serializer)
+     *     - SoftDeleteAuditMixin → perform_destroy (soft-delete), perform_create, perform_update
+     *
+     *     Override specifici:
+     *     - perform_create: passa solo created_by (Issue non ha updated_by); audit
+     *       changes include title per la leggibilità nel log.
+     *     - perform_update: audit diff limitato a status/priority (i campi chiave
+     *       che interessano nelle notifiche e nei report).
+     *     - get_queryset: usa apply_soft_delete_filters standard + annotazione
+     *       comments_count.
+     */
+    get: operations['issues_attachments_download_retrieve']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/issues/{id}/comments/': {
     parameters: {
       query?: never
@@ -4596,6 +4715,27 @@ export interface paths {
      *     complessivi.
      */
     get: operations['issues_summary_retrieve']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/issues/trend/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * @description Per periodo (`day` 14 giorni, `week` 12 settimane, `month` 12 mesi): issue aperte
+     *     nel periodo, risolte nel periodo (`closed_at`) e quante restano aperte alla fine.
+     *     Solo le issue visibili all'utente (area) e non eliminate.
+     */
+    get: operations['issues_trend_retrieve']
     put?: never
     post?: never
     delete?: never
@@ -5946,6 +6086,23 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/purchase-order-entries/totals/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description Totali dell'elenco con gli stessi filtri della lista (piè della tabella). */
+    get: operations['purchase_order_entries_totals_retrieve']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/rispacs/': {
     parameters: {
       query?: never
@@ -6066,6 +6223,41 @@ export interface paths {
      *     `/api/customer-rispacs/` (CustomerRispacsViewSet, sotto).
      */
     patch: operations['rispacs_partial_update']
+    trace?: never
+  }
+  '/api/saved-views/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description Solo le viste dell'utente collegato. POST con una chiave già usata aggiorna la vista. */
+    get: operations['saved_views_list']
+    put?: never
+    /** @description Solo le viste dell'utente collegato. POST con una chiave già usata aggiorna la vista. */
+    post: operations['saved_views_create']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/saved-views/{key}/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    post?: never
+    /** @description Solo le viste dell'utente collegato. POST con una chiave già usata aggiorna la vista. */
+    delete: operations['saved_views_destroy']
+    options?: never
+    head?: never
+    patch?: never
     trace?: never
   }
   '/api/schema/': {
@@ -7464,6 +7656,23 @@ export interface paths {
       cookie?: never
     }
     get: operations['users_retrieve']
+    put?: never
+    post?: never
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/vendors/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description GET: l'elenco «Vendor» delle Impostazioni, per ogni utente di Archie (scelte di Società e vendor). */
+    get: operations['vendors_retrieve']
     put?: never
     post?: never
     delete?: never
@@ -9402,10 +9611,19 @@ export interface components {
      *     * `login_failed` - Login Failed
      *     * `logout` - Logout
      *     * `rate` - Rate
+     *     * `view_secret` - View secret
      * @enum {string}
      */
     ActionEnum:
-      'create' | 'update' | 'delete' | 'restore' | 'login' | 'login_failed' | 'logout' | 'rate'
+      | 'create'
+      | 'update'
+      | 'delete'
+      | 'restore'
+      | 'login'
+      | 'login_failed'
+      | 'logout'
+      | 'rate'
+      | 'view_secret'
     /**
      * @description * `fisso` - Valore fisso
      *     * `giornate` - Giornate × tariffa
@@ -9444,6 +9662,10 @@ export interface components {
       description?: string
       /** Stato */
       status?: components['schemas']['AreaTaskStatusEnum']
+      /** In attesa di */
+      waiting_reason?:
+        components['schemas']['WaitingReasonEnum'] | components['schemas']['BlankEnum']
+      readonly waiting_reason_label: string
       /** Priorità */
       priority?: components['schemas']['PriorityF0aEnum']
       /**
@@ -9569,9 +9791,7 @@ export interface components {
       readonly contract_type_label: string
       seller?: number | null
       readonly seller_name: string
-      /** Società */
-      company?: number | null
-      readonly company_label: string
+      company?: string
       /** Format: date */
       start_date: string
       /** Format: date */
@@ -9656,9 +9876,6 @@ export interface components {
       readonly primary_contact_phone: string
       vat_number?: string | null
       tax_code?: string | null
-      status: number
-      readonly status_key: string
-      readonly status_label: string
       notes?: string | null
       /** @default false */
       readonly has_vpn: boolean
@@ -9687,13 +9904,6 @@ export interface components {
       readonly updated_at: string
       /** Format: date-time */
       readonly deleted_at: string | null
-    }
-    CustomerStatusLookup: {
-      readonly id: number
-      key: string
-      label: string
-      sort_order?: number
-      is_active?: boolean
     }
     DashboardWidget: {
       readonly id: number
@@ -10377,6 +10587,7 @@ export interface components {
        */
       due_date?: string | null
       readonly comments_count: string
+      readonly attachments_count: string
       readonly servicenow_external_url: string
       /** Format: date-time */
       readonly created_at: string
@@ -10480,6 +10691,9 @@ export interface components {
       customer: number
       readonly customer_code: string
       readonly customer_name: string
+      area?: number | null
+      readonly area_label: string
+      readonly can_edit: boolean
       inventory_types: number[]
       readonly inventory_type_labels: string
       readonly covered_count: string
@@ -11345,6 +11559,10 @@ export interface components {
       description?: string
       /** Stato */
       status?: components['schemas']['AreaTaskStatusEnum']
+      /** In attesa di */
+      waiting_reason?:
+        components['schemas']['WaitingReasonEnum'] | components['schemas']['BlankEnum']
+      readonly waiting_reason_label?: string
       /** Priorità */
       priority?: components['schemas']['PriorityF0aEnum']
       /**
@@ -11423,9 +11641,7 @@ export interface components {
       readonly contract_type_label?: string
       seller?: number | null
       readonly seller_name?: string
-      /** Società */
-      company?: number | null
-      readonly company_label?: string
+      company?: string
       /** Format: date */
       start_date?: string
       /** Format: date */
@@ -11495,9 +11711,6 @@ export interface components {
       readonly primary_contact_phone?: string
       vat_number?: string | null
       tax_code?: string | null
-      status?: number
-      readonly status_key?: string
-      readonly status_label?: string
       notes?: string | null
       /** @default false */
       readonly has_vpn: boolean
@@ -11928,6 +12141,7 @@ export interface components {
        */
       due_date?: string | null
       readonly comments_count?: string
+      readonly attachments_count?: string
       readonly servicenow_external_url?: string
       /** Format: date-time */
       readonly created_at?: string
@@ -12003,6 +12217,9 @@ export interface components {
       customer?: number
       readonly customer_code?: string
       readonly customer_name?: string
+      area?: number | null
+      readonly area_label?: string
+      readonly can_edit?: boolean
       inventory_types?: number[]
       readonly inventory_type_labels?: string
       readonly covered_count?: string
@@ -12947,6 +13164,12 @@ export interface components {
       ip?: string | null
       /** AE Title */
       aetitle?: string | null
+    }
+    SavedView: {
+      id: string
+      page: string
+      name: string
+      state?: unknown
     }
     /**
      * @description * `interval` - Interval
@@ -15668,7 +15891,7 @@ export interface operations {
   contracts_list: {
     parameters: {
       query?: {
-        company?: number
+        company?: string
         /**
          * @description * `assistenza` - Assistenza
          *     * `noleggio` - Noleggio
@@ -16055,6 +16278,25 @@ export interface operations {
       }
     }
   }
+  contracts_value_by_customer_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Contract']
+        }
+      }
+    }
+  }
   custom_field_definitions_list: {
     parameters: {
       query?: {
@@ -16360,52 +16602,6 @@ export interface operations {
       }
     }
   }
-  customer_statuses_list: {
-    parameters: {
-      query?: {
-        /** @description Which field to use when ordering the results. */
-        ordering?: string
-        /** @description A search term. */
-        search?: string
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['CustomerStatusLookup'][]
-        }
-      }
-    }
-  }
-  customer_statuses_retrieve: {
-    parameters: {
-      query?: never
-      header?: never
-      path: {
-        /** @description A unique integer value identifying this Customer status. */
-        id: number
-      }
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          'application/json': components['schemas']['CustomerStatusLookup']
-        }
-      }
-    }
-  }
   customers_list: {
     parameters: {
       query?: {
@@ -16428,7 +16624,6 @@ export interface operations {
         province?: string
         /** @description A search term. */
         search?: string
-        status?: number
         vat_q?: string
       }
       header?: never
@@ -19845,6 +20040,28 @@ export interface operations {
       }
     }
   }
+  inventories_secrets_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this inventory. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['InventoryWrite']
+        }
+      }
+    }
+  }
   inventories_bulk_purge_create: {
     parameters: {
       query?: never
@@ -20288,6 +20505,101 @@ export interface operations {
       }
     }
   }
+  issues_attachments_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this Issue. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+    }
+  }
+  issues_attachments_create: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this Issue. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'multipart/form-data': components['schemas']['Issue']
+        'application/x-www-form-urlencoded': components['schemas']['Issue']
+        'application/json': components['schemas']['Issue']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+    }
+  }
+  issues_attachments_destroy: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        att_pk: string
+        /** @description A unique integer value identifying this Issue. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No response body */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  issues_attachments_download_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        att_pk: string
+        /** @description A unique integer value identifying this Issue. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+    }
+  }
   issues_comments_retrieve: {
     parameters: {
       query?: never
@@ -20544,6 +20856,25 @@ export interface operations {
     }
   }
   issues_summary_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['Issue']
+        }
+      }
+    }
+  }
+  issues_trend_retrieve: {
     parameters: {
       query?: never
       header?: never
@@ -22711,6 +23042,25 @@ export interface operations {
       }
     }
   }
+  purchase_order_entries_totals_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PurchaseOrderEntry']
+        }
+      }
+    }
+  }
   rispacs_list: {
     parameters: {
       query?: {
@@ -22860,6 +23210,75 @@ export interface operations {
         content: {
           'application/json': components['schemas']['Rispacs']
         }
+      }
+    }
+  }
+  saved_views_list: {
+    parameters: {
+      query?: {
+        /** @description Which field to use when ordering the results. */
+        ordering?: string
+        /** @description A search term. */
+        search?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SavedView'][]
+        }
+      }
+    }
+  }
+  saved_views_create: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SavedView']
+        'application/x-www-form-urlencoded': components['schemas']['SavedView']
+        'multipart/form-data': components['schemas']['SavedView']
+      }
+    }
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['SavedView']
+        }
+      }
+    }
+  }
+  saved_views_destroy: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        key: string
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No response body */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
     }
   }
@@ -24994,6 +25413,24 @@ export interface operations {
         content: {
           'application/json': components['schemas']['UserList']
         }
+      }
+    }
+  }
+  vendors_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No response body */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
       }
     }
   }

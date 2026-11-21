@@ -13,8 +13,6 @@ export type CustomerRow = {
   primary_contact_phone?: string | null
   vat_number?: string | null
   tax_code?: string | null
-  status?: number | null
-  status_label?: string | null
   notes?: string | null
   has_vpn?: boolean | null
   created_at?: string | null
@@ -29,7 +27,6 @@ export type CustomerDetail = CustomerRow & {
 }
 
 export type CustomerForm = {
-  status: number | ''
   name: string
   display_name: string
   vat_number: string
