@@ -39,3 +39,21 @@ def test_company_label_copied_as_text():
 
     leaf = MigrationExecutor(connection).loader.graph.leaf_nodes()
     _migrate(leaf)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_seed_typo_medial_imaging_becomes_medical_imaging():
+    """Il vecchio seed_defaults rimetteva l'etichetta «Medial Imaging»: la migrazione la corregge."""
+    apps = _migrate(BEFORE)
+    CustomerStatus = apps.get_model("core", "CustomerStatus")
+    Customer = apps.get_model("crm", "Customer")
+    Contract = apps.get_model("contracts", "Contract")
+    mi = CustomerStatus.objects.create(key="mig_mi", label="Medial Imaging")
+    customer = Customer.objects.create(name="Cliente MI", status=mi)
+    c = Contract.objects.create(code="MIG-3", customer=customer, title="T", company=mi,
+                                start_date=date(2026, 1, 1), end_date=date(2026, 12, 31))
+
+    apps = _migrate([("contracts", "0006_fix_medial_imaging")])
+    assert apps.get_model("contracts", "Contract").objects.get(pk=c.pk).company == "Medical Imaging"
+
+    _migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
