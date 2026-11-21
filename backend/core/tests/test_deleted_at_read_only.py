@@ -22,8 +22,8 @@ def _editor():
     return c
 
 
-def test_patch_cannot_trash_without_delete_permission(customer_status):
-    obj = Customer.objects.create(name="Vivo", status=customer_status)
+def test_patch_cannot_trash_without_delete_permission():
+    obj = Customer.objects.create(name="Vivo")
 
     resp = _editor().patch(f"/api/customers/{obj.pk}/", {"deleted_at": "2026-01-01T00:00:00Z"}, format="json")
 
@@ -32,8 +32,8 @@ def test_patch_cannot_trash_without_delete_permission(customer_status):
     assert obj.deleted_at is None
 
 
-def test_patch_cannot_restore_child_of_trashed_parent(customer_status, site_status):
-    parent = Customer.objects.create(name="Nel cestino", status=customer_status, deleted_at=timezone.now())
+def test_patch_cannot_restore_child_of_trashed_parent(site_status):
+    parent = Customer.objects.create(name="Nel cestino", deleted_at=timezone.now())
     site = Site.objects.create(customer=parent, name="Sito", status=site_status, deleted_at=timezone.now())
 
     _editor().patch(f"/api/sites/{site.pk}/?include_deleted=1", {"deleted_at": None}, format="json")

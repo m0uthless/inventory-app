@@ -13,7 +13,6 @@ from django.contrib.auth.models import Permission
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from core.testing import make_archie_user
 from crm.models import Customer
 from issues.models import Issue
@@ -29,8 +28,7 @@ def _client():
 
 
 def _issue(author, opened, closed=None, **kw):
-    st = CustomerStatus.objects.get_or_create(key="tr_cs", defaults={"label": "A"})[0]
-    cu = Customer.objects.create(name=f"C{uuid.uuid4().hex[:4]}", status=st)
+    cu = Customer.objects.create(name=f"C{uuid.uuid4().hex[:4]}")
     return Issue.objects.create(title="T", customer=cu, created_by=author, opened_at=opened, closed_at=closed,
                                 status="resolved" if closed else "open", **kw)
 

@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from inventory.models import Inventory
 from maintenance.models import MaintenancePlan, MaintenanceEvent, ScheduleType, IntervalUnit, Tech
@@ -31,19 +31,18 @@ def _auth_client(user) -> APIClient:
 
 
 def _statuses():
-    customer_status = CustomerStatus.objects.get_or_create(key="maint_media_cs", defaults={"label": "Active"})[0]
     site_status = SiteStatus.objects.get_or_create(key="maint_media_ss", defaults={"label": "Active"})[0]
     inventory_status = InventoryStatus.objects.get_or_create(key="maint_media_is", defaults={"label": "Active"})[0]
     inventory_type = InventoryType.objects.get_or_create(key="maint_media_it", defaults={"label": "Server"})[0]
-    return customer_status, site_status, inventory_status, inventory_type
+    return site_status, inventory_status, inventory_type
 
 
 def test_maintenance_pdf_uses_protected_api_url_and_x_accel_redirect():
-    customer_status, site_status, inventory_status, inventory_type = _statuses()
+    site_status, inventory_status, inventory_type = _statuses()
     user = _superuser()
     client = _auth_client(user)
 
-    customer = Customer.objects.create(name="MaintMedia", status=customer_status)
+    customer = Customer.objects.create(name="MaintMedia")
     site = Site.objects.create(customer=customer, name="HQ", status=site_status)
     inventory = Inventory.objects.create(
         customer=customer,

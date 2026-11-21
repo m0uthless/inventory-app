@@ -11,15 +11,15 @@ from inventory.models import Inventory
 pytestmark = pytest.mark.django_db
 
 
-def _make_customer(customer_status, **kwargs):
-    defaults = {"name": "ACME Hospital", "status": customer_status}
+def _make_customer(**kwargs):
+    defaults = {"name": "ACME Hospital"}
     defaults.update(kwargs)
     return Customer.objects.create(**defaults)
 
 
-def test_export_returns_xlsx_content_type_and_disposition(api_client, superuser, customer_status):
+def test_export_returns_xlsx_content_type_and_disposition(api_client, superuser):
     api_client.force_authenticate(user=superuser)
-    customer = _make_customer(customer_status)
+    customer = _make_customer()
 
     resp = api_client.get(f"/api/customers/{customer.id}/export-site-repository/")
     assert resp.status_code == 200
@@ -30,21 +30,21 @@ def test_export_returns_xlsx_content_type_and_disposition(api_client, superuser,
     assert resp.content[:2] == b"PK"
 
 
-def test_export_filename_includes_customer_code(api_client, superuser, customer_status):
+def test_export_filename_includes_customer_code(api_client, superuser):
     api_client.force_authenticate(user=superuser)
-    customer = _make_customer(customer_status)
+    customer = _make_customer()
 
     resp = api_client.get(f"/api/customers/{customer.id}/export-site-repository/")
     assert customer.code in resp["Content-Disposition"]
 
 
 def test_export_one_row_per_asset_with_customer_and_site_columns(
-    api_client, superuser, customer_status, site_status, inventory_status, inventory_type,
+    api_client, superuser, site_status, inventory_status, inventory_type,
 ):
     from openpyxl import load_workbook
 
     api_client.force_authenticate(user=superuser)
-    customer = _make_customer(customer_status, name="ASL 2 Savonese")
+    customer = _make_customer(name="ASL 2 Savonese")
     site = Site.objects.create(customer=customer, name="Ospedale Centrale", status=site_status, city="Savona")
     Inventory.objects.create(
         customer=customer, site=site, name="PACS-01", type=inventory_type, status=inventory_status,
@@ -60,7 +60,8 @@ def test_export_one_row_per_asset_with_customer_and_site_columns(
     ws = wb.active
 
     header = [c.value for c in ws[1]]
-    assert header[:5] == ["Cliente codice", "Cliente nome", "Cliente città", "Cliente provincia", "Cliente stato"]
+    assert header[:5] == ["Cliente codice", "Cliente nome", "Cliente città", "Cliente provincia", "Sito nome"]
+    assert "Cliente stato" not in header
     assert "Hostname" in header
     hostname_idx = header.index("Hostname")
     customer_name_idx = header.index("Cliente nome")
@@ -76,12 +77,12 @@ def test_export_one_row_per_asset_with_customer_and_site_columns(
 
 
 def test_export_customer_without_assets_still_produces_a_row(
-    api_client, superuser, customer_status, site_status,
+    api_client, superuser, site_status,
 ):
     from openpyxl import load_workbook
 
     api_client.force_authenticate(user=superuser)
-    customer = _make_customer(customer_status, name="Cliente senza asset")
+    customer = _make_customer(name="Cliente senza asset")
     Site.objects.create(customer=customer, name="Sede unica", status=site_status)
 
     resp = api_client.get(f"/api/customers/{customer.id}/export-site-repository/")
@@ -94,13 +95,13 @@ def test_export_customer_without_assets_still_produces_a_row(
 
 
 def test_export_excludes_secret_fields(
-    api_client, superuser, customer_status, inventory_status, inventory_type,
+    api_client, superuser, inventory_status, inventory_type,
 ):
     """Le credenziali (os_pwd/app_pwd/vnc_pwd) non devono mai comparire
     nell'export, indipendentemente dai permessi dell'utente: un xlsx gira
     via email molto più facilmente di una schermata in-app."""
     api_client.force_authenticate(user=superuser)
-    customer = _make_customer(customer_status, name="Cliente con segreti")
+    customer = _make_customer(name="Cliente con segreti")
     Inventory.objects.create(
         customer=customer, name="Server", type=inventory_type, status=inventory_status,
         os_pwd="supersegreto", app_pwd="anchepiusegreto", vnc_pwd="vncsegreto",
@@ -112,7 +113,7 @@ def test_export_excludes_secret_fields(
     assert b"vncsegreto" not in resp.content
 
 
-def test_export_requires_authentication(api_client, customer_status):
-    customer = _make_customer(customer_status)
+def test_export_requires_authentication(api_client):
+    customer = _make_customer()
     resp = api_client.get(f"/api/customers/{customer.id}/export-site-repository/")
     assert resp.status_code in (401, 403)

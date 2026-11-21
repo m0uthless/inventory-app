@@ -13,7 +13,6 @@ from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
 from audit.models import AuditEvent
-from core.models import CustomerStatus
 from core.testing import make_archie_user
 from crm.models import Customer, CustomerVpnAccess
 
@@ -28,8 +27,7 @@ def _client(*codenames):
 
 
 def _vpn(password="s3greta"):
-    st = CustomerStatus.objects.get_or_create(key="vpn_cs", defaults={"label": "Active"})[0]
-    cu = Customer.objects.create(name=f"Vpn_{uuid.uuid4().hex[:6]}", status=st)
+    cu = Customer.objects.create(name=f"Vpn_{uuid.uuid4().hex[:6]}")
     return CustomerVpnAccess.objects.create(customer=cu, utenza="tech", password=password)
 
 

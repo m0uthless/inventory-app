@@ -14,7 +14,7 @@ import pytest
 from django.test import override_settings
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, InventoryStatus, InventoryType
+from core.models import InventoryStatus, InventoryType
 from crm.models import Customer
 from inventory.models import Inventory
 from maintenance.models import MaintenancePlan, ScheduleType, IntervalUnit
@@ -36,11 +36,6 @@ def _superuser():
     )
 
 
-def _customer_status():
-    s, _ = CustomerStatus.objects.get_or_create(
-        key=_uid("cs_"), defaults={"label": "Active"}
-    )
-    return s
 
 
 def _inv_status(key_suffix="in_use"):
@@ -80,8 +75,7 @@ class TestCoveredCountAnnotation:
         client = APIClient()
         client.force_authenticate(user=user)
 
-        cs = _customer_status()
-        customer = Customer.objects.create(name=_uid("co_"), status=cs)
+        customer = Customer.objects.create(name=_uid("co_"))
 
         in_use_status = _inv_status("in_use")
         other_status = _inv_status(_uid("other_"))  # non contato
@@ -115,8 +109,7 @@ class TestCoveredCountAnnotation:
         client = APIClient()
         client.force_authenticate(user=user)
 
-        cs = _customer_status()
-        customer = Customer.objects.create(name=_uid("co_"), status=cs)
+        customer = Customer.objects.create(name=_uid("co_"))
         inv_type = _inv_type("Tablet")
 
         # Nessun inventory per questo cliente e tipo
@@ -135,8 +128,7 @@ class TestCoveredCountAnnotation:
         client.force_authenticate(user=user)
 
         from django.utils import timezone
-        cs = _customer_status()
-        customer = Customer.objects.create(name=_uid("co_"), status=cs)
+        customer = Customer.objects.create(name=_uid("co_"))
         in_use = _inv_status("in_use")
         inv_type = _inv_type("Printer")
 
@@ -164,8 +156,7 @@ class TestInventoryTypeLabelsNoPlusOne:
         client = APIClient()
         client.force_authenticate(user=user)
 
-        cs = _customer_status()
-        customer = Customer.objects.create(name=_uid("co_"), status=cs)
+        customer = Customer.objects.create(name=_uid("co_"))
         type_a = _inv_type("Server")
         type_b = _inv_type("NAS")
 
@@ -200,8 +191,7 @@ class TestInventoryTypeLabelsNoPlusOne:
         client = APIClient()
         client.force_authenticate(user=user)
 
-        cs = _customer_status()
-        customer = Customer.objects.create(name=_uid("co_"), status=cs)
+        customer = Customer.objects.create(name=_uid("co_"))
         in_use = _inv_status("in_use")
 
         plan_ids = []
@@ -233,7 +223,6 @@ class TestInventoryTypeLabelsNoPlusOne:
 class TestIssueSerializerCreatedByFullName:
     def test_issue_list_uses_username_when_author_has_no_full_name(self):
         """created_by è obbligatorio/protetto: il serializer deve fare fallback su username."""
-        from core.models import CustomerStatus
         from crm.models import Customer
         from issues.models import Issue, IssueStatus
         from django.contrib.auth import get_user_model
@@ -243,10 +232,7 @@ class TestIssueSerializerCreatedByFullName:
         client = APIClient()
         client.force_authenticate(user=user)
 
-        cs, _ = CustomerStatus.objects.get_or_create(
-            key=_uid("cs_"), defaults={"label": "Active"}
-        )
-        customer = Customer.objects.create(name=_uid("co_"), status=cs)
+        customer = Customer.objects.create(name=_uid("co_"))
         author = User.objects.create_user(username=_uid("issue_author_"), password="pw")
 
         issue = Issue.objects.create(

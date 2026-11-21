@@ -29,7 +29,7 @@ from portal.permissions import IsInternalOrPortalDedicatedApp
 logger = logging.getLogger(__name__)
 
 from core.models import (
-    AreaTask, AreaTaskComment, Announcement, ChangelogEntry, CustomerStatus, SiteStatus, InventoryStatus,
+    AreaTask, AreaTaskComment, Announcement, ChangelogEntry, SiteStatus, InventoryStatus,
     InventoryType, UserProfile, UserTask, DashboardWidget, UserDashboardLayout, StickyNote,
     DefaultDashboardLayout,
 )
@@ -99,12 +99,6 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
         return qs
 
 
-class CustomerStatusLookupSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = CustomerStatus
-        fields = ["id", "key", "label", "sort_order", "is_active"]
-
-
 class SiteStatusLookupSerializer(serializers.ModelSerializer):
     class Meta:
         model = SiteStatus
@@ -141,14 +135,6 @@ class InventoryTypeViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return InventoryType.objects.filter(is_active=True, deleted_at__isnull=True).order_by("sort_order", "label")
-
-
-class CustomerStatusViewSet(viewsets.ReadOnlyModelViewSet):
-    serializer_class = CustomerStatusLookupSerializer
-    pagination_class = None
-
-    def get_queryset(self):
-        return CustomerStatus.objects.filter(is_active=True, deleted_at__isnull=True).order_by("sort_order", "label")
 
 
 class SiteStatusViewSet(viewsets.ReadOnlyModelViewSet):

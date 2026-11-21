@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 from import_export.admin import ImportExportModelAdmin
-from .models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType, AppSetting, UserProfile
+from .models import SiteStatus, InventoryStatus, InventoryType, AppSetting, UserProfile
 
 admin.site.site_header = "Site Repository"
 admin.site.site_title = "Site Repository - Admin"
@@ -64,12 +64,6 @@ class CustomUserAdmin(UserAdmin):
             return False
 
 
-
-@admin.register(CustomerStatus)
-class CustomerStatusAdmin(ImportExportModelAdmin):
-    list_display = ("id", "key", "label", "sort_order", "is_active", "deleted_at", "updated_at")
-    list_filter = ("is_active", "deleted_at")
-    search_fields = ("key", "label")
 
 @admin.register(SiteStatus)
 class SiteStatusAdmin(ImportExportModelAdmin):

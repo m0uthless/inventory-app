@@ -16,7 +16,6 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from contracts.models import Contract, ContractStatus
-from core.models import CustomerStatus
 from crm.models import Customer
 
 pytestmark = pytest.mark.django_db
@@ -32,8 +31,7 @@ def _user(*perms: str):
 
 
 def _customer():
-    status = CustomerStatus.objects.get_or_create(key="ctr_stats_cs", defaults={"label": "Active"})[0]
-    return Customer.objects.create(name=f"Ctr_{uuid.uuid4().hex[:6]}", status=status)
+    return Customer.objects.create(name=f"Ctr_{uuid.uuid4().hex[:6]}")
 
 
 def _make(customer, days_to_end: int, reminder_days=90, status=ContractStatus.ATTIVO, value="1000.00"):

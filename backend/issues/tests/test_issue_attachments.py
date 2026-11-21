@@ -14,7 +14,7 @@ from rest_framework.test import APIClient
 
 from attendance.models import LeaveArea
 from audit.models import AuditEvent
-from core.models import CustomerStatus, UserProfile
+from core.models import UserProfile
 from core.testing import make_archie_user
 from crm.models import Customer
 from issues.models import Issue, IssueAttachment
@@ -49,9 +49,8 @@ def _client(u):
 
 
 def _issue(area=None, status="open"):
-    st = CustomerStatus.objects.get_or_create(key="att_cs", defaults={"label": "Attivo"})[0]
     author = User.objects.create_superuser(username=f"su_{uuid.uuid4().hex[:6]}", password="pw", email="s@x.it")
-    return Issue.objects.create(title="Worklist vuota", customer=Customer.objects.create(name="Cliente", status=st), created_by=author, area=area, status=status)
+    return Issue.objects.create(title="Worklist vuota", customer=Customer.objects.create(name="Cliente"), created_by=author, area=area, status=status)
 
 
 def _png(name="schermata.png"):

@@ -19,7 +19,7 @@ from django.core import mail
 from rest_framework.test import APIClient
 
 from attendance.models import LeaveArea
-from core.models import AreaTask, AreaTaskComment, CustomerStatus, UserProfile
+from core.models import AreaTask, AreaTaskComment, UserProfile
 from crm.models import Customer
 from core.testing import grant_via_group, make_archie_user
 
@@ -57,10 +57,7 @@ def _client(user):
 
 
 def _customer():
-    status = CustomerStatus.objects.get_or_create(
-        key=f"active_convert_{uuid.uuid4().hex[:6]}", defaults={"label": "Active"}
-    )[0]
-    return Customer.objects.create(name="Cliente Test", status=status)
+    return Customer.objects.create(name="Cliente Test")
 
 
 def _url(task):

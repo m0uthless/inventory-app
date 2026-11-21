@@ -18,7 +18,6 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from core.testing import grant_via_group, make_archie_user
 
@@ -51,10 +50,7 @@ def _auth_client(user) -> APIClient:
 
 
 def _customer():
-    status = CustomerStatus.objects.get_or_create(
-        key=f"active_issue_email_{uuid.uuid4().hex[:6]}", defaults={"label": "Active"}
-    )[0]
-    return Customer.objects.create(name="Cliente Test", status=status)
+    return Customer.objects.create(name="Cliente Test")
 
 
 def test_new_issue_emails_all_assignable_technicians_only():

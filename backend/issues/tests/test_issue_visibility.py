@@ -11,7 +11,7 @@ from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
 from attendance.models import LeaveArea
-from core.models import CustomerStatus, InventoryStatus, InventoryType, SiteStatus, UserProfile
+from core.models import InventoryStatus, InventoryType, SiteStatus, UserProfile
 from core.testing import grant_via_group, make_archie_user
 from crm.models import Customer, Site
 from inventory.models import Inventory
@@ -49,7 +49,7 @@ def world():
     a, b = _area(), _area()
     author = User.objects.create_superuser(username=f"su_{uuid.uuid4().hex[:6]}", password="pw", email="su@example.com")
     k = uuid.uuid4().hex[:6]
-    customer = Customer.objects.create(name="Cliente", status=CustomerStatus.objects.get_or_create(key=f"c_{k}", defaults={"label": "A"})[0])
+    customer = Customer.objects.create(name="Cliente")
     site = Site.objects.create(customer=customer, name="Sito", status=SiteStatus.objects.get_or_create(key=f"s_{k}", defaults={"label": "A"})[0])
     inv = Inventory.objects.create(
         customer=customer, site=site, name="PC",

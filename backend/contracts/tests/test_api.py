@@ -17,7 +17,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from contracts.models import Contract, ContractStatus, Seller
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.models import Device, DeviceStatus, DeviceType
 
@@ -56,8 +56,7 @@ def _client(user) -> APIClient:
 
 
 def _customer(suffix="a"):
-    status = CustomerStatus.objects.get_or_create(key="contracts_api_cs", defaults={"label": "Active"})[0]
-    return Customer.objects.create(name=f"ContrattiAPI_{suffix}", status=status)
+    return Customer.objects.create(name=f"ContrattiAPI_{suffix}")
 
 
 def _device(customer, suffix="a"):

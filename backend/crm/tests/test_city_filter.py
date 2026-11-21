@@ -18,7 +18,6 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Customer
 
 pytestmark = pytest.mark.django_db
@@ -38,20 +37,12 @@ def _superuser():
     )
 
 
-def _status():
-    s, _ = CustomerStatus.objects.get_or_create(
-        key=_uid("cs_"), defaults={"label": "Active"}
-    )
-    return s
-
-
-def _customer(status, city_key="city", city_value="Bologna", extra_cf=None):
+def _customer(city_key="city", city_value="Bologna", extra_cf=None):
     cf = {city_key: city_value}
     if extra_cf:
         cf.update(extra_cf)
     return Customer.objects.create(
         name=_uid("co_"),
-        status=status,
         custom_fields=cf,
     )
 
@@ -67,11 +58,10 @@ def _auth_client(user):
 class TestFilterCity:
     def test_filter_returns_matching_customer(self):
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
-        target = _customer(status, city_value="Bologna")
-        _customer(status, city_value="Milano")
+        target = _customer(city_value="Bologna")
+        _customer(city_value="Milano")
 
         res = client.get("/api/customers/?city=Bologna")
         assert res.status_code == 200
@@ -81,11 +71,10 @@ class TestFilterCity:
 
     def test_filter_excludes_non_matching_customer(self):
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
-        _customer(status, city_value="Roma")
-        other = _customer(status, city_value="Napoli")
+        _customer(city_value="Roma")
+        other = _customer(city_value="Napoli")
 
         res = client.get("/api/customers/?city=Roma")
         assert res.status_code == 200
@@ -95,10 +84,9 @@ class TestFilterCity:
 
     def test_filter_is_case_insensitive(self):
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
-        target = _customer(status, city_value="Firenze")
+        target = _customer(city_value="Firenze")
 
         res = client.get("/api/customers/?city=firenze")
         assert res.status_code == 200
@@ -113,16 +101,14 @@ class TestFilterCity:
         non deve matchare per la ricerca 'bologna'.
         """
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
         # Questo cliente ha "bologna" in un altro campo, NON nella città
         false_positive = Customer.objects.create(
             name=_uid("co_"),
-            status=status,
             custom_fields={"city": "Roma", "indirizzo": "Via Bologna 1"},
         )
-        true_match = _customer(status, city_value="Bologna")
+        true_match = _customer(city_value="Bologna")
 
         res = client.get("/api/customers/?city=bologna")
         assert res.status_code == 200
@@ -136,11 +122,10 @@ class TestFilterCity:
 
     def test_filter_empty_query_returns_all(self):
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
-        c1 = _customer(status, city_value="Torino")
-        c2 = _customer(status, city_value="Genova")
+        c1 = _customer(city_value="Torino")
+        c2 = _customer(city_value="Genova")
 
         res = client.get("/api/customers/?city=")
         assert res.status_code == 200
@@ -152,10 +137,9 @@ class TestFilterCity:
     def test_filter_with_citta_key(self):
         """Verifica che anche la chiave 'citta' venga riconosciuta."""
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
-        target = _customer(status, city_key="citta", city_value="Venezia")
+        target = _customer(city_key="citta", city_value="Venezia")
 
         res = client.get("/api/customers/?city=Venezia")
         assert res.status_code == 200
@@ -172,10 +156,9 @@ class TestFilterCity:
 class TestCustomerSerializerCity:
     def test_city_field_present_in_list_response(self):
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
-        customer = _customer(status, city_value="Palermo")
+        customer = _customer(city_value="Palermo")
 
         res = client.get("/api/customers/")
         assert res.status_code == 200
@@ -188,10 +171,9 @@ class TestCustomerSerializerCity:
     def test_city_field_present_in_retrieve_response(self):
         """Su retrieve il queryset non è annotato: verifica il fallback sui custom_fields."""
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
-        customer = _customer(status, city_value="Catania")
+        customer = _customer(city_value="Catania")
 
         res = client.get(f"/api/customers/{customer.id}/")
         assert res.status_code == 200
@@ -202,12 +184,10 @@ class TestCustomerSerializerCity:
 
     def test_city_is_none_when_not_in_custom_fields(self):
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
         customer = Customer.objects.create(
             name=_uid("co_"),
-            status=status,
             custom_fields={"notes": "nessuna città"},
         )
 
@@ -217,12 +197,10 @@ class TestCustomerSerializerCity:
 
     def test_city_is_none_when_custom_fields_is_null(self):
         user = _superuser()
-        status = _status()
         client = _auth_client(user)
 
         customer = Customer.objects.create(
             name=_uid("co_"),
-            status=status,
             custom_fields=None,
         )
 

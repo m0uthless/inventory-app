@@ -8,14 +8,13 @@ from inventory.models import Inventory
 def base_inventory_soft_deleted(
     db,
     superuser,
-    customer_status,
+
     site_status,
     inventory_status,
     inventory_type,
 ):
     cust = Customer.objects.create(
         name="ACME",
-        status=customer_status,
         created_by=superuser,
         updated_by=superuser,
     )

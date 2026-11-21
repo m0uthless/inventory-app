@@ -31,9 +31,9 @@ def _make_vlan(customer, site, **overrides):
     return Vlan.objects.create(**defaults)
 
 
-def test_portal_user_sees_only_own_customer_with_header(api_client, customer_status, site_status):
-    customer_a = make_customer(None, customer_status, "scopea")
-    customer_b = make_customer(None, customer_status, "scopeb")
+def test_portal_user_sees_only_own_customer_with_header(api_client, site_status):
+    customer_a = make_customer(None, "scopea")
+    customer_b = make_customer(None, "scopeb")
     site_a = make_site(None, customer_a, site_status, "scopea")
     site_b = make_site(None, customer_b, site_status, "scopeb")
     _make_vlan(customer_a, site_a, vlan_id=801, network="10.41.0.0/29",
@@ -56,12 +56,12 @@ def test_portal_user_sees_only_own_customer_with_header(api_client, customer_sta
     assert customer_ids == {customer_a.id}
 
 
-def test_portal_user_sees_only_own_customer_without_header(api_client, customer_status, site_status):
+def test_portal_user_sees_only_own_customer_without_header(api_client, site_status):
     """FIX 2.1: prima del fix, un utente portale senza header vedeva TUTTI
     i customer (bypass completo dello scope, bastava non mandare l'header
     da Postman/curl). Ora lo scope è identico con o senza header."""
-    customer_a = make_customer(None, customer_status, "noheadera")
-    customer_b = make_customer(None, customer_status, "noheaderb")
+    customer_a = make_customer(None, "noheadera")
+    customer_b = make_customer(None, "noheaderb")
     site_a = make_site(None, customer_a, site_status, "noheadera")
     site_b = make_site(None, customer_b, site_status, "noheaderb")
     _make_vlan(customer_a, site_a, vlan_id=803, network="10.43.0.0/29",
@@ -78,11 +78,11 @@ def test_portal_user_sees_only_own_customer_without_header(api_client, customer_
     assert customer_ids == {customer_a.id}
 
 
-def test_portal_user_sees_only_own_customer_with_forged_header(api_client, customer_status, site_status):
+def test_portal_user_sees_only_own_customer_with_forged_header(api_client, site_status):
     """Un header manomesso/arbitrario non deve avere alcun effetto: non è
     più un fattore autorizzativo."""
-    customer_a = make_customer(None, customer_status, "forgeda")
-    customer_b = make_customer(None, customer_status, "forgedb")
+    customer_a = make_customer(None, "forgeda")
+    customer_b = make_customer(None, "forgedb")
     site_a = make_site(None, customer_a, site_status, "forgeda")
     site_b = make_site(None, customer_b, site_status, "forgedb")
     _make_vlan(customer_a, site_a, vlan_id=815, network="10.55.0.0/29",
@@ -99,9 +99,9 @@ def test_portal_user_sees_only_own_customer_with_forged_header(api_client, custo
     assert customer_ids == {customer_a.id}
 
 
-def test_internal_user_sees_everything_regardless_of_header(api_client, customer_status, site_status):
-    customer_a = make_customer(None, customer_status, "intera")
-    customer_b = make_customer(None, customer_status, "interb")
+def test_internal_user_sees_everything_regardless_of_header(api_client, site_status):
+    customer_a = make_customer(None, "intera")
+    customer_b = make_customer(None, "interb")
     site_a = make_site(None, customer_a, site_status, "intera")
     site_b = make_site(None, customer_b, site_status, "interb")
     _make_vlan(customer_a, site_a, vlan_id=805, network="10.45.0.0/29",
@@ -118,7 +118,7 @@ def test_internal_user_sees_everything_regardless_of_header(api_client, customer
     assert customer_ids == {customer_a.id, customer_b.id}
 
 
-def test_dual_profile_user_sees_everything(api_client, customer_status, site_status):
+def test_dual_profile_user_sees_everything(api_client, site_status):
     """Utente con SIA profilo Portal SIA accesso interno, SENZA ambito
     "portal" fissato in sessione (es. force_authenticate nei test, o
     login dal frontend Archie principale con ambito="site-repo"): non
@@ -127,8 +127,8 @@ def test_dual_profile_user_sees_everything(api_client, customer_status, site_sta
     force_authenticate non passa da login_view, quindi la sessione non ha
     mai SESSION_AMBITO_KEY: è esattamente il caso "ambito assente" di
     _bypasses_portal_scope, che deve continuare a bypassare lo scope."""
-    customer_a = make_customer(None, customer_status, "duala")
-    customer_b = make_customer(None, customer_status, "dualb")
+    customer_a = make_customer(None, "duala")
+    customer_b = make_customer(None, "dualb")
     site_a = make_site(None, customer_a, site_status, "duala")
     site_b = make_site(None, customer_b, site_status, "dualb")
     _make_vlan(customer_a, site_a, vlan_id=817, network="10.57.0.0/29",
@@ -145,7 +145,7 @@ def test_dual_profile_user_sees_everything(api_client, customer_status, site_sta
     assert customer_ids == {customer_a.id, customer_b.id}
 
 
-def test_dual_profile_user_is_scoped_when_session_ambito_is_portal(api_client, customer_status, site_status):
+def test_dual_profile_user_is_scoped_when_session_ambito_is_portal(api_client, site_status):
     """0.9.0: stesso utente "duale" del test sopra, ma con la sessione che
     dichiara ambito="portal" (come dopo un vero login dal frontend Portal,
     vedi login_view in config/auth_views.py): deve essere scopato sul
@@ -153,8 +153,8 @@ def test_dual_profile_user_is_scoped_when_session_ambito_is_portal(api_client, c
     mantenendo `core.access_archie` per operare senza scope quando invece
     fa login dal frontend Archie principale (ambito="site-repo",
     verificato dal test precedente)."""
-    customer_a = make_customer(None, customer_status, "dualportala")
-    customer_b = make_customer(None, customer_status, "dualportalb")
+    customer_a = make_customer(None, "dualportala")
+    customer_b = make_customer(None, "dualportalb")
     site_a = make_site(None, customer_a, site_status, "dualportala")
     site_b = make_site(None, customer_b, site_status, "dualportalb")
     _make_vlan(customer_a, site_a, vlan_id=819, network="10.59.0.0/29",
@@ -187,9 +187,9 @@ def test_dual_profile_user_is_scoped_when_session_ambito_is_portal(api_client, c
     assert customer_ids2 == {customer_a.id, customer_b.id}
 
 
-def test_portal_scoping_applies_to_vlan_ip_requests_too(api_client, customer_status, site_status):
-    customer_a = make_customer(None, customer_status, "reqscopea")
-    customer_b = make_customer(None, customer_status, "reqscopeb")
+def test_portal_scoping_applies_to_vlan_ip_requests_too(api_client, site_status):
+    customer_a = make_customer(None, "reqscopea")
+    customer_b = make_customer(None, "reqscopeb")
     site_a = make_site(None, customer_a, site_status, "reqscopea")
     site_b = make_site(None, customer_b, site_status, "reqscopeb")
     vlan_a = _make_vlan(customer_a, site_a, vlan_id=807, network="10.47.0.0/29",
@@ -211,12 +211,12 @@ def test_portal_scoping_applies_to_vlan_ip_requests_too(api_client, customer_sta
 
 # ─── Fix 2.2: scritture cross-customer bloccate per utenti portale ────────────
 
-def test_portal_user_cannot_create_vlan_for_another_customer(api_client, customer_status, site_status):
+def test_portal_user_cannot_create_vlan_for_another_customer(api_client, site_status):
     """Anche inviando esplicitamente il customer/site di un altro cliente,
     la VLAN creata deve appartenere SEMPRE al customer reale dell'utente
     portale (server-side, fix 2.2)."""
-    customer_a = make_customer(None, customer_status, "writea")
-    customer_b = make_customer(None, customer_status, "writeb")
+    customer_a = make_customer(None, "writea")
+    customer_b = make_customer(None, "writeb")
     site_b = make_site(None, customer_b, site_status, "writeb")
 
     portal_user = make_portal_user(customer_a, can_edit=True)
@@ -237,11 +237,11 @@ def test_portal_user_cannot_create_vlan_for_another_customer(api_client, custome
     assert "site" in resp.data
 
 
-def test_portal_user_creates_vlan_forced_to_own_customer(api_client, customer_status, site_status):
+def test_portal_user_creates_vlan_forced_to_own_customer(api_client, site_status):
     """Un portale che invia dati coerenti con il PROPRIO customer crea
     normalmente, e il campo customer risultante è comunque quello reale
     (anche se il client ne avesse inviato uno diverso)."""
-    customer_a = make_customer(None, customer_status, "writeok")
+    customer_a = make_customer(None, "writeok")
     site_a = make_site(None, customer_a, site_status, "writeok")
 
     portal_user = make_portal_user(customer_a, can_edit=True)
@@ -260,10 +260,10 @@ def test_portal_user_creates_vlan_forced_to_own_customer(api_client, customer_st
     assert resp.data["customer"] == customer_a.id
 
 
-def test_internal_user_can_still_create_vlan_for_any_customer(api_client, customer_status, site_status):
+def test_internal_user_can_still_create_vlan_for_any_customer(api_client, site_status):
     """Gli utenti interni non sono vincolati dal tenant enforcement."""
-    customer_a = make_customer(None, customer_status, "internalwritea")
-    customer_b = make_customer(None, customer_status, "internalwriteb")
+    customer_a = make_customer(None, "internalwritea")
+    customer_b = make_customer(None, "internalwriteb")
     site_b = make_site(None, customer_b, site_status, "internalwriteb")
 
     internal_user = make_internal_user()

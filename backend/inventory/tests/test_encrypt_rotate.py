@@ -21,7 +21,7 @@ from django.contrib.auth import get_user_model
 from django.test import override_settings
 
 from core.crypto import PREFIX, encrypt, decrypt, is_encrypted
-from core.models import CustomerStatus, InventoryStatus, InventoryType
+from core.models import InventoryStatus, InventoryType
 from crm.models import Customer
 from inventory.models import Inventory
 
@@ -48,10 +48,7 @@ def _make_inventory(*, os_pwd=None, app_pwd=None, vnc_pwd=None):
     inv_type, _ = InventoryType.objects.get_or_create(
         key=_uid("t_"), defaults={"label": "Server"}
     )
-    cs, _ = CustomerStatus.objects.get_or_create(
-        key=_uid("cs_"), defaults={"label": "Active"}
-    )
-    customer = Customer.objects.create(name=_uid("co_"), status=cs)
+    customer = Customer.objects.create(name=_uid("co_"))
 
     inv = Inventory(
         name=_uid("inv_"),

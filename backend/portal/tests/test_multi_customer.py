@@ -11,27 +11,18 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from portal.models import PortalUserProfile
 
 User = get_user_model()
 
 
-@pytest.fixture
-def customer_status(db):
-    obj, _ = CustomerStatus.objects.get_or_create(
-        key="active_portal_multi_tests", defaults={"label": "Active"},
-    )
-    return obj
-
-
-def _make_customer(customer_status, suffix=None):
+def _make_customer(suffix=None):
     suffix = suffix or uuid.uuid4().hex[:6]
-    return Customer.objects.create(name=f"Cust_{suffix}", status=customer_status)
+    return Customer.objects.create(name=f"Cust_{suffix}")
 
 
-def _make_portal_user(customer_status, customers, default=None):
+def _make_portal_user(customers, default=None):
     """Utente portale con più clienti assegnati; default = customers[0] se omesso."""
     user = User.objects.create_user(username=f"portal_{uuid.uuid4().hex[:6]}", password="pw")
     default = default or customers[0]
@@ -41,18 +32,18 @@ def _make_portal_user(customer_status, customers, default=None):
 
 
 @pytest.mark.django_db
-def test_is_active_true_when_default_is_among_assigned(customer_status):
-    c1 = _make_customer(customer_status, "a")
-    c2 = _make_customer(customer_status, "b")
-    _, profile = _make_portal_user(customer_status, [c1, c2], default=c1)
+def test_is_active_true_when_default_is_among_assigned():
+    c1 = _make_customer("a")
+    c2 = _make_customer("b")
+    _, profile = _make_portal_user([c1, c2], default=c1)
     assert profile.is_active is True
 
 
 @pytest.mark.django_db
-def test_is_active_false_when_default_removed_from_assigned(customer_status):
-    c1 = _make_customer(customer_status, "a")
-    c2 = _make_customer(customer_status, "b")
-    _, profile = _make_portal_user(customer_status, [c1, c2], default=c1)
+def test_is_active_false_when_default_removed_from_assigned():
+    c1 = _make_customer("a")
+    c2 = _make_customer("b")
+    _, profile = _make_portal_user([c1, c2], default=c1)
 
     profile.customers.remove(c1)
     profile.refresh_from_db()
@@ -60,9 +51,9 @@ def test_is_active_false_when_default_removed_from_assigned(customer_status):
 
 
 @pytest.mark.django_db
-def test_is_active_false_when_default_customer_deleted(customer_status):
-    c1 = _make_customer(customer_status, "a")
-    _, profile = _make_portal_user(customer_status, [c1], default=c1)
+def test_is_active_false_when_default_customer_deleted():
+    c1 = _make_customer("a")
+    _, profile = _make_portal_user([c1], default=c1)
 
     c1.deleted_at = __import__("django.utils.timezone", fromlist=["now"]).now()
     c1.save()
@@ -71,10 +62,10 @@ def test_is_active_false_when_default_customer_deleted(customer_status):
 
 
 @pytest.mark.django_db
-def test_me_returns_active_customer_and_full_list(customer_status):
-    c1 = _make_customer(customer_status, "a")
-    c2 = _make_customer(customer_status, "b")
-    user, _ = _make_portal_user(customer_status, [c1, c2], default=c1)
+def test_me_returns_active_customer_and_full_list():
+    c1 = _make_customer("a")
+    c2 = _make_customer("b")
+    user, _ = _make_portal_user([c1, c2], default=c1)
 
     client = APIClient()
     client.force_authenticate(user=user)
@@ -86,10 +77,10 @@ def test_me_returns_active_customer_and_full_list(customer_status):
 
 
 @pytest.mark.django_db
-def test_switch_customer_persists_in_session(customer_status):
-    c1 = _make_customer(customer_status, "a")
-    c2 = _make_customer(customer_status, "b")
-    user, _ = _make_portal_user(customer_status, [c1, c2], default=c1)
+def test_switch_customer_persists_in_session():
+    c1 = _make_customer("a")
+    c2 = _make_customer("b")
+    user, _ = _make_portal_user([c1, c2], default=c1)
 
     client = APIClient()
     client.force_authenticate(user=user)
@@ -104,10 +95,10 @@ def test_switch_customer_persists_in_session(customer_status):
 
 
 @pytest.mark.django_db
-def test_switch_customer_rejects_unassigned_customer(customer_status):
-    c1 = _make_customer(customer_status, "a")
-    c_other = _make_customer(customer_status, "other")
-    user, _ = _make_portal_user(customer_status, [c1], default=c1)
+def test_switch_customer_rejects_unassigned_customer():
+    c1 = _make_customer("a")
+    c_other = _make_customer("other")
+    user, _ = _make_portal_user([c1], default=c1)
 
     client = APIClient()
     client.force_authenticate(user=user)
@@ -121,10 +112,10 @@ def test_switch_customer_rejects_unassigned_customer(customer_status):
 
 
 @pytest.mark.django_db
-def test_me_returns_explicit_403_when_blocked(customer_status):
-    c1 = _make_customer(customer_status, "a")
-    c2 = _make_customer(customer_status, "b")
-    user, profile = _make_portal_user(customer_status, [c1, c2], default=c1)
+def test_me_returns_explicit_403_when_blocked():
+    c1 = _make_customer("a")
+    c2 = _make_customer("b")
+    user, profile = _make_portal_user([c1, c2], default=c1)
 
     profile.customers.remove(c1)  # rimuove il default dagli assegnati
 
@@ -137,14 +128,14 @@ def test_me_returns_explicit_403_when_blocked(customer_status):
 
 
 @pytest.mark.django_db
-def test_session_self_heals_when_active_customer_no_longer_assigned(customer_status):
+def test_session_self_heals_when_active_customer_no_longer_assigned():
     """Se l'utente aveva scelto c2 in sessione e poi c2 viene rimosso dagli
     assegnati (ma il default c1 resta valido), la richiesta successiva deve
     ricadere sul default invece di restare bloccata su un customer_id ormai
     invalido in sessione."""
-    c1 = _make_customer(customer_status, "a")
-    c2 = _make_customer(customer_status, "b")
-    user, profile = _make_portal_user(customer_status, [c1, c2], default=c1)
+    c1 = _make_customer("a")
+    c2 = _make_customer("b")
+    user, profile = _make_portal_user([c1, c2], default=c1)
 
     client = APIClient()
     client.force_authenticate(user=user)

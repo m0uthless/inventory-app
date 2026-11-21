@@ -4,7 +4,7 @@ import datetime
 import pytest
 from django.contrib.auth.models import Permission, User
 
-from core.models import CustomerStatus, InventoryStatus, InventoryType
+from core.models import InventoryStatus, InventoryType
 from crm.models import Customer
 from inventory.models import Inventory
 from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanInventory, Tech
@@ -12,10 +12,9 @@ from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePla
 
 @pytest.mark.django_db
 def test_asset_q_matches_only_system_identifiers(api_client, superuser):
-    cst, _ = CustomerStatus.objects.get_or_create(key="active", defaults={"label": "Attivo"})
     st, _ = InventoryStatus.objects.get_or_create(key="in_use", defaults={"label": "In uso"})
     ty, _ = InventoryType.objects.get_or_create(key="workstation", defaults={"label": "Workstation"})
-    c = Customer.objects.create(name="AUSL Bologna", status=cst)
+    c = Customer.objects.create(name="AUSL Bologna")
     a = Inventory.objects.create(customer=c, name="PACS nodo 1", hostname="aubmpacs01", local_ip="10.20.5.10", srsa_ip="172.16.5.10", knumber="137037", status=st, type=ty)
     b = Inventory.objects.create(customer=c, name="Workstation", hostname="ws1", serial_number="SN-BOLO", status=st, type=ty)
     api_client.force_authenticate(user=superuser)
@@ -34,12 +33,11 @@ def test_asset_q_matches_only_system_identifiers(api_client, superuser):
 
 @pytest.mark.django_db
 def test_inventory_maintenance_plans_and_events(api_client, superuser):
-    cst, _ = CustomerStatus.objects.get_or_create(key="active", defaults={"label": "Attivo"})
     st, _ = InventoryStatus.objects.get_or_create(key="in_use", defaults={"label": "In uso"})
     ws, _ = InventoryType.objects.get_or_create(key="workstation", defaults={"label": "Workstation"})
     pacs, _ = InventoryType.objects.get_or_create(key="wfm", defaults={"label": "PACS"})
-    c = Customer.objects.create(name="AUSL Ferrara", status=cst)
-    other = Customer.objects.create(name="Altro", status=cst)
+    c = Customer.objects.create(name="AUSL Ferrara")
+    other = Customer.objects.create(name="Altro")
     inv = Inventory.objects.create(customer=c, name="WS 1", type=ws, status=st)
     plan = MaintenancePlan.objects.create(customer=c, title="Pulizia annuale", schedule_type="interval", interval_value=12, interval_unit="months", next_due_date=datetime.date(2027, 4, 5))
     plan.inventory_types.set([ws])
@@ -68,10 +66,9 @@ def test_inventory_maintenance_plans_and_events(api_client, superuser):
 
 @pytest.mark.django_db
 def test_inventory_maintenance_requires_permission(api_client):
-    cst, _ = CustomerStatus.objects.get_or_create(key="active", defaults={"label": "Attivo"})
     st, _ = InventoryStatus.objects.get_or_create(key="in_use", defaults={"label": "In uso"})
     ty, _ = InventoryType.objects.get_or_create(key="workstation", defaults={"label": "Workstation"})
-    c = Customer.objects.create(name="Cliente", status=cst)
+    c = Customer.objects.create(name="Cliente")
     inv = Inventory.objects.create(customer=c, name="WS", status=st, type=ty)
     u = User.objects.create_user("tecnico", password="x", is_staff=True)
     u.user_permissions.add(Permission.objects.get(codename="view_inventory"), Permission.objects.get(codename="access_archie"))

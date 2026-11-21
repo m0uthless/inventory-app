@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, InventoryStatus, InventoryType
+from core.models import InventoryStatus, InventoryType
 from crm.models import Customer
 from inventory.models import Inventory
 from maintenance.models import MaintenancePlan, MaintenanceEvent, Tech, ScheduleType, IntervalUnit
@@ -30,10 +30,9 @@ def _auth_client(user) -> APIClient:
 
 
 def _event(user):
-    customer_status = CustomerStatus.objects.get_or_create(key="maint_upload_cs", defaults={"label": "Active"})[0]
     inventory_status = InventoryStatus.objects.get_or_create(key="maint_upload_is", defaults={"label": "Active"})[0]
     inventory_type = InventoryType.objects.get_or_create(key="maint_upload_it", defaults={"label": "Server"})[0]
-    customer = Customer.objects.create(name="MaintUpload", status=customer_status)
+    customer = Customer.objects.create(name="MaintUpload")
     inventory = Inventory.objects.create(customer=customer, name="SrvUpload", status=inventory_status, type=inventory_type)
     tech = Tech.objects.create(first_name="Mario", last_name="Rossi", email="mario@example.com")
     plan = MaintenancePlan.objects.create(

@@ -20,8 +20,8 @@ def _trash(obj):
     return obj
 
 
-def test_customer_purge_is_blocked_when_site_exists(api_client, superuser, customer_status, site_status):
-    customer = Customer.objects.create(name="Acme", status=customer_status, created_by=superuser, updated_by=superuser)
+def test_customer_purge_is_blocked_when_site_exists(api_client, superuser, site_status):
+    customer = Customer.objects.create(name="Acme", created_by=superuser, updated_by=superuser)
     Site.objects.create(customer=customer, name="HQ", status=site_status, created_by=superuser, updated_by=superuser)
     _trash(customer)
 
@@ -34,8 +34,8 @@ def test_customer_purge_is_blocked_when_site_exists(api_client, superuser, custo
     assert Customer.objects.filter(id=customer.id).exists()
 
 
-def test_contact_bulk_purge_physically_deletes_rows(api_client, superuser, customer_status):
-    customer = Customer.objects.create(name="Acme", status=customer_status, created_by=superuser, updated_by=superuser)
+def test_contact_bulk_purge_physically_deletes_rows(api_client, superuser):
+    customer = Customer.objects.create(name="Acme", created_by=superuser, updated_by=superuser)
     contact = Contact.objects.create(customer=customer, name="Mario", created_by=superuser, updated_by=superuser)
     _trash(contact)
 
@@ -48,8 +48,8 @@ def test_contact_bulk_purge_physically_deletes_rows(api_client, superuser, custo
     assert not Contact.objects.filter(id=contact.id).exists()
 
 
-def test_inventory_bulk_purge_is_blocked_when_maintenance_exists(api_client, superuser, customer_status, site_status, inventory_status, inventory_type):
-    customer = Customer.objects.create(name="Acme", status=customer_status, created_by=superuser, updated_by=superuser)
+def test_inventory_bulk_purge_is_blocked_when_maintenance_exists(api_client, superuser, site_status, inventory_status, inventory_type):
+    customer = Customer.objects.create(name="Acme", created_by=superuser, updated_by=superuser)
     site = Site.objects.create(customer=customer, name="HQ", status=site_status, created_by=superuser, updated_by=superuser)
     inventory = Inventory.objects.create(customer=customer, site=site, name="Srv-1", status=inventory_status, type=inventory_type, created_by=superuser, updated_by=superuser)
     plan = MaintenancePlan.objects.create(
@@ -81,8 +81,8 @@ def test_inventory_bulk_purge_is_blocked_when_maintenance_exists(api_client, sup
     assert Inventory.objects.filter(id=inventory.id).exists()
 
 
-def test_maintenance_plan_purge_is_blocked_when_events_exist(api_client, superuser, customer_status, site_status, inventory_status, inventory_type):
-    customer = Customer.objects.create(name="Acme", status=customer_status, created_by=superuser, updated_by=superuser)
+def test_maintenance_plan_purge_is_blocked_when_events_exist(api_client, superuser, site_status, inventory_status, inventory_type):
+    customer = Customer.objects.create(name="Acme", created_by=superuser, updated_by=superuser)
     site = Site.objects.create(customer=customer, name="HQ", status=site_status, created_by=superuser, updated_by=superuser)
     inventory = Inventory.objects.create(customer=customer, site=site, name="Srv-1", status=inventory_status, type=inventory_type, created_by=superuser, updated_by=superuser)
     plan = MaintenancePlan.objects.create(

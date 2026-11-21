@@ -78,8 +78,8 @@ def test_log_event_never_persists_raw_password_from_handcrafted_changes():
     assert ev.changes["password"] == {"from": None, "to": "••••"}
 
 
-def test_vpn_create_via_api_does_not_leak_password_in_audit(api_client, customer_status):
-    customer = Customer.objects.create(name="VpnAudit1", status=customer_status)
+def test_vpn_create_via_api_does_not_leak_password_in_audit(api_client):
+    customer = Customer.objects.create(name="VpnAudit1")
     editor = _make_vpn_editor()
     api_client.force_authenticate(user=editor)
 
@@ -97,10 +97,10 @@ def test_vpn_create_via_api_does_not_leak_password_in_audit(api_client, customer
     assert ev.changes.get("applicativo") == {"from": None, "to": "Fortinet"}
 
 
-def test_vpn_patch_now_records_a_real_diff_without_leaking_password(api_client, customer_status):
+def test_vpn_patch_now_records_a_real_diff_without_leaking_password(api_client):
     """Copre anche il bug trovato (before calcolato e mai usato: il PATCH
     non registrava alcun changes)."""
-    customer = Customer.objects.create(name="VpnAudit2", status=customer_status)
+    customer = Customer.objects.create(name="VpnAudit2")
     CustomerVpnAccess.objects.create(customer=customer, applicativo="Old", password="OldPass!")
     editor = _make_vpn_editor()
     api_client.force_authenticate(user=editor)

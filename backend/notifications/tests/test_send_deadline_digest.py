@@ -22,7 +22,7 @@ from django.utils import timezone
 
 from attendance.models import LeaveArea
 from core.models import AreaTask, ScheduledJobRun, UserProfile
-from crm.models import Customer, CustomerStatus
+from crm.models import Customer
 from issues.models import Issue
 
 pytestmark = pytest.mark.django_db
@@ -43,10 +43,7 @@ def _area():
 
 
 def _customer():
-    status = CustomerStatus.objects.get_or_create(
-        key=f"active_digest_{uuid.uuid4().hex[:6]}", defaults={"label": "Active"}
-    )[0]
-    return Customer.objects.create(name="Cliente Test", status=status)
+    return Customer.objects.create(name="Cliente Test")
 
 
 def _run_at(hour):

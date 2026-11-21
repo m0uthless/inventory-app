@@ -10,7 +10,7 @@ from __future__ import annotations
 import pytest
 from django.utils import timezone
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from core.purge_policy import get_purge_blockers, try_purge_instance
 from crm.models import Customer, Site
 from inventory.models import Inventory
@@ -30,28 +30,26 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture()
 def statuses():
-    cs = CustomerStatus.objects.get_or_create(key="purge_t_cs", defaults={"label": "Active"})[0]
     ss = SiteStatus.objects.get_or_create(key="purge_t_ss", defaults={"label": "Active"})[0]
     inv_s = InventoryStatus.objects.get_or_create(key="purge_t_is", defaults={"label": "Active"})[0]
     inv_t = InventoryType.objects.get_or_create(key="purge_t_it", defaults={"label": "Server"})[0]
-    return cs, ss, inv_s, inv_t
+    return ss, inv_s, inv_t
 
 
 @pytest.fixture()
 def customer(statuses):
-    cs, *_ = statuses
-    return Customer.objects.create(name="PurgeCo", status=cs)
+    return Customer.objects.create(name="PurgeCo")
 
 
 @pytest.fixture()
 def site(customer, statuses):
-    _, ss, *_ = statuses
+    ss, *_ = statuses
     return Site.objects.create(customer=customer, name="HQ", status=ss)
 
 
 @pytest.fixture()
 def inventory(customer, site, statuses):
-    _, _, inv_s, inv_t = statuses
+    _, inv_s, inv_t = statuses
     return Inventory.objects.create(
         customer=customer, site=site, name="Srv-1",
         status=inv_s, type=inv_t,
@@ -67,7 +65,7 @@ def tech():
 
 @pytest.fixture()
 def plan(customer, statuses):
-    _, _, _, inv_t = statuses
+    _, _, inv_t = statuses
     p = MaintenancePlan.objects.create(
         title="Piano annuale",
         customer=customer,
@@ -82,7 +80,7 @@ def plan(customer, statuses):
 
 def _soft_deleted_plan(customer, statuses):
     """Return a MaintenancePlan that is already soft-deleted (in the trash)."""
-    _, _, _, inv_t = statuses
+    _, _, inv_t = statuses
     p = MaintenancePlan.objects.create(
         title="Piano eliminato",
         customer=customer,

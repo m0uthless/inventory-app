@@ -15,7 +15,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from audit.models import AuditEvent
-from core.models import CustomerStatus, InventoryStatus, InventoryType
+from core.models import InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from inventory.models import Inventory
 from maintenance.models import (
@@ -49,10 +49,6 @@ def _auth_client(user) -> APIClient:
     return c
 
 
-def _cs():
-    return CustomerStatus.objects.get_or_create(
-        key="maint_active", defaults={"label": "Active"}
-    )[0]
 
 
 def _inventory_type():
@@ -63,7 +59,7 @@ def _inventory_type():
 
 def _make_plan(user) -> MaintenancePlan:
     it = _inventory_type()
-    cust = Customer.objects.create(name="MaintCo", status=_cs())
+    cust = Customer.objects.create(name="MaintCo")
     plan = MaintenancePlan.objects.create(
         title="Piano test",
         customer=cust,
@@ -81,7 +77,7 @@ def _make_inventory(user) -> Inventory:
     ss = SiteStatus.objects.get_or_create(key="active_m", defaults={"label": "Active"})[0]
     ist = InventoryStatus.objects.get_or_create(key="active_m", defaults={"label": "Active"})[0]
     it = _inventory_type()
-    cust = Customer.objects.create(name="InvCo", status=_cs())
+    cust = Customer.objects.create(name="InvCo")
     site = Site.objects.create(customer=cust, name="HQ", status=ss)
     return Inventory.objects.create(
         customer=cust, site=site, name="Dev-1",
@@ -155,7 +151,7 @@ class TestMaintenancePlanAudit:
     def test_create_emits_audit(self):
         user = _superuser()
         it = _inventory_type()
-        cust = Customer.objects.create(name="PlanCo", status=_cs())
+        cust = Customer.objects.create(name="PlanCo")
         c = _auth_client(user)
         before = AuditEvent.objects.count()
 

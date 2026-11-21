@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.models import Device, DeviceStatus, DeviceType
 
@@ -46,11 +46,10 @@ def _client(user) -> APIClient:
 
 
 def _setup(suffix):
-    cs = CustomerStatus.objects.get_or_create(key=f"archie_dev_cs_{suffix}", defaults={"label": "Active"})[0]
     ss = SiteStatus.objects.get_or_create(key=f"archie_dev_ss_{suffix}", defaults={"label": "Active"})[0]
     dstatus = DeviceStatus.objects.get_or_create(name=f"Attivo_archie_dev_{suffix}")[0]
     dtype = DeviceType.objects.get_or_create(name=f"Tipo_archie_dev_{suffix}")[0]
-    customer = Customer.objects.create(name=f"ArchieDev_{suffix}", status=cs)
+    customer = Customer.objects.create(name=f"ArchieDev_{suffix}")
     site = Site.objects.create(customer=customer, name="HQ", status=ss)
     return customer, site, dtype, dstatus
 

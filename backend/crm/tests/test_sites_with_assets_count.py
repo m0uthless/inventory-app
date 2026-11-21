@@ -23,10 +23,10 @@ def _count_for(api_client, customer):
 
 
 def test_counts_only_sites_with_live_assets(
-    api_client, superuser, customer_status, site_status, inventory_status, inventory_type,
+    api_client, superuser, site_status, inventory_status, inventory_type,
 ):
     api_client.force_authenticate(user=superuser)
-    customer = Customer.objects.create(name="AUSL Contatori", status=customer_status)
+    customer = Customer.objects.create(name="AUSL Contatori")
 
     with_assets = Site.objects.create(customer=customer, name="Con asset", status=site_status)
     Site.objects.create(customer=customer, name="Vuoto 1", status=site_status)

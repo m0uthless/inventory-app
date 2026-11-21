@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 
-from core.models import TimeStampedModel, LookupBase, CustomerStatus
+from core.models import TimeStampedModel, LookupBase
 from crm.models import Customer, Site
 from inventory.models import Inventory
 
@@ -26,16 +26,11 @@ def get_placeholder_customer():
     comunque un FK valido e riutilizzabile via get_or_create(code=...)."""
     from django.utils import timezone
 
-    status, _ = CustomerStatus.objects.get_or_create(
-        key="placeholder",
-        defaults={"label": "N/D (placeholder)", "sort_order": 999, "is_active": True},
-    )
     customer = Customer.objects.filter(code=PLACEHOLDER_CUSTOMER_CODE).first()
     if customer is None:
         customer = Customer.objects.create(
             code=PLACEHOLDER_CUSTOMER_CODE,
             name="Cliente da specificare",
-            status=status,
             deleted_at=timezone.now(),
         )
     return customer

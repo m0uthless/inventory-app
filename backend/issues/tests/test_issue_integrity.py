@@ -4,7 +4,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, InventoryStatus, InventoryType, SiteStatus
+from core.models import InventoryStatus, InventoryType, SiteStatus
 from crm.models import Customer, Site
 from inventory.models import Inventory
 
@@ -27,12 +27,8 @@ def _auth_client(user):
 
 
 def _make_customer(user, suffix: str):
-    status = CustomerStatus.objects.get_or_create(
-        key=f"active_issue_integrity_{suffix}", defaults={"label": "Active"}
-    )[0]
     return Customer.objects.create(
         name=f"Customer_{suffix}",
-        status=status,
         created_by=user,
         updated_by=user,
     )

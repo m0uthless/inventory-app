@@ -12,10 +12,10 @@ def _ids(api_client, qs):
 
 
 @pytest.mark.django_db
-def test_contact_filters_and_summary(api_client, superuser, customer_status):
+def test_contact_filters_and_summary(api_client, superuser):
     st = SiteStatus.objects.create(key="active", label="Attivo")
-    c = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola", status=customer_status)
-    c2 = Customer.objects.create(name="Rizzoli", status=customer_status)
+    c = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola")
+    c2 = Customer.objects.create(name="Rizzoli")
     site = Site.objects.create(customer=c, name="Ospedale S. Maria", status=st, city="Imola")
     a = Contact.objects.create(customer=c, name="Laura Gentili", department="Radiologia", phone="0542 662 410", is_primary=True)
     b = Contact.objects.create(customer=c, site=site, name="Davide Pirazzoli", email="d.p@ausl.it")

@@ -1,14 +1,13 @@
 import pytest
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 
 
 @pytest.mark.django_db
 def test_site_detail_includes_province_and_country(api_client, superuser):
-    customer_status = CustomerStatus.objects.create(key="active", label="Attivo")
     site_status = SiteStatus.objects.create(key="active", label="Attivo")
-    customer = Customer.objects.create(name="ACME", status=customer_status)
+    customer = Customer.objects.create(name="ACME")
     site = Site.objects.create(
         customer=customer,
         name="HQ Milano",

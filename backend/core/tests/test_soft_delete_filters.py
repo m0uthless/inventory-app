@@ -3,7 +3,6 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from core.models import CustomerStatus
 from core.soft_delete import apply_soft_delete_filters
 from crm.models import Customer
 
@@ -15,9 +14,8 @@ def test_apply_soft_delete_filters_default_active_only():
     User = get_user_model()
     u = User.objects.create_user(username="u", password="p")
 
-    status = CustomerStatus.objects.create(key="active", label="Active")
-    active = Customer.objects.create(name="Active", status=status, created_by=u)
-    deleted = Customer.objects.create(name="Deleted", status=status, created_by=u, deleted_at=timezone.now())
+    active = Customer.objects.create(name="Active", created_by=u)
+    deleted = Customer.objects.create(name="Deleted", created_by=u, deleted_at=timezone.now())
 
     qs = Customer.objects.all().order_by("id")
     out = apply_soft_delete_filters(qs, query_params={})
@@ -29,9 +27,8 @@ def test_apply_soft_delete_filters_include_deleted_and_only_deleted():
     User = get_user_model()
     u = User.objects.create_user(username="u2", password="p")
 
-    status = CustomerStatus.objects.create(key="active2", label="Active2")
-    active = Customer.objects.create(name="Active2", status=status, created_by=u)
-    deleted = Customer.objects.create(name="Deleted2", status=status, created_by=u, deleted_at=timezone.now())
+    active = Customer.objects.create(name="Active2", created_by=u)
+    deleted = Customer.objects.create(name="Deleted2", created_by=u, deleted_at=timezone.now())
 
     qs = Customer.objects.all().order_by("id")
 
@@ -46,9 +43,8 @@ def test_apply_soft_delete_filters_restore_action_forces_include_deleted():
     User = get_user_model()
     u = User.objects.create_user(username="u3", password="p")
 
-    status = CustomerStatus.objects.create(key="active3", label="Active3")
-    active = Customer.objects.create(name="Active3", status=status, created_by=u)
-    deleted = Customer.objects.create(name="Deleted3", status=status, created_by=u, deleted_at=timezone.now())
+    active = Customer.objects.create(name="Active3", created_by=u)
+    deleted = Customer.objects.create(name="Deleted3", created_by=u, deleted_at=timezone.now())
 
     qs = Customer.objects.all().order_by("id")
     out = apply_soft_delete_filters(qs, query_params={}, action_name="restore")

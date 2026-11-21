@@ -8,14 +8,14 @@ from inventory.models import Inventory
 def test_inventory_list_includes_navigation_fields(
     api_client,
     superuser,
-    customer_status,
+
     site_status,
     inventory_status,
     inventory_type,
 ):
     api_client.force_authenticate(user=superuser)
 
-    customer = Customer.objects.create(name="Acme Corp", status=customer_status)
+    customer = Customer.objects.create(name="Acme Corp")
     site = Site.objects.create(
         customer=customer,
         name="Primary DC",

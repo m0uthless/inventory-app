@@ -6,20 +6,14 @@ collegato (il frontend usa allora client_name come placeholder manuale).
 """
 import pytest
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from purchaseorders.models import PurchaseOrderEntry
 
 
-@pytest.fixture
-def customer_status(db):
-    return CustomerStatus.objects.create(key="active", label="Attivo")
-
-
 @pytest.mark.django_db
-def test_customer_name_uses_display_name_when_set(api_client, superuser, customer_status):
+def test_customer_name_uses_display_name_when_set(api_client, superuser):
     customer = Customer.objects.create(
-        name="ACME Srl", display_name="ACME (sede legale)", status=customer_status,
+        name="ACME Srl", display_name="ACME (sede legale)",
     )
     entry = PurchaseOrderEntry.objects.create(
         offer_date="2026-01-10", description="Test", client_name="Committente manuale",
@@ -34,8 +28,8 @@ def test_customer_name_uses_display_name_when_set(api_client, superuser, custome
 
 
 @pytest.mark.django_db
-def test_customer_name_falls_back_to_name_when_display_name_blank(api_client, superuser, customer_status):
-    customer = Customer.objects.create(name="ACME Srl", display_name="", status=customer_status)
+def test_customer_name_falls_back_to_name_when_display_name_blank(api_client, superuser):
+    customer = Customer.objects.create(name="ACME Srl", display_name="")
     entry = PurchaseOrderEntry.objects.create(
         offer_date="2026-01-10", description="Test", client_name="Committente manuale",
         customer=customer, amount="10.00",

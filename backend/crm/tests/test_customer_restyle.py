@@ -16,10 +16,10 @@ def _ids(api_client, qs):
 
 
 @pytest.mark.django_db
-def test_counts_filters_and_summary(api_client, superuser, customer_status):
+def test_counts_filters_and_summary(api_client, superuser):
     today = timezone.localdate()
-    a = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola", status=customer_status, vat_number="00705271203", province="BO")
-    b = Customer.objects.create(name="Poliambulatorio Manzano", status=customer_status, province="UD")
+    a = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola", vat_number="00705271203", province="BO")
+    b = Customer.objects.create(name="Poliambulatorio Manzano", province="UD")
     Contact.objects.create(customer=a, name="Laura Gentili", phone="0542 662 410", is_primary=True)
     Issue.objects.create(customer=a, title="Worklist vuota", status="open", created_by=superuser)
     Issue.objects.create(customer=a, title="Lentezza PACS", status="in_progress", created_by=superuser)

@@ -24,7 +24,6 @@ from portal.api import PortalMeView, PortalConfigView, PortalSwitchCustomerView
 
 from core.saved_views_api import SavedViewViewSet
 from core.api import (
-    CustomerStatusViewSet,
     SiteStatusViewSet,
     InventoryStatusViewSet,
     InventoryTypeViewSet,
@@ -168,7 +167,6 @@ router.register(r"text2sql", Text2SqlViewSet, basename="text2sql")
 router.register(r"sellers", SellerViewSet, basename="seller")
 
 # Lookups (core)
-router.register(r"customer-statuses", CustomerStatusViewSet, basename="customer-status")
 router.register(r"site-statuses", SiteStatusViewSet, basename="site-status")
 router.register(r"inventory-statuses", InventoryStatusViewSet, basename="inventory-status")
 router.register(r"inventory-types", InventoryTypeViewSet, basename="inventory-type")

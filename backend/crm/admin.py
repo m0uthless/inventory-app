@@ -4,9 +4,9 @@ from .models import Customer, Site, Contact
 
 @admin.register(Customer)
 class CustomerAdmin(ImportExportModelAdmin):
-    list_display = ("id", "code", "name", "status", "deleted_at", "updated_at")
+    list_display = ("id", "code", "name", "deleted_at", "updated_at")
     search_fields = ("code", "name", "vat_number", "tax_code")
-    list_filter = ("status", "deleted_at")
+    list_filter = ("deleted_at",)
 
 @admin.register(Site)
 class SiteAdmin(ImportExportModelAdmin):

@@ -38,18 +38,6 @@ class LookupBase(TimeStampedModel):
     def __str__(self):
         return self.label
 
-class CustomerStatus(LookupBase):
-    class Meta:
-        verbose_name = "Customer status"
-        verbose_name_plural = "Customer Statuses"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["key"],
-                condition=models.Q(deleted_at__isnull=True),
-                name="ux_customer_statuses_key_active",
-            )
-        ]
-
 class SiteStatus(LookupBase):
     class Meta:
         verbose_name = "Site status"

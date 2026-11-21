@@ -16,14 +16,14 @@ User = get_user_model()
 
 
 @pytest.fixture
-def dual_profile_user(customer_status):
+def dual_profile_user():
     """Accesso interno (access_archie + change/delete cliente) e profilo Portal."""
     from portal.models import PortalUserProfile
 
     user = User.objects.create_user(username="dual", password="pw")
     for codename in ("access_archie", "change_customer", "delete_customer", "view_customer"):
         user.user_permissions.add(Permission.objects.get(codename=codename))
-    home = Customer.objects.create(name="Cliente portal", status=customer_status)
+    home = Customer.objects.create(name="Cliente portal")
     profile = PortalUserProfile.objects.create(user=user, customer=home)
     profile.customers.set([home])
     return user
@@ -38,12 +38,12 @@ def _client(user, ambito: str) -> APIClient:
     return c
 
 
-def _trashed(customer_status) -> Customer:
-    return Customer.objects.create(name="Nel cestino", status=customer_status, deleted_at=timezone.now())
+def _trashed() -> Customer:
+    return Customer.objects.create(name="Nel cestino", deleted_at=timezone.now())
 
 
-def test_restore_from_portal_session_is_blocked(dual_profile_user, customer_status):
-    obj = _trashed(customer_status)
+def test_restore_from_portal_session_is_blocked(dual_profile_user):
+    obj = _trashed()
     c = _client(dual_profile_user, "portal")
 
     assert c.post(f"/api/customers/{obj.pk}/restore/").status_code == 403
@@ -54,8 +54,8 @@ def test_restore_from_portal_session_is_blocked(dual_profile_user, customer_stat
     assert obj.deleted_at is not None
 
 
-def test_restore_from_archie_session_still_works(dual_profile_user, customer_status):
-    obj = _trashed(customer_status)
+def test_restore_from_archie_session_still_works(dual_profile_user):
+    obj = _trashed()
     c = _client(dual_profile_user, "site-repo")
 
     assert c.post(f"/api/customers/{obj.pk}/restore/").status_code in (200, 204)

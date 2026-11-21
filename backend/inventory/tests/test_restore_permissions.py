@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from inventory.models import Inventory
 
@@ -26,14 +26,13 @@ def _seed_defaults_once():
 def _mk_inventory() -> Inventory:
     _seed_defaults_once()
 
-    cs = CustomerStatus.objects.filter(deleted_at__isnull=True).first()
     ss = SiteStatus.objects.filter(deleted_at__isnull=True).first()
     ist = InventoryStatus.objects.filter(deleted_at__isnull=True).first()
     it = InventoryType.objects.filter(deleted_at__isnull=True).first()
 
-    assert cs and ss and ist and it, "seed_defaults did not create required lookup rows"
+    assert ss and ist and it, "seed_defaults did not create required lookup rows"
 
-    cust = Customer.objects.create(name="ACME", status=cs)
+    cust = Customer.objects.create(name="ACME")
     site = Site.objects.create(customer=cust, name="HQ", status=ss)
 
     inv = Inventory.objects.create(

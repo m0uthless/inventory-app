@@ -9,8 +9,8 @@ from wiki.models import WikiCategory, WikiPage
 
 
 @pytest.fixture
-def search_dataset(db, customer_status, site_status, inventory_status, inventory_type):
-    customer = Customer.objects.create(name="Alpha Industries", status=customer_status)
+def search_dataset(db, site_status, inventory_status, inventory_type):
+    customer = Customer.objects.create(name="Alpha Industries")
     site = Site.objects.create(customer=customer, name="HQ", status=site_status)
     contact = Contact.objects.create(customer=customer, name="Alpha Admin", email="alpha@example.com")
     inventory = Inventory.objects.create(

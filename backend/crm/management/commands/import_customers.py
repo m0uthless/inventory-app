@@ -6,7 +6,6 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from crm.models import Customer
-from core.models import CustomerStatus
 
 
 def _as_str(v):
@@ -36,7 +35,7 @@ def _parse_json(v):
 
 
 class Command(BaseCommand):
-    help = "Import Customers from CSV. Supports status_key/status (key) or status_id (int)."
+    help = "Import Customers from CSV (colonne status/status_key/status_id ignorate: il vendor non è più un dato del cliente)."
 
     def add_arguments(self, parser):
         parser.add_argument("csv_path", type=str, help="e.g. /app/data/customers.csv")
@@ -71,23 +70,6 @@ class Command(BaseCommand):
             if missing:
                 raise CommandError(f"CSV mancante colonne richieste: {missing}. Colonne trovate: {reader.fieldnames}")
 
-            status_map = {s.key: s for s in CustomerStatus.objects.filter(deleted_at__isnull=True)}
-
-            def resolve_status(row):
-                sid = _as_str(row.get("status_id"))
-                sk = _as_str(row.get("status_key")) or _as_str(row.get("status"))
-
-                if sid and sid.isdigit():
-                    return CustomerStatus.objects.get(id=int(sid))
-
-                if not sk:
-                    sk = "active"
-
-                if sk in status_map:
-                    return status_map[sk]
-
-                raise ValueError(f"status_key/status='{sk}' non valido (seed: prospect/active/on_hold/archived)")
-
             def find_existing(row):
                 vat = _as_str(row.get("vat_number"))
                 tax = _as_str(row.get("tax_code"))
@@ -108,14 +90,11 @@ class Command(BaseCommand):
                             skipped += 1
                             continue
 
-                        status = resolve_status(row)
-
                         payload = {
                             "name": name,
                             "display_name": _as_str(row.get("display_name")),
                             "vat_number": _as_str(row.get("vat_number")),
                             "tax_code": _as_str(row.get("tax_code")),
-                            "status": status,
                             "notes": _as_str(row.get("notes")),
                             "tags": _parse_tags(row.get("tags")),
                             "custom_fields": _parse_json(row.get("custom_fields")),

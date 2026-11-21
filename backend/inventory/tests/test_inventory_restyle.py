@@ -1,7 +1,7 @@
 """Pagina Inventari (restyle): filtri per colonna e viste, riepilogo."""
 import pytest
 
-from core.models import CustomerStatus, InventoryStatus, InventoryType, SiteStatus
+from core.models import InventoryStatus, InventoryType, SiteStatus
 from crm.models import Customer, Site
 from inventory.models import Inventory
 from issues.models import Issue
@@ -15,13 +15,12 @@ def _ids(api_client, qs):
 
 @pytest.mark.django_db
 def test_inventory_filters_and_summary(api_client, superuser):
-    cst, _ = CustomerStatus.objects.get_or_create(key="active", defaults={"label": "Attivo"})
     sst, _ = SiteStatus.objects.get_or_create(key="active", defaults={"label": "Attivo"})
     in_use, _ = InventoryStatus.objects.get_or_create(key="in_use", defaults={"label": "In uso"})
     repair, _ = InventoryStatus.objects.get_or_create(key="repair", defaults={"label": "Guasto"})
     pacs, _ = InventoryType.objects.get_or_create(key="pacs", defaults={"label": "PACS"})
     ws, _ = InventoryType.objects.get_or_create(key="workstation", defaults={"label": "Workstation"})
-    c = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola", status=cst)
+    c = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola")
     site = Site.objects.create(customer=c, name="Ospedale S. Maria", status=sst)
     a = Inventory.objects.create(customer=c, site=site, name="PACS nodo 1", hostname="pacs01", local_ip="10.40.12.10", knumber="K123", type=pacs, status=in_use)
     b = Inventory.objects.create(customer=c, name="WS refertazione", hostname="ws03", type=ws, status=repair, serial_number="SN-9")
