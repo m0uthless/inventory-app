@@ -59,7 +59,7 @@ def test_internal_user_creates_device_with_base_fields_only():
     user = _internal_user(perms=["view_device", "add_device"])
     resp = _client(user).post("/api/devices/", {
         "customer": customer.id, "site": site.id, "type": dtype.id, "status": dstatus.id,
-        "model": "M1", "serial_number": "SN-1", "inventario": "INV-1", "note": "nota",
+        "model": "M1", "serial_number": "SN-1", "inventario": "INV-1", "note": "nota", "vendor": "Biotron",
     }, format="json")
     assert resp.status_code == 201, resp.data
     dev = Device.objects.get(pk=resp.data["id"])
@@ -67,6 +67,7 @@ def test_internal_user_creates_device_with_base_fields_only():
     assert dev.serial_number == "SN-1"
     assert dev.ip is None
     assert dev.wifi is False
+    assert dev.inventario is None  # campo del Portal: da Archie non si scrive
 
 
 def test_device_created_from_archie_visible_to_portal_of_same_customer():
@@ -75,7 +76,7 @@ def test_device_created_from_archie_visible_to_portal_of_same_customer():
     staff = _internal_user(perms=["view_device", "add_device"])
     resp = _client(staff).post("/api/devices/", {
         "customer": customer.id, "site": site.id, "type": dtype.id, "status": dstatus.id,
-        "serial_number": "SN-1",
+        "serial_number": "SN-1", "vendor": "Biotron",
     }, format="json")
     assert resp.status_code == 201, resp.data
 

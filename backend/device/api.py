@@ -345,6 +345,19 @@ class DeviceWifiViewSet(PortalTenantWriteMixin, PortalScopedMixin, SoftDeleteAud
 # Device — serializers
 # ─────────────────────────────────────────────────────────────────────────────
 
+PORTAL_ONLY_FIELDS = ("inventario", "ip", "aetitle", "vlan", "wifi", "rispacs", "dose")
+# Testo che il Portal vede oggi (era quello del validatore automatico di DRF).
+SERIAL_DUPLICATE_PORTAL = "Device con questo Numero seriale esiste già."
+SERIAL_DUPLICATE_ARCHIE = (
+    "Esiste già un device con questo seriale: se è un device del Portal non ancora seguito, "
+    "assegnagli il vendor dall'admin."
+)
+
+
+def serial_duplicate_message(request) -> str:
+    return SERIAL_DUPLICATE_ARCHIE if request is not None and is_archie_context(request) else SERIAL_DUPLICATE_PORTAL
+
+
 def _hide_vendor_outside_archie(data, request):
     """Il vendor esiste solo per Archie: il Portal non lo riceve."""
     if request is None or not is_archie_context(request):
@@ -431,9 +444,28 @@ class DeviceDetailSerializer(CustomFieldsValidationMixin, serializers.ModelSeria
             "site":     {"required": True, "allow_null": False},
             "type":     {"required": True, "allow_null": False},
             "status":   {"required": True, "allow_null": False},
+            # Unicità del seriale controllata in validate(), con il messaggio giusto per Archie o Portal.
+            "serial_number": {"validators": []},
         }
 
     def validate(self, attrs):
+        request = self.context.get("request")
+        archie = request is not None and is_archie_context(request)
+        if archie:
+            # Da Archie i campi del Portal non si scrivono mai (spec 2026-11-21).
+            for f in PORTAL_ONLY_FIELDS:
+                attrs.pop(f, None)
+            if self.instance is None or "vendor" in attrs:
+                vendor = (attrs.get("vendor") or "").strip()
+                if not vendor:
+                    raise serializers.ValidationError({"vendor": "Scegli il vendor."})
+                if vendor not in vendor_list():
+                    raise serializers.ValidationError({"vendor": "Scegli un vendor dall'elenco."})
+                attrs["vendor"] = vendor
+        else:
+            # Il Portal non conosce il vendor: non può staccare un device da Archie.
+            attrs.pop("vendor", None)
+
         customer = attrs.get("customer") if "customer" in attrs else getattr(self.instance, "customer", None)
         site     = attrs.get("site")     if "site"     in attrs else getattr(self.instance, "site",     None)
 
@@ -462,7 +494,7 @@ class DeviceDetailSerializer(CustomFieldsValidationMixin, serializers.ModelSeria
             if instance_pk:
                 qs = qs.exclude(pk=instance_pk)
             if qs.exists():
-                raise serializers.ValidationError({"serial_number": "Serial number già presente su un device attivo."})
+                raise serializers.ValidationError({"serial_number": serial_duplicate_message(request)})
 
         # ── Validazione IP VLAN ───────────────────────────────────────────────
         # Solo se vlan=True (flag presente negli attrs o già sul device esistente).
@@ -614,7 +646,7 @@ class DeviceViewSet(
                 e,
                 constraint_map={
                     "ux_devices_ip_active":     {"ip":            "Indirizzo IP già presente su un device attivo."},
-                    "ux_devices_serial_active": {"serial_number": "Serial number già presente su un device attivo."},
+                    "ux_devices_serial_active": {"serial_number": serial_duplicate_message(request)},
                 },
             )
 
@@ -627,6 +659,6 @@ class DeviceViewSet(
                 e,
                 constraint_map={
                     "ux_devices_ip_active":     {"ip":            "Indirizzo IP già presente su un device attivo."},
-                    "ux_devices_serial_active": {"serial_number": "Serial number già presente su un device attivo."},
+                    "ux_devices_serial_active": {"serial_number": serial_duplicate_message(request)},
                 },
             )

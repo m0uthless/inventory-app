@@ -133,3 +133,87 @@ def test_wifi_and_rispacs_of_unfollowed_hidden(world):
         assert archie_devices == {world["a"].id}, url
         data = portal.get(url).json()
         assert {r["device"] for r in data.get("results", data)} == {world["a"].id, world["b"].id}, url
+
+
+# ─── Scritture (Task 2) ─────────────────────────────────────────────────────
+
+SERIAL_MSG = "Esiste già un device con questo seriale: se è un device del Portal non ancora seguito, assegnagli il vendor dall'admin."
+
+
+def _payload(world, **kw):
+    data = {"customer": world["customer"].id, "site": world["site"].id, "type": world["type"].id,
+            "status": world["status"].id, "serial_number": f"SN-{_uid()}", "vendor": "Philips"}
+    data.update(kw)
+    return {k: v for k, v in data.items() if v is not None}
+
+
+def test_archie_create_requires_vendor(world):
+    client = _client(_internal_user())
+    resp = client.post("/api/devices/", _payload(world, vendor=None), format="json")
+    assert resp.status_code == 400
+    assert resp.json()["vendor"] == ["Scegli il vendor."]
+    resp = client.post("/api/devices/", _payload(world, vendor="Acme"), format="json")
+    assert resp.json()["vendor"] == ["Scegli un vendor dall'elenco."]
+    resp = client.post("/api/devices/", _payload(world), format="json")
+    assert resp.status_code == 201, resp.json()
+    assert resp.json()["vendor"] == "Philips"
+
+
+def test_archie_create_for_customer_without_portal(world):
+    client = _client(_internal_user())
+    resp = client.post("/api/devices/", _payload(world), format="json")
+    assert resp.status_code == 201, resp.json()
+    assert resp.json()["id"] in _ids(client.get("/api/devices/"))
+
+
+def test_archie_update_vendor_must_be_listed(world):
+    client = _client(_internal_user())
+    url = f"/api/devices/{world['a'].id}/"
+    assert client.patch(url, {"vendor": "Acme"}, format="json").json()["vendor"] == ["Scegli un vendor dall'elenco."]
+    assert client.patch(url, {"vendor": ""}, format="json").json()["vendor"] == ["Scegli il vendor."]
+    resp = client.patch(url, {"vendor": "Biotron"}, format="json")
+    assert resp.status_code == 200 and resp.json()["vendor"] == "Biotron"
+
+
+def test_archie_ignores_portal_only_fields(world):
+    a = world["a"]
+    Device.objects.filter(pk=a.pk).update(ip="10.0.0.5", vlan=True, inventario="INV-1")
+    resp = _client(_internal_user()).patch(f"/api/devices/{a.id}/", {
+        "ip": "10.0.0.9", "vlan": False, "inventario": "X", "aetitle": "AE", "reparto": "Radiologia",
+    }, format="json")
+    assert resp.status_code == 200, resp.json()
+    a.refresh_from_db()
+    assert (a.ip, a.vlan, a.inventario, a.aetitle) == ("10.0.0.5", True, "INV-1", None)
+    assert a.reparto == "Radiologia"
+
+
+def test_archie_writes_location_fields(world):
+    a = world["a"]
+    resp = _client(_internal_user()).patch(f"/api/devices/{a.id}/", {"room": "Sala 2", "location": "Piano terra"}, format="json")
+    assert resp.status_code == 200, resp.json()
+    a.refresh_from_db()
+    assert (a.room, a.location) == ("Sala 2", "Piano terra")
+
+
+def test_portal_cannot_write_vendor(world):
+    portal = _client(_portal_user(world["customer"]), ambito="portal")
+    a = world["a"]
+    assert portal.patch(f"/api/devices/{a.id}/", {"vendor": "", "model": "M2"}, format="json").status_code == 200
+    a.refresh_from_db()
+    assert a.vendor == "Philips" and a.model == "M2"
+    resp = portal.post("/api/devices/", _payload(world, vendor="Philips"), format="json")
+    assert resp.status_code == 201, resp.json()
+    assert Device.objects.get(pk=resp.json()["id"]).vendor == ""
+
+
+def test_archie_duplicate_serial_message(world):
+    archie = _client(_internal_user())
+    serial = world["b"].serial_number  # device del Portal non seguito
+    resp = archie.post("/api/devices/", _payload(world, serial_number=serial), format="json")
+    assert resp.status_code == 400
+    assert resp.json()["serial_number"] == [SERIAL_MSG]
+    resp = archie.patch(f"/api/devices/{world['a'].id}/", {"serial_number": serial}, format="json")
+    assert resp.json()["serial_number"] == [SERIAL_MSG]
+    portal = _client(_portal_user(world["customer"]), ambito="portal")
+    resp = portal.post("/api/devices/", _payload(world, serial_number=serial, vendor=None), format="json")
+    assert resp.json()["serial_number"] == ["Device con questo Numero seriale esiste già."]
