@@ -21,16 +21,19 @@ class SettingDef:
     key: str
     section: str
     label: str
-    kind: str  # "emails" | "int"
+    kind: str  # "emails" | "int" | "lines" (per «lines» max = numero massimo di voci)
     default: str | int
     min: int | None = None
     max: int | None = None
 
 
-SECTIONS = {"contracts": "Contratti", "maintenance": "Manutenzione"}
+SECTIONS = {"general": "Anagrafiche", "contracts": "Contratti", "maintenance": "Manutenzione"}
+
+LINE_MAX_LEN = 64
 
 SETTINGS: dict[str, SettingDef] = {
     d.key: d for d in (
+        SettingDef("general.vendors", "general", "Vendor", "lines", "Biotron\nPhilips\nMedical Imaging", None, 50),
         SettingDef("contracts.reminder_emails", "contracts", "Indirizzi dell'ufficio", "emails", ""),
         SettingDef("contracts.reminder_default_days", "contracts", "Avviso predefinito per i nuovi contratti", "int", 90, 1, 365),
         SettingDef("contracts.reminder_every_days", "contracts", "Ripeti il promemoria ogni", "int", 10, 1, 60),
@@ -60,8 +63,29 @@ def parse_emails(raw: str) -> tuple[list[str], list[str]]:
     return valid, invalid
 
 
+def parse_lines(raw: str) -> list[str]:
+    """Una voce per riga: spazi tolti, righe vuote e doppioni (senza distinguere maiuscole) scartati."""
+    out: list[str] = []
+    seen: set[str] = set()
+    for line in (raw or "").splitlines():
+        v = line.strip()
+        if v and v.casefold() not in seen:
+            seen.add(v.casefold())
+            out.append(v)
+    return out
+
+
 def _coerce(d: SettingDef, raw):
     """Valore validato da salvare (stringa) e valore tipizzato; SettingError se non valido."""
+    if d.kind == "lines":
+        items = parse_lines("\n".join(raw) if isinstance(raw, list) else str(raw if raw is not None else ""))
+        if not items:
+            raise SettingError("Serve almeno una voce.")
+        if any(len(v) > LINE_MAX_LEN for v in items):
+            raise SettingError(f"Ogni voce al massimo {LINE_MAX_LEN} caratteri.")
+        if d.max is not None and len(items) > d.max:
+            raise SettingError(f"Al massimo {d.max} voci.")
+        return "\n".join(items), items
     if d.kind == "emails":
         valid, invalid = parse_emails(str(raw if raw is not None else ""))
         if invalid:
@@ -77,13 +101,17 @@ def _coerce(d: SettingDef, raw):
     return str(n), n
 
 
+def _default(d: SettingDef):
+    return parse_lines(str(d.default)) if d.kind == "lines" else d.default
+
+
 def _typed(d: SettingDef, stored: str | None):
     if stored is None:
-        return d.default
+        return _default(d)
     try:
         return _coerce(d, stored)[1]
     except SettingError:
-        return d.default
+        return _default(d)
 
 
 def get_setting(key: str):
@@ -94,6 +122,11 @@ def get_setting(key: str):
 
 def office_emails() -> list[str]:
     return parse_emails(get_setting("contracts.reminder_emails"))[0]
+
+
+def vendor_list() -> list[str]:
+    """Elenco «Vendor» (Impostazioni › Anagrafiche): Società dei contratti, poi inventari e device."""
+    return list(get_setting("general.vendors"))
 
 
 def maintenance_office_emails() -> list[str]:
@@ -107,7 +140,8 @@ def all_settings() -> dict:
     sections = []
     for sec_key, sec_label in SECTIONS.items():
         items = [
-            {"key": d.key, "label": d.label, "kind": d.kind, "value": _typed(d, rows.get(d.key)), "default": d.default,
+            {"key": d.key, "label": d.label, "kind": d.kind, "value": _typed(d, rows.get(d.key)),
+             "default": _default(d),
              "min": d.min, "max": d.max}
             for d in SETTINGS.values() if d.section == sec_key
         ]

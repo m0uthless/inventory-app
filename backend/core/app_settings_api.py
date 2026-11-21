@@ -6,7 +6,7 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.app_settings import MANAGE_PERM, SettingError, all_settings, office_emails, set_settings
+from core.app_settings import MANAGE_PERM, SettingError, all_settings, office_emails, set_settings, vendor_list
 from core.emails import send_templated_email
 from portal.permissions import IsInternalOrPortalDedicatedApp
 
@@ -58,3 +58,12 @@ class ContractReminderTestEmailView(APIView):
         if not ok:
             return Response({"detail": f"Invio non riuscito: {err}"}, status=status.HTTP_502_BAD_GATEWAY)
         return Response({"sent_to": to})
+
+
+class VendorsView(APIView):
+    """GET: l'elenco «Vendor» delle Impostazioni, per ogni utente di Archie (scelte di Società e vendor)."""
+
+    permission_classes = [IsAuthenticated, IsInternalOrPortalDedicatedApp]
+
+    def get(self, request):
+        return Response(vendor_list())
