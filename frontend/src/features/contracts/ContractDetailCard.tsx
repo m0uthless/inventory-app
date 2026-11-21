@@ -17,8 +17,9 @@ import { REMINDER_PRESETS, addDays, isIsoDate } from './contractForm'
 import { ExpiryBadge, PeriodBar } from './contractUi'
 import {
   BILLING_FREQ_OPTIONS, CONTRACT_STATUS_OPTIONS, CONTRACT_TYPE_OPTIONS,
-  type CompanyOption, type ContractDetail, type Seller,
+  type ContractDetail, type Seller,
 } from './types'
+import { companyOptions } from './ContractFormParts'
 
 /*
  * Finestra del contratto (DESIGN.md › Record window, anteprima design-previews/ctr-base.html): testata con
@@ -35,7 +36,7 @@ type Props = {
   detail: ContractDetail | null
   loading: boolean
   sellers: Seller[]
-  companies: CompanyOption[]
+  companies: string[]
   canChange: boolean
   canDelete: boolean
   canViewValue: boolean
@@ -70,7 +71,7 @@ type Draft = {
   start_date: string; end_date: string; reminder_days: string; total_value: string; notes: string
 }
 const toDraft = (d: ContractDetail): Draft => ({
-  code: d.code ?? '', title: d.title ?? '', contract_type: d.contract_type, status: d.status, seller: d.seller ? String(d.seller) : '', company: d.company ? String(d.company) : '',
+  code: d.code ?? '', title: d.title ?? '', contract_type: d.contract_type, status: d.status, seller: d.seller ? String(d.seller) : '', company: d.company ?? '',
   billing_freq: d.billing_freq, start_date: d.start_date ?? '', end_date: d.end_date ?? '', reminder_days: String(d.reminder_days ?? ''),
   total_value: d.total_value ?? '', notes: d.notes ?? '',
 })
@@ -100,7 +101,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
     if (total != null && (!Number.isFinite(total) || total < 0)) { toast.error('Il valore non è un importo valido.'); return }
     const value: Record<keyof Draft, unknown> = {
       code: draft.code.trim(), title: draft.title.trim(), contract_type: draft.contract_type, status: draft.status, seller: draft.seller ? Number(draft.seller) : null,
-      company: draft.company ? Number(draft.company) : null, billing_freq: draft.billing_freq, start_date: draft.start_date, end_date: draft.end_date,
+      company: draft.company, billing_freq: draft.billing_freq, start_date: draft.start_date, end_date: draft.end_date,
       reminder_days: lead, total_value: total != null ? total.toFixed(2) : null, notes: draft.notes,
     }
     setBusy(true)
@@ -138,7 +139,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
       </>}
       subtitle={<>
         <Box component="button" type="button" onClick={p.onOpenCustomer} sx={{ border: 0, background: 'none', p: 0, font: 'inherit', color: '#fff', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: 'rgb(255 255 255 / .4)', textUnderlineOffset: '3px', '&:hover': { textDecorationColor: '#fff' } }}>{d.customer_name}</Box>
-        {' · '}{d.contract_type_label}{d.company_label ? ` · ${d.company_label}` : ''}{d.seller_name ? ` · venditore ${d.seller_name}` : ''}
+        {' · '}{d.contract_type_label}{d.company ? ` · ${d.company}` : ''}{d.seller_name ? ` · venditore ${d.seller_name}` : ''}
       </>}
       tags={<>
         {active ? <>
@@ -257,12 +258,12 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
                 <RecordSelect label="Tipo" value={draft.contract_type} onChange={set('contract_type')} dirty={isDirty('contract_type')} options={CONTRACT_TYPE_OPTIONS} />
                 <RecordSelect label="Stato" value={draft.status} onChange={set('status')} dirty={isDirty('status')} options={CONTRACT_STATUS_OPTIONS} />
                 <RecordSelect label="Venditore" value={draft.seller} onChange={set('seller')} dirty={isDirty('seller')} options={sellerOptions} />
-                <RecordSelect label="Società" value={draft.company} onChange={set('company')} dirty={isDirty('company')} options={[{ value: '', label: '—' }, ...p.companies.map((c) => ({ value: String(c.id), label: c.label }))]} />
+                <RecordSelect label="Società" value={draft.company} onChange={set('company')} dirty={isDirty('company')} options={d.company ? companyOptions(p.companies, d.company) : [{ value: '', label: '—' }, ...companyOptions(p.companies, '')]} />
               </> : <>
                 <RecordValue label="Tipo">{d.contract_type_label}</RecordValue>
                 <RecordValue label="Stato">{d.status_label}</RecordValue>
                 <RecordValue label="Venditore">{d.seller_name || null}</RecordValue>
-                <RecordValue label="Società">{d.company_label || null}</RecordValue>
+                <RecordValue label="Società">{d.company || null}</RecordValue>
               </>}
               <RecordField editing={editing} type="date" label="Inizio" value={v.start_date} onChange={set('start_date')} dirty={isDirty('start_date')} show={dIt} />
               <RecordField editing={editing} type="date" label="Fine" value={v.end_date} onChange={set('end_date')} dirty={isDirty('end_date')} show={dIt} />

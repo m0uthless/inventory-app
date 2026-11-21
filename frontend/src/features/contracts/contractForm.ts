@@ -10,8 +10,8 @@ export type ContractForm = {
   customer: number | null
   contract_type: ContractType | ''
   seller: number | null
-  /** `null` in creazione = società proposta dal cliente. */
-  company: number | null
+  /** Società: una voce dell'elenco «Vendor» (Impostazioni); `''` = non scelta. */
+  company: string
   start_date: string
   /** Durata in mesi; 0 = data di fine scelta a mano (`end_date`). */
   duration: number
@@ -71,7 +71,7 @@ export function parseMoney(v: string): number | null {
 /** `reminderDays`: l'avviso predefinito dalle Impostazioni di Archie (GET /contracts/defaults/). */
 export function emptyForm(customer: number | null, reminderDays = 90): ContractForm {
   return {
-    code: '', title: '', titleTouched: false, customer, contract_type: '', seller: null, company: null,
+    code: '', title: '', titleTouched: false, customer, contract_type: '', seller: null, company: '',
     start_date: nextMonthStart(), duration: 12, end_date: '', reminder_days: reminderDays,
     total_value: '', billing_freq: 'annuale', status: 'attivo', devices: [], notes: '',
   }
@@ -80,7 +80,7 @@ export function emptyForm(customer: number | null, reminderDays = 90): ContractF
 export function formFromContract(c: ContractDetail): ContractForm {
   return {
     code: c.code, title: c.title, titleTouched: true, customer: c.customer, contract_type: c.contract_type,
-    seller: c.seller, company: c.company, start_date: c.start_date, duration: durationFromDates(c.start_date, c.end_date),
+    seller: c.seller, company: c.company ?? '', start_date: c.start_date, duration: durationFromDates(c.start_date, c.end_date),
     end_date: c.end_date, reminder_days: c.reminder_days ?? 90,
     total_value: c.total_value != null && c.total_value !== '' ? Number(c.total_value).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '', billing_freq: c.billing_freq, status: c.status,
     devices: c.devices ?? [], notes: c.notes ?? '',
@@ -95,6 +95,7 @@ export function validate(f: ContractForm, title: string, canViewValue: boolean, 
   const end = endOf(f)
   if (f.customer == null) e.customer = 'Scegli il cliente.'
   if (!f.contract_type) e.contract_type = 'Scegli il tipo.'
+  if (!f.company.trim()) e.company = 'Scegli la società.'
   if (!isIsoDate(f.start_date)) e.start_date = "Indica la data di inizio."
   if (!isIsoDate(end)) e.end_date = 'Indica la data di fine.'
   else if (isIsoDate(f.start_date) && end < f.start_date) e.end_date = "La fine non può precedere l'inizio."
