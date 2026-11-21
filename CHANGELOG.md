@@ -7,6 +7,13 @@ il versionamento segue [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+### Changed
+
+- Il vendor (Biotron, Philips, Medical Imaging…) non è più un dato del cliente: spariscono dall'elenco Clienti la colonna, il filtro e la tessera «Per vendor», dalla finestra del cliente il campo e l'etichetta in testata, dal Site Repository il pallino accanto al cliente, dall'export Excel la colonna «Cliente stato»; l'import clienti da CSV ignora le colonne `status`. Tolto il lookup con l'API `/api/customer-statuses/`. Il vendor andrà sugli inventari e sui device, in un lavoro successivo. Migrazioni `crm.0012`, `core.0053`.
+- Contratti, Società: si sceglie dall'elenco «Vendor» delle Impostazioni di Archie (nuova sezione «Anagrafiche», una voce per riga, letto da tutti gli utenti di Archie con `GET /api/vendors/`), è obbligatoria e non viene più proposta dal cliente. Una società tolta dall'elenco resta sui contratti che già l'hanno. Nell'API `company` è il nome (tolto `company_label`, filtro `?company=<nome>`). Migrazione `contracts.0005`, che copia la Società dei contratti esistenti.
+
+**Dopo il deploy**: lanciare `migrate`; controllare l'elenco in «Impostazioni di Archie › Anagrafiche» (parte con Biotron, Philips, Medical Imaging; i contratti conservano la loro Società anche se non è nell'elenco).
+
 ## [1.2.0] - 2026-11-21
 
 ### Added
