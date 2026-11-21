@@ -90,6 +90,7 @@ def _payload(customer, **kw):
         "start_date": "2026-01-01",
         "end_date": "2026-12-31",
         "status": "attivo",
+        "company": "Biotron",
     }
     data.update(kw)
     return data
@@ -130,28 +131,79 @@ def test_create_contract_without_devices():
     assert resp.data["devices"] == []
 
 
-def test_company_defaults_to_customer_status():
-    customer = _customer()
+def test_create_requires_company():
     client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    payload = _payload(_customer())
+    payload.pop("company")
+    resp = client.post("/api/contracts/", payload, format="json")
+    assert resp.status_code == 400
+    assert resp.data["company"] == ["Scegli la società."]
 
-    resp = client.post("/api/contracts/", _payload(customer), format="json")
-    assert resp.status_code == 201, resp.data
-    assert resp.data["company"] == customer.status_id
-    assert resp.data["company_label"] == customer.status.label
 
-
-def test_company_explicit_choice_and_filter():
-    customer = _customer()
-    other = CustomerStatus.objects.get_or_create(key="contracts_api_other_co", defaults={"label": "Altra società"})[0]
+def test_create_rejects_company_not_in_list():
     client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.post("/api/contracts/", _payload(_customer(), company="Acme"), format="json")
+    assert resp.status_code == 400
+    assert resp.data["company"] == ["Scegli una società dall'elenco Vendor."]
 
-    resp = client.post("/api/contracts/", _payload(customer, company=other.id), format="json")
+
+def test_create_with_listed_company():
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.post("/api/contracts/", _payload(_customer(), company="Philips"), format="json")
     assert resp.status_code == 201, resp.data
-    assert resp.data["company"] == other.id
-    client.post("/api/contracts/", _payload(customer, code="C-DEF-CO"), format="json")
+    assert resp.data["company"] == "Philips"
+    assert "company_label" not in resp.data
 
-    resp = client.get(f"/api/contracts/?company={other.id}")
-    assert [r["company"] for r in resp.data["results"]] == [other.id]
+
+def test_update_keeps_removed_company():
+    from core.app_settings import set_settings
+
+    contract = _contract(_customer(), company="Medical Imaging")
+    set_settings({"general.vendors": "Biotron\nPhilips"})
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    url = f"/api/contracts/{contract.id}/"
+
+    resp = client.patch(url, {"title": "Nuovo"}, format="json")
+    assert resp.status_code == 200, resp.data
+    assert resp.data["company"] == "Medical Imaging"
+    assert client.patch(url, {"company": "Medical Imaging"}, format="json").status_code == 200
+    resp = client.patch(url, {"company": "Acme"}, format="json")
+    assert resp.status_code == 400
+    assert resp.data["company"] == ["Scegli una società dall'elenco Vendor."]
+
+
+def test_filter_by_company_name():
+    customer = _customer()
+    philips = _contract(customer, company="Philips")
+    _contract(customer, company="Biotron")
+    client = _client(_internal_user(["view_contract"]))
+
+    resp = client.get("/api/contracts/?company=Philips")
+    assert [r["id"] for r in resp.data["results"]] == [philips.id]
+    resp = client.get("/api/contracts/?company=3")
+    assert resp.status_code == 200
+    assert resp.data["results"] == []
+
+
+def test_stats_filter_by_company_name():
+    customer = _customer()
+    _contract(customer, company="Philips")
+    _contract(customer, company="Biotron")
+    _contract(customer, company="Biotron")
+    client = _client(_internal_user(["view_contract"]))
+    resp = client.get("/api/contracts/stats/?company=Biotron")
+    assert resp.status_code == 200, resp.data
+    assert sum(resp.data["by_status"].values()) == 2
+
+
+def test_ordering_by_company():
+    customer = _customer()
+    _contract(customer, company="Philips")
+    _contract(customer, company="Biotron")
+    _contract(customer, company="Medical Imaging")
+    client = _client(_internal_user(["view_contract"]))
+    resp = client.get("/api/contracts/?ordering=company")
+    assert [r["company"] for r in resp.data["results"]] == ["Biotron", "Medical Imaging", "Philips"]
 
 
 def test_create_contract_with_devices():

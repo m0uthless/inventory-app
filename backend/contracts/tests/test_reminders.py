@@ -243,3 +243,17 @@ def test_command_skips_when_module_off():
     invalidate_cache()
     _run_at(8)
     assert len(mail.outbox) == 0
+
+
+def test_reminder_email_without_company():
+    _contract(company="")
+    reminders.send_due(D(2026, 12, 31))
+    html = mail.outbox[0].alternatives[0][0]
+    assert " · </span>" not in html
+
+
+def test_reminder_email_with_company():
+    _contract(company="Philips")
+    reminders.send_due(D(2026, 12, 31))
+    html = mail.outbox[0].alternatives[0][0]
+    assert "· Philips" in html
