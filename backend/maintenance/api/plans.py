@@ -39,6 +39,22 @@ def _target_param(request, allow_all: bool = False) -> str:
     return "inventory"
 
 
+def row_key(row) -> str:
+    """Chiave stabile di una riga di todo per i job: «piano:inventario» come prima,
+    «piano:d<device>» per i device, così i due lati non collidono (spec 2026-11-22)."""
+    if row.get("target") == "device":
+        return f"{row['plan_id']}:d{row['device_id']}"
+    return f"{row['plan_id']}:{row['inventory_id']}"
+
+
+def row_title(row) -> str:
+    """Titolo leggibile della riga: nome dell'inventario o «Device · SN seriale»."""
+    if row.get("target") == "device":
+        sn = row.get("serial_number")
+        return f"{row.get('device_label')} · SN {sn}" if sn else (row.get("device_label") or f"Device #{row.get('device_id')}")
+    return row.get("inventory_name") or row.get("hostname") or f"Inventario #{row.get('inventory_id')}"
+
+
 def _pair(row) -> tuple:
     """Chiave (piano, oggetto) per righe di todo ed eventi: inventari e device non si confondono."""
     if row.get("device_id"):

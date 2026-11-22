@@ -50,6 +50,13 @@ def _purge_soft_deleted_children(obj: Any) -> None:
         obj.events.filter(deleted_at__isnull=False).delete()
         return
 
+    from device.models import Device
+
+    if isinstance(obj, Device):
+        obj.maintenance_events.filter(deleted_at__isnull=False).delete()
+        obj.maintenance_memberships.all().delete()
+        return
+
     if isinstance(obj, Inventory):
         if hasattr(obj, "maintenance_events"):
             obj.maintenance_events.filter(deleted_at__isnull=False).delete()
@@ -106,6 +113,12 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
 
     if isinstance(obj, Tech):
         _append_blocker(blockers, "rapportini manutenzione", obj.events)
+        return blockers
+
+    from device.models import Device
+
+    if isinstance(obj, Device):
+        _append_blocker(blockers, "rapportini manutenzione", obj.maintenance_events)
         return blockers
 
     return blockers

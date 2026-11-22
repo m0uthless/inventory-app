@@ -87,7 +87,7 @@ class Command(BaseCommand):
 
     def _sync_maintenance_due(self, recipients, today, in_30):
         # Calcolo diretto (la vista `todo` senza utente risponde 401: le notifiche non nascevano).
-        from maintenance.api.plans import todo_rows_for_jobs
+        from maintenance.api.plans import row_key, row_title, todo_rows_for_jobs
 
         lo, hi = today.isoformat(), in_30.isoformat()
         rows = [r for r in todo_rows_for_jobs() if r.get("next_due_date") and lo <= r["next_due_date"] <= hi]
@@ -101,9 +101,9 @@ class Command(BaseCommand):
         seen_keys = set()
         to_email = []
         for row in rows:
-            source_key = f"{row['plan_id']}:{row['inventory_id']}"
+            source_key = row_key(row)
             seen_keys.add(source_key)
-            title = row.get("inventory_name") or row.get("hostname") or f"Inventory #{row['inventory_id']}"
+            title = row_title(row)
             subtitle = " · ".join(
                 part for part in [
                     row.get("customer_name"),

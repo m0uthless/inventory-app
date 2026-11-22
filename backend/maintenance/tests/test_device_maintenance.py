@@ -134,3 +134,20 @@ def test_event_target_must_match_plan(client, world):
     assert r.status_code == 400
     r = client.post("/api/maintenance-events/", _event(world, plan=world["iplan"].id, device=world["followed"].id), format="json")
     assert r.status_code == 400
+
+
+def test_device_with_events_not_purgeable(world):
+    from core.purge_policy import get_purge_blockers, try_purge_instance
+
+    ev = MaintenanceEvent.objects.create(plan=world["dplan"], device=world["followed"], performed_at=world["today"], result="ok")
+    dev = world["followed"]
+    dev.deleted_at = timezone.now()
+    dev.save()
+    assert any(b["label"] == "rapportini manutenzione" for b in get_purge_blockers(dev))
+    ok, _, _ = try_purge_instance(dev)
+    assert ok is False
+    ev.deleted_at = timezone.now()
+    ev.save()
+    assert get_purge_blockers(dev) == []
+    ok, _, _ = try_purge_instance(dev)
+    assert ok is True
