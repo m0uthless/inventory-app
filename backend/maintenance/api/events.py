@@ -24,7 +24,7 @@ from audit.utils import log_event
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from maintenance.visibility import can_edit_plan, visible_plans_q
 from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, PlanTarget, Tech
-from device.visibility import device_label, is_followed
+from device.visibility import device_label, followed_devices, is_followed
 from maintenance.api.helpers import compute_next_due_date
 
 
@@ -172,12 +172,14 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
     filter_backends   = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     parser_classes    = [MultiPartParser, FormParser, JSONParser]
 
-    filterset_fields = ["inventory", "plan", "tech", "result", "plan__customer"]
+    filterset_fields = ["inventory", "device", "plan", "tech", "result", "plan__customer"]
     search_fields    = [
         "notes",
         "inventory__hostname",
         "inventory__knumber",
         "inventory__serial_number",
+        "device__serial_number",
+        "device__model",
         "plan__title",
         "plan__customer__code",
         "plan__customer__name",
@@ -206,6 +208,13 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
 
         # Visibilità per area del piano (come le issue).
         qs = qs.filter(visible_plans_q(self.request.user, prefix="plan__"))
+        # Device: solo quelli seguiti (spec 2026-11-22); ?target=inventory|device.
+        qs = qs.filter(Q(device__isnull=True) | Q(device__in=followed_devices()))
+        target = self.request.query_params.get("target")
+        if target == "inventory":
+            qs = qs.filter(inventory__isnull=False)
+        elif target == "device":
+            qs = qs.filter(device__isnull=False)
 
         customer = self.request.query_params.get("customer")
         if customer:
