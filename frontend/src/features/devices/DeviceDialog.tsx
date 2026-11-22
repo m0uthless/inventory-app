@@ -1,5 +1,4 @@
 import * as React from 'react'
-import { Typography } from '@mui/material'
 import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined'
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined'
@@ -169,7 +168,6 @@ export default function DeviceDialog({ open, customerId: fixedCustomer = null, d
       submitLabel={mode === 'create' ? 'Crea device' : 'Salva modifiche'}
       title={{ value: form.model, onChange: (v) => set('model', v), placeholder: 'Modello, es. Ingenuity CT', label: 'Modello', error: errors.model }}
       description={{ value: form.note, onChange: (v) => set('note', v), placeholder: 'Note…', label: 'Note' }}
-      footerStart={<Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Inventario, IP, AE Title, VLAN, WiFi e RIS/PACS si gestiscono dal Portal.</Typography>}
       errors={errs}
       pills={
         <>
