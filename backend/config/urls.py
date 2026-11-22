@@ -53,6 +53,7 @@ from maintenance.api import (
     MaintenanceNotificationViewSet,
     MaintenancePlanViewSet,
     MaintenancePlanInventoryViewSet,
+    MaintenancePlanDeviceViewSet,
     TechViewSet,
 )
 from core.app_settings_api import AppSettingsView, ContractReminderTestEmailView, VendorsView
@@ -96,6 +97,7 @@ router.register(
 )
 router.register(r"maintenance-plans", MaintenancePlanViewSet, basename="maintenance-plan")
 router.register(r"maintenance-plan-inventories", MaintenancePlanInventoryViewSet, basename="maintenance-plan-inventory")
+router.register(r"maintenance-plan-devices", MaintenancePlanDeviceViewSet, basename="maintenance-plan-device")
 router.register(r"maintenance-events", MaintenanceEventViewSet, basename="maintenance-event")
 router.register(
     r"maintenance-notifications",

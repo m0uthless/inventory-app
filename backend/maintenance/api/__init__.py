@@ -23,3 +23,7 @@ from maintenance.api.plan_inventories import (  # noqa: F401
     MaintenancePlanInventorySerializer,
     MaintenancePlanInventoryViewSet,
 )
+from maintenance.api.plan_devices import (  # noqa: F401
+    MaintenancePlanDeviceSerializer,
+    MaintenancePlanDeviceViewSet,
+)

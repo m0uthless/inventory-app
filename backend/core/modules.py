@@ -40,7 +40,7 @@ MODULES: tuple[Module, ...] = (
     Module(
         "maintenance",
         "Manutenzione",
-        ("maintenance-plans", "maintenance-plan-inventories", "maintenance-events", "maintenance-notifications", "techs"),
+        ("maintenance-plans", "maintenance-plan-inventories", "maintenance-plan-devices", "maintenance-events", "maintenance-notifications", "techs"),
         search_kinds=("maintenance_plan",),
         notification_types=("maintenance_due",),
     ),
