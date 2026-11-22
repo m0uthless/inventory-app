@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheda device · ARCHIE</title>
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-400_600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+
+/* ── Token: chiaro ─────────────────────────────────────────────── */
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c;        /* verde chirurgico */
+  --primary-hover: #18584c;
+  --primary-ink: #ffffff;
+  --bg: #eef2f1;             /* acciaio freddo */
+  --surface: #ffffff;
+  --surface-2: #f5f8f7;
+  --rail: #e3eae8;           /* sidebar */
+  --border: #d5dedb;
+  --border-strong: #b9c7c3;
+  --text: #15201e;
+  --muted: #5b6b67;
+  --faint: #66766f;
+  --field: #e2f0eb;          /* campo sterile: selezione */
+  --field-line: #1f6b5c;
+  --success: #2e7d4f; --success-bg: #e3f3e9;
+  --warning: #9a5b00; --warning-bg: #fbefd9;
+  --error: #c2362b;   --error-bg: #fbe5e2;
+  --info: #2f5f9e;    --info-bg: #e5edf8;
+  --neutral-bg: #edf1f0;
+  --shadow-float: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+  --focus: 0 0 0 3px rgb(31 107 92 / .28);
+}
+/* ── Token: scuro ──────────────────────────────────────────────── */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --primary-hover: #7ccab7; --primary-ink: #0b1513;
+  --bg: #0f1615; --surface: #151e1c; --surface-2: #1a2523; --rail: #121a19;
+  --border: #2a3734; --border-strong: #3b4c48;
+  --text: #e4ecea; --muted: #93a4a0; --faint: #849591;
+  --field: #183a33; --field-line: #5fb8a3;
+  --success: #5cc48a; --success-bg: #173327;
+  --warning: #e0a43a; --warning-bg: #3a2c12;
+  --error: #f07466;   --error-bg: #3c1d1a;
+  --info: #7fa8e0;    --info-bg: #1b2a40;
+  --neutral-bg: #1e2928;
+  --shadow-float: 0 16px 40px -12px rgb(0 0 0 / .6);
+  --focus: 0 0 0 3px rgb(95 184 163 / .35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --primary: #5fb8a3; --primary-hover: #7ccab7; --primary-ink: #0b1513;
+    --bg: #0f1615; --surface: #151e1c; --surface-2: #1a2523; --rail: #121a19;
+    --border: #2a3734; --border-strong: #3b4c48;
+    --text: #e4ecea; --muted: #93a4a0; --faint: #849591;
+    --field: #183a33; --field-line: #5fb8a3;
+    --success: #5cc48a; --success-bg: #173327;
+    --warning: #e0a43a; --warning-bg: #3a2c12;
+    --error: #f07466;   --error-bg: #3c1d1a;
+    --info: #7fa8e0;    --info-bg: #1b2a40;
+    --neutral-bg: #1e2928;
+    --shadow-float: 0 16px 40px -12px rgb(0 0 0 / .6);
+    --focus: 0 0 0 3px rgb(95 184 163 / .35);
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 400 13px/1.5 "Geist", system-ui, sans-serif;
+  font-feature-settings: "ss01", "tnum" 0;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--field); color: var(--text); }
+a { color: var(--primary); text-underline-offset: 3px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
+.i { width: 16px; height: 16px; flex: none; }
+.num { font-variant-numeric: tabular-nums; }
+.code { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; }
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+
+/* ── Barra anteprima ───────────────────────────────────────────── */
+.pv-bar {
+  position: fixed; z-index: 50; left: 50%; transform: translateX(-50%); bottom: 16px;
+  display: flex; gap: 4px; padding: 4px; align-items: center; max-width: calc(100vw - 16px); overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--shadow-float);
+}
+.pv-bar .pv-name { padding: 0 10px 0 8px; font-weight: 600; color: var(--muted); font-size: 12px; }
+.pv-bar a { color: var(--muted); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 6px; }
+.pv-bar button {
+  border: 0; background: transparent; height: 30px; padding: 0 10px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.pv-bar button[aria-pressed="true"] { background: var(--field); color: var(--text); }
+.pv-bar button:hover, .pv-bar a:hover { background: var(--surface-2); color: var(--text); }
+
+
+:root { --band: #17463c; --band-2: #1f5a4d;
+  --m-land: #eef2f1; --m-water: #c9dbe0; --m-park: #d6e9df; --m-road: #ffffff; --m-road-main: #cfe5dc; --m-road-line: #d5dedb;
+  --m-building: #e4eae8; --m-label: #5b6b67; --m-label-halo: #ffffff; --m-rail: #c9d3d0; }
+:root[data-theme="dark"] { --band: #123a32; --band-2: #1a5045;
+  --m-land: #151e1c; --m-water: #1a2d32; --m-park: #1a3027; --m-road: #24302d; --m-road-main: #2a4840; --m-road-line: #2f3d3a;
+  --m-building: #212c2a; --m-label: #93a4a0; --m-label-halo: #151e1c; --m-rail: #33423e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --band: #123a32; --band-2: #1a5045;
+  --m-land: #151e1c; --m-water: #1a2d32; --m-park: #1a3027; --m-road: #24302d; --m-road-main: #2a4840; --m-road-line: #2f3d3a;
+  --m-building: #212c2a; --m-label: #93a4a0; --m-label-halo: #151e1c; --m-rail: #33423e; } }
+
+/* ── Sfondo: elenco attenuato ──────────────────────────────────── */
+.backdrop { position: fixed; inset: 0; background: rgb(12 24 21 / .42); }
+.page-ghost { position: fixed; inset: 0; padding: 24px 32px; opacity: .5; }
+.page-ghost h1 { margin: 0 0 16px; font-size: 22px; font-weight: 650; }
+.page-ghost .row { height: 40px; border-bottom: 1px solid var(--border); }
+
+.win { position: relative; z-index: 2; width: min(1120px, calc(100vw - 48px)); margin: 40px auto 96px; padding: 16px; background: var(--bg); border-radius: 14px; box-shadow: var(--shadow-float); }
+
+/* ── Band ──────────────────────────────────────────────────────── */
+.band { position: relative; border-radius: 12px; padding: 14px 20px 15px; color: #fff; background: linear-gradient(160deg, var(--band-2), var(--band)); }
+.band-id { display: flex; align-items: center; gap: 16px; padding-right: 40px; }
+.band-t { flex: 1; min-width: 0; }
+.band h2 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.band p { margin: 3px 0 0; font-size: 12.5px; color: rgb(255 255 255 / .74); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.band p .code { color: rgb(255 255 255 / .86); }
+.band p a { color: #fff; font-weight: 600; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .4); text-underline-offset: 3px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 21px; padding: 0 8px; border-radius: 5px; font-size: 11.5px; font-weight: 600; background: rgb(255 255 255 / .14); color: #e6f2ee; }
+.chip .sw { width: 8px; height: 8px; border-radius: 2px; }
+.band-act { display: flex; align-items: center; gap: 4px; flex: none; }
+.ib { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: rgb(255 255 255 / .85); cursor: pointer; }
+.ib:hover { background: rgb(255 255 255 / .14); color: #fff; }
+.nav { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; padding-left: 10px; border-left: 1px solid rgb(255 255 255 / .18); }
+.nav span { font-size: 12px; color: rgb(255 255 255 / .7); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.band .x { position: absolute; top: 10px; right: 10px; }
+/* Logo del produttore in testata (A): piastrina chiara, il logo resta leggibile su ogni tema */
+.logo-tile { flex: none; width: 112px; height: 52px; border-radius: 9px; background: #fff; display: grid; place-items: center; padding: 8px 12px; box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
+.logo-tile img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.logo-tile.empty { background: rgb(255 255 255 / .12); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); color: rgb(255 255 255 / .9); }
+
+/* ── Corpo ─────────────────────────────────────────────────────── */
+.body { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.col { display: grid; gap: 16px; min-width: 0; }
+.sec { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px 18px; min-width: 0; }
+.sh { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.sh h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.sh p { margin: 0; font-size: 12px; color: var(--muted); flex: 1; }
+.sh .cnt { font-size: 11px; font-weight: 600; background: var(--neutral-bg); border-radius: 5px; padding: 0 6px; line-height: 18px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
+.kv { display: grid; gap: 2px; min-width: 0; }
+.kv > span { font-size: 11.5px; font-weight: 550; color: var(--muted); }
+.kv > b { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kv > b.code { font-weight: 500; font-size: 12.5px; }
+.kv > b.none { color: var(--faint); font-weight: 400; }
+.kv.wide { grid-column: 1 / -1; }
+.copy { display: inline-flex; align-items: center; gap: 6px; }
+.copy button { width: 22px; height: 22px; border: 0; border-radius: 5px; background: transparent; color: var(--faint); display: grid; place-items: center; cursor: pointer; }
+.copy button:hover { background: var(--neutral-bg); color: var(--text); }
+.copy button .i { width: 13px; height: 13px; }
+.lnk { color: var(--primary); font-weight: 600; text-decoration: none; }
+.lnk:hover { text-decoration: underline; }
+.sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.st { display: inline-flex; align-items: center; gap: 6px; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+
+/* Targhetta (A): il device come lo riconosci sul posto */
+.plate { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: center; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); margin-bottom: 16px; }
+.plate .m { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.plate .s { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.plate .ids { display: grid; grid-template-columns: auto auto; gap: 3px 14px; font-size: 12px; align-items: baseline; }
+.plate .ids span { color: var(--muted); font-size: 11.5px; }
+.plate .ids b { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 500; font-size: 12.5px; }
+
+/* Logo nella sezione Identità (B): slot a destra come le credenziali dell'inventario */
+.id-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 18px; }
+.logo-slot { border-left: 1px dashed var(--border); padding-left: 18px; display: grid; align-content: start; justify-items: center; gap: 8px; }
+.logo-slot .pl { width: 112px; height: 56px; border-radius: 8px; background: #fff; border: 1px solid var(--border); display: grid; place-items: center; padding: 8px 10px; }
+.logo-slot img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.logo-slot small { font-size: 11.5px; color: var(--muted); text-align: center; }
+
+/* Dati del Portal: rete in mono con copia, servizi come segni sì/no */
+.portal { display: grid; gap: 14px; }
+.svc { display: flex; flex-wrap: wrap; gap: 6px; }
+.svc span { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; font-weight: 550; border: 1px solid var(--border); color: var(--muted); }
+.svc span .i { width: 14px; height: 14px; }
+.svc span.on { background: var(--field); border-color: transparent; color: var(--text); }
+.svc span.on .i { color: var(--primary); }
+.svc span:not(.on) { text-decoration: none; }
+.svc span:not(.on) .i { color: var(--faint); }
+.rp { display: grid; }
+.rp div { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.rp div:last-child { border-bottom: 0; padding-bottom: 0; }
+.rp div b { font-weight: 550; flex: 1; }
+.rp div .code { color: var(--muted); }
+
+/* Contratti */
+.rows { display: grid; }
+.r { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.r:last-child { border-bottom: 0; padding-bottom: 0; }
+.r .i { color: var(--muted); }
+.r > div { flex: 1; min-width: 0; }
+.r b { display: block; font-size: 13px; font-weight: 550; }
+.r small { font-size: 11.5px; color: var(--muted); }
+.r .end { font-size: 12px; color: var(--muted); }
+.r:hover b { color: var(--primary); }
+
+/* Dove si trova: mappa del sito + percorso fino al punto esatto */
+.map { position: relative; height: 170px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); background: var(--m-land); }
+.map.tall { height: 220px; }
+.map .fallback { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: var(--muted); padding: 16px; text-align: center; }
+.map .zoom { position: absolute; top: 8px; right: 8px; z-index: 3; width: 28px; height: 28px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.map .zoom .i { width: 14px; height: 14px; }
+.maplibregl-ctrl-attrib { font-size: 11px; }
+.maplibregl-ctrl-attrib, .maplibregl-ctrl-attrib.maplibregl-compact { background: color-mix(in srgb, var(--surface) 85%, transparent) !important; color: var(--muted); }
+.maplibregl-ctrl-attrib a { color: var(--muted) !important; }
+.pin path { fill: var(--primary); } .pin circle { fill: var(--surface); }
+.addr { margin-top: 10px; font-size: 12.5px; font-weight: 550; }
+.addr + small { display: block; font-size: 12px; color: var(--muted); }
+.path { list-style: none; margin: 14px 0 0; padding: 0; display: grid; }
+.path li { display: grid; grid-template-columns: 18px 1fr; column-gap: 10px; position: relative; padding-bottom: 10px; }
+.path li:last-child { padding-bottom: 0; }
+.path li::before { content: ""; position: absolute; left: 8.5px; top: 18px; bottom: -2px; width: 1px; background: var(--border-strong); }
+.path li:last-child::before { display: none; }
+.path .dot { width: 18px; height: 18px; display: grid; place-items: center; }
+.path .dot i { width: 7px; height: 7px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--border-strong); }
+.path li.here .dot i { width: 9px; height: 9px; background: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent); }
+.path span { font-size: 11.5px; color: var(--muted); line-height: 18px; }
+.path b { grid-column: 2; font-size: 13px; font-weight: 550; }
+.path b.none { color: var(--faint); font-weight: 400; }
+
+.note { font-size: 13px; line-height: 1.55; margin: 0; }
+.feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.feed li { display: grid; grid-template-columns: 16px 1fr; column-gap: 8px; font-size: 12.5px; line-height: 1.4; }
+.feed .i { width: 15px; height: 15px; color: var(--faint); margin-top: 1px; }
+.feed time { grid-column: 2; font-size: 11.5px; color: var(--faint); }
+
+/* Varianti */
+:root[data-v="A"] .only-b, :root[data-v="B"] .only-a { display: none !important; }
+
+@media (max-width: 899px) {
+  .win { width: 100%; margin: 0; border-radius: 0; min-height: 100vh; padding: 12px 12px 96px; }
+  .body { grid-template-columns: 1fr; }
+  .band-id { flex-wrap: wrap; gap: 12px; }
+  .band-t { order: 2; flex-basis: 100%; }
+  .band-act { margin-left: auto; }
+  .logo-tile { width: 96px; height: 44px; padding: 6px 10px; }
+  .band p { white-space: normal; }
+  .nav { display: none; }
+  .grid { grid-template-columns: 1fr 1fr; }
+  .id-wrap { grid-template-columns: 1fr; }
+  .logo-slot { border-left: 0; padding-left: 0; border-top: 1px dashed var(--border); padding-top: 14px; justify-items: start; }
+  .plate { grid-template-columns: 1fr; }
+  .page-ghost { display: none; }
+}
+@media (max-width: 420px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page-ghost" aria-hidden="true"><h1>Device</h1><div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div></div>
+<div class="backdrop" aria-hidden="true"></div>
+
+<div class="win" role="dialog" aria-modal="true" aria-labelledby="dv-t">
+  <header class="band">
+    <div class="band-id">
+      <div class="logo-tile only-a" data-logo-tile><img src="shared/img/logos/carestream.gif" alt="Carestream"></div>
+      <div class="band-t">
+        <h2 id="dv-t">Digitale Diretta · DRX-Evolution Plus
+          <span class="chip"><span class="sw" style="background:#5fb8a3"></span>Biotron</span>
+        </h2>
+        <p><span class="code">S/N TEST-2026001</span> · <a href="#">AUSL Romagna Adriatica</a> · <a href="#">Ospedale Bidente</a> · Radiologia</p>
+      </div>
+      <div class="band-act">
+        <button class="ib" aria-label="Altre azioni" title="Altre azioni"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
+        <div class="nav"><span>1 di 10</span>
+          <button class="ib" aria-label="Precedente" disabled style="opacity:.35"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <button class="ib" aria-label="Successivo"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <button class="ib x" aria-label="Chiudi"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+
+  <div class="body">
+    <div class="col">
+      <!-- A: targhetta + identità -->
+      <section class="sec only-a">
+        <div class="plate">
+          <div><div class="m">Carestream DRX-Evolution Plus</div><div class="s">Digitale Diretta · <span class="st">In Uso</span></div></div>
+          <div class="ids"><span>Seriale</span><span class="copy"><b>TEST-2026001</b><button aria-label="Copia il seriale" title="Copia"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></span>
+            <span>Inventario</span><b>INV-04412</b></div>
+        </div>
+        <div class="grid">
+          <div class="kv"><span>Vendor</span><b><span class="sw" style="background:#5fb8a3"></span>Biotron</b></div>
+          <div class="kv"><span>Ultima modifica</span><b>22/11/2026</b></div>
+        </div>
+      </section>
+
+      <!-- B: identità con logo a destra -->
+      <section class="sec only-b">
+        <div class="sh"><h3>Identità</h3></div>
+        <div class="id-wrap">
+          <div class="grid">
+            <div class="kv"><span>Tipo</span><b>Digitale Diretta</b></div>
+            <div class="kv"><span>Produttore</span><b>Carestream</b></div>
+            <div class="kv"><span>Modello</span><b>DRX-Evolution Plus</b></div>
+            <div class="kv"><span>Numero seriale</span><b class="code copy">TEST-2026001<button aria-label="Copia il seriale" title="Copia"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></b></div>
+            <div class="kv"><span>Vendor</span><b><span class="sw" style="background:#5fb8a3"></span>Biotron</b></div>
+            <div class="kv"><span>Stato</span><b class="st">In Uso</b></div>
+          </div>
+          <div class="logo-slot" data-logo-slot><div class="pl"><img src="shared/img/logos/carestream.gif" alt="Carestream"></div><small>Carestream</small></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sh"><h3>Dal Portal</h3><p>Si modificano dal Portal.</p></div>
+        <div class="portal">
+          <div class="grid">
+            <div class="kv only-b"><span>Numero di inventario</span><b class="code">INV-04412</b></div>
+            <div class="kv"><span>Indirizzo IP</span><b class="code copy">10.40.12.31<button aria-label="Copia l'IP" title="Copia"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></b></div>
+            <div class="kv"><span>AE Title</span><b class="code copy">DRX_BID_RX1<button aria-label="Copia l'AE Title" title="Copia"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></b></div>
+          </div>
+          <div class="svc" aria-label="Servizi">
+            <span class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>VLAN</span>
+            <span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 12h12"/></svg>WiFi</span>
+            <span class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>DoseSR</span>
+            <span class="on"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>RIS/PACS</span>
+          </div>
+          <div class="rp">
+            <div><b>PACS Romagna</b><span class="code">PACS_RER · 10.40.1.20:104</span></div>
+            <div><b>RIS Forlì</b><span class="code">RIS_FO · 10.40.1.31:104</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sh"><h3>Contratti</h3><span class="cnt">1</span></div>
+        <div class="rows">
+          <div class="r"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h5"/></svg>
+            <div><b>Assistenza diagnostica Romagna 2026</b><small class="code">CTR-2026-014</small></div><span class="end">In corso · fino al 31/12/2027</span></div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="col">
+      <section class="sec">
+        <div class="sh"><h3>Dove si trova</h3></div>
+        <div class="map" id="map"><div class="fallback">Caricamento della mappa…</div>
+          <button class="zoom" aria-label="Ingrandisci la mappa" title="Ingrandisci"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></div>
+        <div class="addr">Ospedale Bidente · Via Forlanini 34</div>
+        <small>47121 Forlì (FC) · <a class="lnk" href="#">Apri nelle mappe</a></small>
+        <ol class="path" aria-label="Dove si trova nel sito">
+          <li><span class="dot"><i></i></span><span>Reparto</span><b>Radiologia</b></li>
+          <li><span class="dot"><i></i></span><span>Stanza/Sala</span><b>Sala 4</b></li>
+          <li class="here"><span class="dot"><i></i></span><span>Posizione</span><b>Parete nord, accanto al lettino</b></li>
+        </ol>
+      </section>
+      <section class="sec">
+        <div class="sh"><h3>Note</h3></div>
+        <p class="note">Device di test</p>
+      </section>
+      <section class="sec">
+        <div class="sh"><h3>Attività recente</h3></div>
+        <ul class="feed">
+          <li><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Creato da <b>root</b></span><time>22 nov 2026, 22:20</time></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="pv-bar" role="toolbar" aria-label="Controlli anteprima">
+  <a href="index.html" aria-label="Torna all'indice" title="Indice"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></a>
+  <span class="pv-name">Device</span>
+  <button data-v="A" aria-pressed="true">A · Logo in testata</button>
+  <button data-v="B" aria-pressed="false">B · Logo in Identità</button>
+  <button data-nologo aria-pressed="false" title="Come appare un produttore senza logo">Senza logo</button>
+  <button data-theme-toggle>Tema</button>
+</div>
+
+<script>
+(async () => {
+  const html = document.documentElement
+  const q = new URLSearchParams(location.search)
+  html.dataset.v = q.get('v') || 'A'
+  if (q.get('theme')) html.dataset.theme = q.get('theme')
+  const sync = () => document.querySelectorAll('[data-v]').forEach((b) => b.tagName === 'BUTTON' && b.setAttribute('aria-pressed', String(b.dataset.v === html.dataset.v)))
+  document.querySelectorAll('button[data-v]').forEach((b) => b.addEventListener('click', () => { html.dataset.v = b.dataset.v; sync() }))
+  sync()
+  const tile = document.querySelector('[data-logo-tile]'), slot = document.querySelector('[data-logo-slot]')
+  const tileHtml = tile.innerHTML, slotHtml = slot.innerHTML
+  document.querySelector('[data-nologo]').addEventListener('click', (e) => {
+    const off = e.currentTarget.getAttribute('aria-pressed') !== 'true'
+    e.currentTarget.setAttribute('aria-pressed', String(off))
+    tile.classList.toggle('empty', off)
+    tile.innerHTML = off ? '<svg class="i" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>' : tileHtml
+    slot.innerHTML = off ? '<div class="pl" style="background:var(--surface-2);color:var(--faint);font-size:11.5px">Nessun logo</div><small>Carestream</small>' : slotHtml
+  })
+
+  // Mappa: stessa resa della mappa dei siti (OpenFreeMap Positron ricolorato con i colori dell'app).
+  const W = q.get('proxy') ? 'http://127.0.0.1:8766/p/' : 'https://'
+  const el = document.getElementById('map')
+  const fail = () => { const f = el.querySelector('.fallback'); if (f) f.textContent = 'Mappa non raggiungibile (serve internet). L\'indirizzo resta sotto.' }
+  const loadCss = (u) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = W + u; document.head.append(l) }
+  const loadJs = (u) => new Promise((ok) => { const s = document.createElement('script'); s.src = W + u; s.onload = ok; s.onerror = ok; document.head.append(s) })
+  loadCss('unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css')
+  await loadJs('unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js')
+  if (!window.maplibregl) return fail()
+  const css = (v) => getComputedStyle(html).getPropertyValue(v).trim()
+  const LAT = 44.2153, LON = 12.0545
+  let map
+  const draw = () => {
+    map?.remove()
+    map = new maplibregl.Map({ container: el, style: `${W}tiles.openfreemap.org/styles/positron`, center: [LON, LAT], zoom: 14.6, interactive: false, attributionControl: { compact: true } })
+    map.on('style.load', () => {
+      const C = { land: css('--m-land'), water: css('--m-water'), park: css('--m-park'), road: css('--m-road'), roadMain: css('--m-road-main'), line: css('--m-road-line'), building: css('--m-building'), label: css('--m-label'), halo: css('--m-label-halo'), rail: css('--m-rail') }
+      for (const l of map.getStyle().layers) {
+        const id = l.id
+        try {
+          if (/poi/.test(id)) { map.setLayoutProperty(id, 'visibility', 'none'); continue }
+          if (l.type === 'background') map.setPaintProperty(id, 'background-color', C.land)
+          else if (l.type === 'fill' && /building/.test(id)) { map.setPaintProperty(id, 'fill-color', C.building); map.setPaintProperty(id, 'fill-outline-color', C.line) }
+          else if (l.type === 'fill') map.setPaintProperty(id, 'fill-color', /water/.test(id) ? C.water : /park|wood|grass|landcover|landuse/.test(id) ? C.park : /building/.test(id) ? C.building : C.land)
+          else if (l.type === 'line') map.setPaintProperty(id, 'line-color', /water|river|stream|canal/.test(id) ? C.water : /rail/.test(id) ? C.rail : /casing|outline|boundary/.test(id) ? C.line : /motorway|trunk|primary|secondary/.test(id) ? C.roadMain : C.road)
+          else if (l.type === 'symbol' && l.layout && l.layout['text-field'] !== undefined) { map.setPaintProperty(id, 'text-color', C.label); map.setPaintProperty(id, 'text-halo-color', C.halo) }
+        } catch (e) {}
+      }
+      el.querySelector('.fallback')?.remove()
+    })
+    map.once('idle', () => el.querySelectorAll('.maplibregl-compact-show').forEach((n) => n.classList.remove('maplibregl-compact-show')))
+    map.on('error', fail)
+    const d = document.createElement('div')
+    d.innerHTML = '<svg class="pin" width="26" height="34" viewBox="0 0 26 34" aria-hidden="true" style="display:block;filter:drop-shadow(0 2px 3px rgb(0 0 0 / .25))"><path d="M13 0C5.8 0 0 5.7 0 12.8 0 22.4 13 34 13 34s13-11.6 13-21.2C26 5.7 20.2 0 13 0z"/><circle cx="13" cy="12.8" r="4.6"/></svg>'
+    new maplibregl.Marker({ element: d.firstChild, anchor: 'bottom' }).setLngLat([LON, LAT]).addTo(map)
+  }
+  draw()
+  document.querySelector('[data-theme-toggle]').addEventListener('click', () => {
+    const cur = html.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    html.dataset.theme = cur === 'dark' ? 'light' : 'dark'
+    draw()
+  })
+})()
+</script>
+</body>
+</html>
