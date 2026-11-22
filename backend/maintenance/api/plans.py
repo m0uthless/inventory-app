@@ -18,13 +18,94 @@ from core.purge_policy import try_purge_instance
 from core.restore_policy import get_restore_block_reason, split_restorable
 from audit.utils import log_event
 
-from django.db.models import OuterRef, Subquery, Count, DateField, Q
+from django.db.models import OuterRef, Subquery, Count, DateField, F, Q
 from django.db.models.functions import TruncYear
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from core.models import InventoryType
 from maintenance.visibility import can_edit_plan, visible_plans_q
 from maintenance.models import MaintenancePlan, MaintenanceEvent, PlanTarget, Tech
 from maintenance.api.helpers import compute_next_due_date
+from device.visibility import device_label, followed_devices
+
+TARGETS = ("inventory", "device")
+
+
+def _target_param(request, allow_all: bool = False) -> str:
+    """?target=inventory|device (|all dove ammesso); assente o non valido = inventory."""
+    params = getattr(request, "query_params", None)
+    value = (params.get("target") if params is not None else "") or ""
+    if value in TARGETS or (allow_all and value == "all"):
+        return value
+    return "inventory"
+
+
+def _pair(row) -> tuple:
+    """Chiave (piano, oggetto) per righe di todo ed eventi: inventari e device non si confondono."""
+    if row.get("device_id"):
+        return (row["plan_id"], "d", row["device_id"])
+    return (row["plan_id"], "i", row["inventory_id"])
+
+
+def _followed_members(plans):
+    from maintenance.models import MaintenancePlanDevice
+
+    return (
+        MaintenancePlanDevice.objects
+        .filter(plan__in=plans, deleted_at__isnull=True, device__in=followed_devices(), device__customer_id=F("plan__customer_id"))
+    )
+
+
+def _device_member_counts(plans) -> dict[int, int]:
+    if not plans:
+        return {}
+    counts = {p.id: 0 for p in plans}
+    for row in _followed_members(plans).values("plan_id").annotate(n=Count("id")):
+        counts[row["plan_id"]] = row["n"]
+    return counts
+
+
+def _device_todo_rows(plans, site_param=None) -> list[dict]:
+    """Righe di todo dei piani Device: una per ogni membro seguito (spec 2026-11-22)."""
+    if not plans:
+        return []
+    by_id = {p.id: p for p in plans}
+    members = _followed_members(plans).select_related("device", "device__site", "device__type", "device__manufacturer")
+    if site_param:
+        members = members.filter(device__site_id=site_param)
+    rows = []
+    for m in members:
+        plan, dev = by_id[m.plan_id], m.device
+        due = m.due_date_override or plan.next_due_date
+        rows.append({
+            "target": "device",
+            "plan_id": plan.id,
+            "plan_title": plan.title,
+            "plan_area_id": plan.area_id,
+            "plan_area_label": plan.area.label if plan.area_id else None,
+            "plan_alert_days_before": plan.alert_days_before,
+            "device_id": dev.id,
+            "device_label": device_label(dev),
+            "serial_number": dev.serial_number,
+            "reparto": dev.reparto,
+            "room": dev.room,
+            "customer_id": plan.customer_id,
+            "customer_code": plan.customer.code,
+            "customer_name": plan.customer.name,
+            "site_id": dev.site_id,
+            "site_name": (dev.site.display_name or dev.site.name) if dev.site else None,
+            "type_label": dev.type.name if dev.type_id else None,
+            "next_due_date": str(due),
+            "due_date_override": str(m.due_date_override) if m.due_date_override else None,
+            "plan_next_due_date": str(plan.next_due_date),
+            "plan_device_id": m.id,
+            "schedule_type": plan.schedule_type,
+            "interval_value": plan.interval_value,
+            "interval_unit": plan.interval_unit,
+            "fixed_month": plan.fixed_month,
+            "fixed_day": plan.fixed_day,
+        })
+    return rows
+
 
 class MaintenancePlanSerializer(CustomFieldsValidationMixin, serializers.ModelSerializer):
     custom_fields_entity = "maintenance_plan"
@@ -96,6 +177,8 @@ class MaintenancePlanSerializer(CustomFieldsValidationMixin, serializers.ModelSe
         if annotated is not None:
             return annotated
         # Fallback per retrieve/destroy (singola istanza): query diretta accettabile.
+        if obj.target == PlanTarget.DEVICE:
+            return _device_member_counts([obj]).get(obj.id, 0)
         from inventory.models import Inventory
         from core.models import InventoryStatus
         type_ids = [t.id for t in obj.inventory_types.all()]
@@ -211,6 +294,11 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                 completed_count=Subquery(completed_count_sq),
             )
 
+        # ?target=inventory|device (spec 2026-11-22); assente = tutti i piani.
+        target_param = (self.request.query_params.get("target") or "").strip()
+        if target_param in (PlanTarget.INVENTORY, PlanTarget.DEVICE):
+            qs = qs.filter(target=target_param)
+
         # Filtro per tipo inventario (multi: ?inventory_type=1&inventory_type=2)
         inv_types = self.request.query_params.getlist("inventory_type")
         if inv_types:
@@ -238,6 +326,15 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         return apply_soft_delete_filters(qs, request=self.request, action_name=getattr(self, "action", ""))
 
     def _compute_covered_count_map(self, plans: list[MaintenancePlan]) -> dict[int, int]:
+        if not plans:
+            return {}
+        dev_plans = [p for p in plans if p.target == PlanTarget.DEVICE]
+        result = _device_member_counts(dev_plans)
+        plans = [p for p in plans if p.target != PlanTarget.DEVICE]
+        result.update(self._inventory_covered_count_map(plans))
+        return result
+
+    def _inventory_covered_count_map(self, plans: list[MaintenancePlan]) -> dict[int, int]:
         if not plans:
             return {}
         from inventory.models import Inventory
@@ -275,7 +372,7 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
 
     def _plan_todo_counts(self, request):
         """{plan_id: (da fare, scadute)} dalle stesse righe di todo."""
-        rows, _done = self._todo_rows(request)
+        rows, _done = self._todo_rows(request, "all")
         today_iso = timezone.localdate().isoformat()
         counts: dict = {}
         for r in rows:
@@ -430,11 +527,14 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         return Response({"next_due_date": result.isoformat()})
 
 
-    def _todo_rows(self, request):
-        """Righe (piano, inventory) ancora da fare nel ciclo corrente, con l'ultima
+    def _todo_rows(self, request, target: str | None = None):
+        """Righe (piano, inventory|device) ancora da fare nel ciclo corrente, con l'ultima
         esecuzione. Ritorna anche quante coppie sono già completate (per la copertura).
-        Filtri di base: ?customer ?site ?plan."""
+        Filtri di base: ?customer ?site ?plan; ``target`` (o ?target=) inventory | device |
+        all, default inventory (spec 2026-11-22)."""
         from inventory.models import Inventory
+
+        target = target or _target_param(request)
 
         plans = (
             MaintenancePlan.objects
@@ -451,6 +551,8 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             plans = plans.filter(customer_id=customer_param)
         if plan_param:
             plans = plans.filter(id=plan_param)
+        if target != "all":
+            plans = plans.filter(target=target)
         # ?area=<id> | none: scadenze dei piani di un'area o senza area.
         area_param = request.query_params.get("area") if hasattr(request, "query_params") else None
         if area_param == "none":
@@ -459,9 +561,11 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             plans = plans.filter(area_id=int(area_param))
 
         # Materializza i piani una volta sola
-        plans_list = list(plans)
-        if not plans_list:
+        all_plans = list(plans)
+        if not all_plans:
             return [], 0
+        plans_list = [p for p in all_plans if p.target == PlanTarget.INVENTORY]
+        device_plans = [p for p in all_plans if p.target == PlanTarget.DEVICE]
 
         # Raccoglie customer_id → lista di (plan, frozenset(type_ids))
         # per filtrare gli inventory con una sola query
@@ -524,6 +628,7 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                         else str(plan.next_due_date)
                     )
                     rows.append({
+                        "target":                "inventory",
                         "plan_id":               plan.id,
                         "plan_title":            plan.title,
                         "plan_area_id":          plan.area_id,
@@ -550,7 +655,9 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                         "fixed_day":             plan.fixed_day,
                     })
 
-        # Escludi le coppie (plan, inventory) già completate (ok/ko) nel ciclo corrente.
+        rows += _device_todo_rows(device_plans, site_param)
+
+        # Escludi le coppie (plan, inventory|device) già completate (ok/ko) nel ciclo corrente.
         # Le righe con result='partial' rimangono visibili.
         # Il "ciclo corrente" è [subtract_cycle(next_due_date), next_due_date].
         import calendar
@@ -587,7 +694,7 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
 
         today_date = date_cls.today()
         two_years_ago = date_cls(today_date.year - 2, today_date.month, today_date.day)
-        plan_map = {p.id: p for p in plans_list}
+        plan_map = {p.id: p for p in all_plans}
 
         recent_ok_ko = (
             MEvent.objects
@@ -597,7 +704,7 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                 performed_at__gte=two_years_ago,
                 deleted_at__isnull=True,
             )
-            .values("plan_id", "inventory_id", "performed_at")
+            .values("plan_id", "inventory_id", "device_id", "performed_at")
         )
 
         completed_pairs: set = set()
@@ -608,27 +715,26 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             ndd         = plan.next_due_date
             cycle_start = subtract_cycle(ndd, plan)
             if cycle_start <= ev["performed_at"] <= ndd:
-                completed_pairs.add((ev["plan_id"], ev["inventory_id"]))
+                completed_pairs.add(_pair(ev))
 
         total_pairs = len(rows)
-        rows = [r for r in rows if (r["plan_id"], r["inventory_id"]) not in completed_pairs]
+        rows = [r for r in rows if _pair(r) not in completed_pairs]
 
         # Ultima esecuzione registrata per ogni coppia (piano, inventory), qualunque ciclo.
         last: dict = {}
         if rows:
+            inv_ids = {r["inventory_id"] for r in rows if r["target"] == "inventory"}
+            dev_ids = {r["device_id"] for r in rows if r["target"] == "device"}
             for ev in (
                 MEvent.objects
-                .filter(
-                    plan_id__in={r["plan_id"] for r in rows},
-                    inventory_id__in={r["inventory_id"] for r in rows},
-                    deleted_at__isnull=True,
-                )
+                .filter(plan_id__in={r["plan_id"] for r in rows}, deleted_at__isnull=True)
+                .filter(Q(inventory_id__in=inv_ids) | Q(device_id__in=dev_ids))
                 .order_by("-performed_at", "-id")
-                .values("plan_id", "inventory_id", "performed_at", "result")
+                .values("plan_id", "inventory_id", "device_id", "performed_at", "result")
             ):
-                last.setdefault((ev["plan_id"], ev["inventory_id"]), ev)
+                last.setdefault(_pair(ev), ev)
         for r in rows:
-            ev = last.get((r["plan_id"], r["inventory_id"]))
+            ev = last.get(_pair(r))
             r["last_result"] = ev["result"] if ev else None
             r["last_date"] = ev["performed_at"].isoformat() if ev else None
         return rows, total_pairs - len(rows)
@@ -651,7 +757,7 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         ?due=overdue|next30|later|override ?due_before ?due_from&due_to ?year ?search
         Ogni riga riporta anche last_result / last_date (ultima esecuzione).
         """
-        rows, _done = self._todo_rows(request)
+        rows, _done = self._todo_rows(request, _target_param(request, allow_all=True))
         today_iso = timezone.localdate().isoformat()
         in30_iso = (timezone.localdate() + timedelta(days=30)).isoformat()
         type_param = request.query_params.get("type")
@@ -682,9 +788,11 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                 r for r in rows
                 if search in (r["customer_name"] or "").lower()
                 or search in (r["plan_title"] or "").lower()
-                or search in (r["inventory_name"] or "").lower()
-                or search in (r["hostname"] or "").lower()
-                or search in (r["knumber"] or "").lower()
+                or search in (r.get("inventory_name") or "").lower()
+                or search in (r.get("hostname") or "").lower()
+                or search in (r.get("knumber") or "").lower()
+                or search in (r.get("device_label") or "").lower()
+                or search in (r.get("serial_number") or "").lower()
                 or search in (r["site_name"] or "").lower()
             ]
 
@@ -720,11 +828,17 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         from collections import Counter, defaultdict
         from datetime import date as date_cls
 
-        rows, done = self._todo_rows(request)
+        target = _target_param(request, allow_all=True)
+        rows, done = self._todo_rows(request, target)
         today = timezone.localdate()
         today_iso = today.isoformat()
         in30_iso = (today + timedelta(days=30)).isoformat()
         states = Counter(self._due_state(r, today_iso, in30_iso) for r in rows)
+        # Scadute dell'altro lato, per il numero rosso sull'interruttore IT Asset | Device.
+        other_overdue = 0
+        if target != "all":
+            other_rows, _ = self._todo_rows(request, "device" if target == "inventory" else "inventory")
+            other_overdue = sum(1 for r in other_rows if self._due_state(r, today_iso, in30_iso) == "overdue")
 
         overdue_by_customer = Counter((r["customer_id"], r["customer_name"]) for r in rows if self._due_state(r, today_iso, in30_iso) == "overdue")
         visits: dict = {}
@@ -748,7 +862,13 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             if m > 12:
                 y, m = y + 1, 1
 
-        ev_qs = MaintenanceEvent.objects.filter(deleted_at__isnull=True)
+        ev_qs = MaintenanceEvent.objects.filter(deleted_at__isnull=True).filter(visible_plans_q(request.user, prefix="plan__"))
+        if target == "inventory":
+            ev_qs = ev_qs.filter(inventory__isnull=False)
+        elif target == "device":
+            ev_qs = ev_qs.filter(device__in=followed_devices())
+        elif target == "all":
+            ev_qs = ev_qs.filter(Q(inventory__isnull=False) | Q(device__in=followed_devices()))
         customer_param = request.query_params.get("customer")
         if customer_param:
             ev_qs = ev_qs.filter(plan__customer_id=customer_param)
@@ -760,6 +880,7 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             "overdue": states["overdue"],
             "next30": states["next30"],
             "later": states["later"],
+            "other_overdue": other_overdue,
             "override": sum(1 for r in rows if r["due_date_override"]),
             "first_next30": min((r["next_due_date"] for r in rows if self._due_state(r, today_iso, in30_iso) == "next30"), default=None),
             "next30_customers": len({r["customer_id"] for r in rows if self._due_state(r, today_iso, in30_iso) == "next30"}),
@@ -789,6 +910,7 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         customer_param = request.query_params.get("customer")
         if customer_param:
             base = base.filter(customer_id=customer_param)
+        base = base.filter(target=_target_param(request))
         active = list(base.filter(next_due_date__gte=year_start, is_active=True).prefetch_related("inventory_types"))
         covered = self._compute_covered_count_map(active)
         counts = self._plan_todo_counts(request)
@@ -816,5 +938,5 @@ def todo_rows_for_jobs() -> list[dict]:
     class _JobRequest:
         query_params = QueryDict("")
 
-    rows, _done = MaintenancePlanViewSet()._todo_rows(_JobRequest())
+    rows, _done = MaintenancePlanViewSet()._todo_rows(_JobRequest(), "all")
     return rows
