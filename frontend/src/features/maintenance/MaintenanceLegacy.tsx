@@ -35,7 +35,10 @@ export function DueDateOverrideDialog({ open, row, onClose, onSaved }: {
     if (!row || !date) return
     setSaving(true)
     try {
-      if (row.plan_inventory_id) {
+      if (row.target === 'device') {
+        // Device: il membro del piano esiste sempre (spec 2026-11-22).
+        await api.patch(`/maintenance-plan-devices/${row.plan_device_id}/`, { due_date_override: date })
+      } else if (row.plan_inventory_id) {
         // Record pivot già esistente → PATCH
         await api.patch(`/maintenance-plan-inventories/${row.plan_inventory_id}/`, {
           due_date_override: date,
@@ -60,10 +63,13 @@ export function DueDateOverrideDialog({ open, row, onClose, onSaved }: {
   }
 
   const resetOverride = async () => {
-    if (!row?.plan_inventory_id) return
+    const url = row?.target === 'device'
+      ? (row.plan_device_id ? `/maintenance-plan-devices/${row.plan_device_id}/reset-override/` : null)
+      : (row?.plan_inventory_id ? `/maintenance-plan-inventories/${row.plan_inventory_id}/reset-override/` : null)
+    if (!url) return
     setSaving(true)
     try {
-      await api.post(`/maintenance-plan-inventories/${row.plan_inventory_id}/reset-override/`)
+      await api.post(url)
       toast.success('Scadenza ripristinata alla data del piano')
       window.dispatchEvent(new CustomEvent('maintenance-due-date-changed'))
       onSaved()

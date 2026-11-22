@@ -63,8 +63,8 @@ export default function EventDetailCard(p: Props) {
       : null
 
   return (
-    <RecordModal open onClose={p.onClose} ariaLabel={`Rapportino ${e.inventory_name ?? ''}`} compact
-      title={e.inventory_name ?? 'Rapportino'}
+    <RecordModal open onClose={p.onClose} ariaLabel={`Rapportino ${(e.device ? e.device_label : e.inventory_name) ?? ''}`} compact
+      title={(e.device ? e.device_label : e.inventory_name) ?? 'Rapportino'}
       status={<Box component="span" sx={{ fontSize: 11.5, fontWeight: 650, px: 1, py: '2px', borderRadius: '5px', ...o.band }}>{LABEL[r]}</Box>}
       subtitle={<>{e.customer_name}{e.site_name ? ` · ${e.site_name}` : ''}{e.plan_title ? ` · ${e.plan_title}` : ''}</>}
       tags={<>
@@ -78,7 +78,9 @@ export default function EventDetailCard(p: Props) {
         <Tooltip title="Altre azioni"><IconButton aria-label="Altre azioni" onClick={(x) => setMenu(x.currentTarget)} sx={{ color: 'rgb(255 255 255 / .85)', '&:hover': { bgcolor: 'rgb(255 255 255 / .14)' } }}><CampoIcon name="more" /></IconButton></Tooltip>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
           {!np ? <MenuItem disabled={!p.canChange} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Segna come non prevista</MenuItem> : null}
-          <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>
+          {e.device
+            ? <MenuItem onClick={() => { setMenu(null); go(`/devices${buildQuery({ open: e.device })}`) }}><ListItemIcon><CampoIcon name="activity" size={16} /></ListItemIcon>Apri la scheda del device</MenuItem>
+            : <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>}
           <MenuItem onClick={() => { setMenu(null); go(`/maintenance/plans?apri=${e.plan}`) }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
           <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem>
         </Menu>
@@ -140,7 +142,10 @@ export default function EventDetailCard(p: Props) {
               <RecordValue label="Esito">{LABEL[r]}</RecordValue>
               <RecordValue label="Quando" wide>{dShort(e.performed_at)} · {daysLabel(e.performed_at)}</RecordValue>
               <RecordValue label="Tecnico" wide>{np ? null : e.tech_name || null}</RecordValue>
-              <RecordValue label="Inventario" wide><RecordLink onClick={() => go(`/inventory${buildQuery({ open: e.inventory })}`)}>{e.inventory_name || e.inventory_knumber || 'Inventario'}</RecordLink></RecordValue>
+              {e.device ? <>
+                <RecordValue label="Device" wide><RecordLink onClick={() => go(`/devices${buildQuery({ open: e.device })}`)}>{e.device_label || 'Device'}</RecordLink></RecordValue>
+                <RecordValue label="Seriale" mono>{e.device_serial || null}</RecordValue>
+              </> : <RecordValue label="Inventario" wide><RecordLink onClick={() => go(`/inventory${buildQuery({ open: e.inventory })}`)}>{e.inventory_name || e.inventory_knumber || 'Inventario'}</RecordLink></RecordValue>}
               <RecordValue label="Piano" wide><RecordLink onClick={() => go(`/maintenance/plans?apri=${e.plan}`)}>{e.plan_title || 'Piano'}</RecordLink></RecordValue>
               <RecordValue label="Registrato da">{e.created_by_username || null}</RecordValue>
             </RecordGrid>
