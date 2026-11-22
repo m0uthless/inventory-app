@@ -47,7 +47,10 @@ describe('DeviceDetailModal', () => {
   it('mostra le sezioni e i dati del Portal in sola lettura', async () => {
     show()
     expect(await screen.findByText('Dal Portal')).toBeInTheDocument()
-    for (const s of ['Identità', 'Dove si trova', 'Contratti']) expect(screen.getByText(s)).toBeInTheDocument()
+    for (const s of ['Dove si trova', 'Contratti', 'Attività recente']) expect(screen.getByText(s)).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'VLAN: sì' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { name: 'WiFi: no' })).toBeInTheDocument()
+    expect(screen.getByLabelText("Copia l'IP")).toBeInTheDocument()
     expect(screen.getByText('Si modificano dal Portal.')).toBeInTheDocument()
     expect(screen.getByText('10.0.0.5')).toBeInTheDocument()
     expect(screen.getByText('INV-5')).toBeInTheDocument()
@@ -68,6 +71,17 @@ describe('DeviceDetailModal', () => {
     const [url, body] = api.patch.mock.calls[0]
     expect(url).toBe('/devices/4/')
     expect(body).toEqual({ reparto: 'Medicina nucleare', vendor: 'Biotron' })
+  })
+
+  it('il logo del produttore compare in una card solo se esiste', async () => {
+    const { unmount } = show()
+    await screen.findByText('Dal Portal')
+    expect(screen.queryByRole('img', { name: 'GE' })).not.toBeInTheDocument()
+    unmount()
+    render(<ThemeProvider theme={theme}><MemoryRouter>
+      <DeviceDetailModal detail={{ ...detail, manufacturer: 3, manufacturer_name: 'GE', manufacturer_logo_url: '/media/ge.png' }} canChange canDelete canViewContracts onClose={vi.fn()} onSaved={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByRole('img', { name: 'GE' })).toHaveAttribute('src', '/media/ge.png')
   })
 
   it('i contratti si leggono filtrati per device', async () => {

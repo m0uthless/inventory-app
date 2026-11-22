@@ -174,6 +174,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .plate .ids span { color: var(--muted); font-size: 11.5px; }
 .plate .ids b { font-family: "Geist Mono", ui-monospace, monospace; font-weight: 500; font-size: 12.5px; }
 
+/* Logo del produttore (A): card in cima alla colonna destra, sopra la mappa */
+.maker { padding: 18px; display: grid; place-items: center; }
+.mk-logo { width: 100%; height: 64px; border-radius: 8px; background: #fff; display: grid; place-items: center; padding: 10px 24px; }
+:root[data-theme="dark"] .mk-logo { box-shadow: inset 0 0 0 1px var(--border); }
+.mk-logo img { max-width: 220px; max-height: 100%; object-fit: contain; display: block; }
 /* Logo nella sezione Identità (B): slot a destra come le credenziali dell'inventario */
 .id-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 132px; gap: 18px; }
 .logo-slot { border-left: 1px dashed var(--border); padding-left: 18px; display: grid; align-content: start; justify-items: center; gap: 8px; }
@@ -265,8 +270,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 <div class="win" role="dialog" aria-modal="true" aria-labelledby="dv-t">
   <header class="band">
     <div class="band-id">
-      <div class="logo-tile only-a" data-logo-tile><img src="shared/img/logos/carestream.gif" alt="Carestream"></div>
-      <div class="band-t">
+            <div class="band-t">
         <h2 id="dv-t">Digitale Diretta · DRX-Evolution Plus
           <span class="chip"><span class="sw" style="background:#5fb8a3"></span>Biotron</span>
         </h2>
@@ -345,6 +349,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
     </div>
 
     <aside class="col">
+      <section class="sec maker only-a" data-logo-tile aria-label="Produttore">
+        <div class="mk-logo"><img src="shared/img/logos/carestream.gif" alt="Carestream"></div>
+      </section>
       <section class="sec">
         <div class="sh"><h3>Dove si trova</h3></div>
         <div class="map" id="map"><div class="fallback">Caricamento della mappa…</div>
@@ -374,7 +381,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 <div class="pv-bar" role="toolbar" aria-label="Controlli anteprima">
   <a href="index.html" aria-label="Torna all'indice" title="Indice"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></a>
   <span class="pv-name">Device</span>
-  <button data-v="A" aria-pressed="true">A · Logo in testata</button>
+  <button data-v="A" aria-pressed="true">A · Logo nella colonna</button>
   <button data-v="B" aria-pressed="false">B · Logo in Identità</button>
   <button data-nologo aria-pressed="false" title="Come appare un produttore senza logo">Senza logo</button>
   <button data-theme-toggle>Tema</button>
@@ -394,8 +401,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   document.querySelector('[data-nologo]').addEventListener('click', (e) => {
     const off = e.currentTarget.getAttribute('aria-pressed') !== 'true'
     e.currentTarget.setAttribute('aria-pressed', String(off))
-    tile.classList.toggle('empty', off)
-    tile.innerHTML = off ? '<svg class="i" style="width:22px;height:22px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>' : tileHtml
+    tile.hidden = off
     slot.innerHTML = off ? '<div class="pl" style="background:var(--surface-2);color:var(--faint);font-size:11.5px">Nessun logo</div><small>Carestream</small>' : slotHtml
   })
 
