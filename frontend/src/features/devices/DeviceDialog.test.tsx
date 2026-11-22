@@ -19,9 +19,9 @@ const LOOKUPS: Record<string, unknown> = {
   '/device-manufacturers/': [],
 }
 
-const pick = (label: string, option: string) => {
-  fireEvent.mouseDown(within(screen.getByTestId(`dev-${label}`)).getByRole('combobox'))
-  fireEvent.click(screen.getByRole('option', { name: option }))
+const pick = (pill: string, option: string) => {
+  fireEvent.click(screen.getByRole('button', { name: pill }))
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: option }))
 }
 
 describe('DeviceDialog · vendor obbligatorio', () => {
@@ -36,18 +36,18 @@ describe('DeviceDialog · vendor obbligatorio', () => {
   it('senza vendor non salva', async () => {
     show()
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/vendors/'))
-    pick('site', 'Ospedale'); pick('type', 'CT'); pick('status', 'Attivo')
-    fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
-    expect(await screen.findByText('Scegli il vendor.')).toBeInTheDocument()
+    pick('Sito', 'Ospedale'); pick('Tipo', 'CT'); pick('Stato', 'Attivo')
+    fireEvent.click(screen.getByRole('button', { name: 'Crea device' }))
+    expect(await screen.findByText('Vendor: Scegli il vendor.')).toBeInTheDocument()
     expect(api.post).not.toHaveBeenCalled()
   })
 
   it('con vendor e dove si trova invia il nome del vendor', async () => {
     show()
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/vendors/'))
-    pick('site', 'Ospedale'); pick('type', 'CT'); pick('status', 'Attivo'); pick('vendor', 'Philips')
+    pick('Sito', 'Ospedale'); pick('Tipo', 'CT'); pick('Stato', 'Attivo'); pick('Vendor', 'Philips')
     fireEvent.change(screen.getByLabelText('Reparto'), { target: { value: 'Radiologia' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Crea device' }))
     await waitFor(() => expect(api.post).toHaveBeenCalled())
     const [url, body] = api.post.mock.calls[0]
     expect(url).toBe('/devices/')

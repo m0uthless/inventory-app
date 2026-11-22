@@ -1,16 +1,13 @@
 import * as React from 'react'
-import {
-  Alert,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  MenuItem,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { Typography } from '@mui/material'
+import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined'
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
+import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined'
+import CategoryOutlinedIcon from '@mui/icons-material/CategoryOutlined'
+import FactoryOutlinedIcon from '@mui/icons-material/FactoryOutlined'
+import HandshakeOutlinedIcon from '@mui/icons-material/HandshakeOutlined'
+import QrCode2RoundedIcon from '@mui/icons-material/QrCode2Rounded'
+import MeetingRoomOutlinedIcon from '@mui/icons-material/MeetingRoomOutlined'
 import { api } from '@shared/api/client'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
@@ -24,13 +21,14 @@ import {
   type DeviceLookup,
 } from './types'
 import { fetchAll } from '../../api/fetchAll'
+import { CampoIcon, QuickField, QuickFields, QuickForm, SelectPill, TextPill } from '../../ui/campo'
 
 type SiteOption = { id: number; name?: string | null; display_name?: string | null }
 type CustomerOption = { id: number; name: string; display_name?: string | null }
 
-const asId = (v: unknown): number | '' => {
-  const s = String(v ?? '')
-  return s === '' ? '' : Number(s)
+const FIELD_LABEL: Record<string, string> = {
+  customer: 'Cliente', site: 'Sito', vendor: 'Vendor', type: 'Tipo', status: 'Stato', manufacturer: 'Produttore', model: 'Modello',
+  serial_number: 'Seriale', reparto: 'Reparto', room: 'Stanza/Sala', location: 'Posizione', note: 'Note',
 }
 
 export type DeviceDialogProps = {
@@ -151,151 +149,61 @@ export default function DeviceDialog({ open, customerId: fixedCustomer = null, d
     }
   }
 
-  const set = <K extends keyof DeviceBaseForm>(key: K, value: DeviceBaseForm[K]) =>
+  const set = <K extends keyof DeviceBaseForm>(key: K, value: DeviceBaseForm[K]) => {
     setForm((f) => ({ ...f, [key]: value }))
+    if (errors[key]) setErrors((prev) => { const next = { ...prev }; delete next[key]; return next })
+  }
+  const toId = (v: string | number) => (v === '' ? '' : Number(v))
 
-  const selectField = (
-    key: 'site' | 'type' | 'status' | 'manufacturer',
-    label: string,
-    options: { id: number; label: string }[],
-    required: boolean,
-  ) => (
-    <TextField
-      select
-      size="small"
-      fullWidth
-      required={required}
-      label={label}
-      data-testid={`dev-${key}`}
-      value={form[key]}
-      onChange={(e) => set(key, asId(e.target.value))}
-      error={Boolean(errors[key])}
-      helperText={errors[key] || ''}
-      disabled={loading}
-    >
-      {!required ? (
-        <MenuItem value="">
-          <em>Nessuno</em>
-        </MenuItem>
-      ) : null}
-      {options.map((o) => (
-        <MenuItem key={o.id} value={o.id}>
-          {o.label}
-        </MenuItem>
-      ))}
-    </TextField>
-  )
+  const errs = Object.entries(errors)
+    .filter(([, m]) => m)
+    .map(([k, m]) => (FIELD_LABEL[k] ? `${FIELD_LABEL[k]}: ${m}` : String(m)))
+  const vendorOptions = [...vendors, ...(form.vendor && !vendors.includes(form.vendor) ? [form.vendor] : [])]
+  const moreFilled = Boolean(form.room.trim() || form.location.trim() || errors.room || errors.location)
 
   return (
-    <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{mode === 'create' ? 'Nuovo device' : 'Modifica device'}</DialogTitle>
-      <DialogContent dividers>
-        {errors._error || errors.non_field_errors || (errors.customer && fixedCustomer != null) ? (
-          <Typography variant="body2" color="error" sx={{ mb: 1 }}>
-            {errors._error || errors.non_field_errors || errors.customer}
-          </Typography>
-        ) : null}
-        <Alert severity="info" sx={{ mb: 2, fontSize: 13 }}>
-          Numero di inventario, IP, AE Title, VLAN, WiFi e RIS/PACS si gestiscono dal Portal.
-        </Alert>
-        <Stack spacing={1.5}>
+    <QuickForm
+      dialogLabel={mode === 'create' ? 'Nuovo device' : 'Modifica device'}
+      open={open} onClose={onClose} mode={mode} saving={saving} canSubmit={!loading} onSubmit={() => void save()}
+      crumb={{ icon: <CampoIcon name="activity" size={14} />, label: 'Device' }}
+      submitLabel={mode === 'create' ? 'Crea device' : 'Salva modifiche'}
+      title={{ value: form.model, onChange: (v) => set('model', v), placeholder: 'Modello, es. Ingenuity CT', label: 'Modello', error: errors.model }}
+      description={{ value: form.note, onChange: (v) => set('note', v), placeholder: 'Note…', label: 'Note' }}
+      footerStart={<Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Inventario, IP, AE Title, VLAN, WiFi e RIS/PACS si gestiscono dal Portal.</Typography>}
+      errors={errs}
+      pills={
+        <>
           {fixedCustomer == null && mode === 'create' ? (
-            <TextField select size="small" fullWidth required label="Cliente" data-testid="dev-customer" value={pickedCustomer}
-              onChange={(e) => { setPickedCustomer(asId(e.target.value)); set('site', '') }} error={Boolean(errors.customer)} helperText={errors.customer || ''}>
-              {customers.map((c) => <MenuItem key={c.id} value={c.id}>{c.display_name || c.name}</MenuItem>)}
-            </TextField>
+            <SelectPill icon={<ApartmentOutlinedIcon />} placeholder="Cliente" value={pickedCustomer} error={Boolean(errors.customer)} required
+              options={customers.map((c) => ({ value: c.id, label: c.display_name || c.name }))}
+              onChange={(v) => { setPickedCustomer(toId(v)); set('site', '') }} />
           ) : null}
-          {selectField(
-            'site',
-            'Sito',
-            sites.map((s) => ({ id: s.id, label: s.display_name || s.name || `Sito #${s.id}` })),
-            true,
-          )}
-          <TextField
-            select
-            size="small"
-            fullWidth
-            required
-            label="Vendor"
-            data-testid="dev-vendor"
-            value={form.vendor}
-            onChange={(e) => set('vendor', e.target.value)}
-            error={Boolean(errors.vendor)}
-            helperText={errors.vendor || 'Chi segue il device: senza vendor il device non compare in Archie.'}
-            disabled={loading}
-          >
-            {[...vendors, ...(form.vendor && !vendors.includes(form.vendor) ? [form.vendor] : [])].map((v) => (
-              <MenuItem key={v} value={v}>
-                {vendors.includes(v) ? v : `${v} (non più nell'elenco)`}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            {selectField('type', 'Tipo', types.map((t) => ({ id: t.id, label: t.name })), true)}
-            {selectField('status', 'Stato', statuses.map((t) => ({ id: t.id, label: t.name })), true)}
-          </Stack>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            {selectField('manufacturer', 'Produttore', manufacturers.map((t) => ({ id: t.id, label: t.name })), false)}
-            <TextField
-              size="small"
-              fullWidth
-              label="Modello"
-              value={form.model}
-              onChange={(e) => set('model', e.target.value)}
-              error={Boolean(errors.model)}
-              helperText={errors.model || ''}
-              disabled={loading}
-            />
-          </Stack>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            <TextField
-              size="small"
-              fullWidth
-              label="Numero seriale"
-              value={form.serial_number}
-              onChange={(e) => set('serial_number', e.target.value)}
-              error={Boolean(errors.serial_number)}
-              helperText={errors.serial_number || ''}
-              disabled={loading}
-            />
-          </Stack>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-            {(['reparto', 'room', 'location'] as const).map((k) => (
-              <TextField
-                key={k}
-                size="small"
-                fullWidth
-                label={{ reparto: 'Reparto', room: 'Stanza/Sala', location: 'Posizione' }[k]}
-                value={form[k]}
-                onChange={(e) => set(k, e.target.value)}
-                error={Boolean(errors[k])}
-                helperText={errors[k] || ''}
-                disabled={loading}
-              />
-            ))}
-          </Stack>
-          <TextField
-            size="small"
-            fullWidth
-            multiline
-            minRows={2}
-            label="Note"
-            value={form.note}
-            onChange={(e) => set('note', e.target.value)}
-            error={Boolean(errors.note)}
-            helperText={errors.note || ''}
-            disabled={loading}
-          />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={saving}>
-          Annulla
-        </Button>
-        <Button variant="contained" onClick={() => void save()} disabled={saving || loading}>
-          Salva
-        </Button>
-      </DialogActions>
-    </Dialog>
+          <SelectPill icon={<PlaceOutlinedIcon />} placeholder="Sito" value={form.site} error={Boolean(errors.site)} required
+            disabled={customerId == null} disabledHint="Scegli prima il cliente"
+            options={sites.map((s) => ({ value: s.id, label: s.display_name || s.name || `Sito #${s.id}` }))}
+            onChange={(v) => set('site', toId(v))} />
+          <SelectPill icon={<HandshakeOutlinedIcon />} placeholder="Vendor" title="Vendor · chi segue il device" value={form.vendor} error={Boolean(errors.vendor)} required
+            options={vendorOptions.map((v) => ({ value: v, label: v, sub: vendors.includes(v) ? undefined : 'non più nell\'elenco' }))}
+            onChange={(v) => set('vendor', String(v))} />
+          <SelectPill icon={<CategoryOutlinedIcon />} placeholder="Tipo" value={form.type} error={Boolean(errors.type)} required
+            options={types.map((t) => ({ value: t.id, label: t.name }))} onChange={(v) => set('type', toId(v))} />
+          <SelectPill icon={<FlagOutlinedIcon />} placeholder="Stato" value={form.status} error={Boolean(errors.status)} required
+            options={statuses.map((t) => ({ value: t.id, label: t.name }))} onChange={(v) => set('status', toId(v))} />
+          <SelectPill icon={<FactoryOutlinedIcon />} placeholder="Produttore" value={form.manufacturer} emptyLabel="Nessuno" error={Boolean(errors.manufacturer)}
+            options={manufacturers.map((t) => ({ value: t.id, label: t.name }))} onChange={(v) => set('manufacturer', toId(v))} />
+          <TextPill icon={<QrCode2RoundedIcon />} placeholder="Seriale" mono value={form.serial_number} onChange={(v) => set('serial_number', v)} error={Boolean(errors.serial_number)} />
+          <TextPill icon={<MeetingRoomOutlinedIcon />} placeholder="Reparto" value={form.reparto} onChange={(v) => set('reparto', v)} error={Boolean(errors.reparto)} />
+        </>
+      }
+      more={{
+        hint: 'stanza e posizione', defaultOpen: moreFilled,
+        children: (
+          <QuickFields>
+            <QuickField label="Stanza/Sala" value={form.room} onChange={(v) => set('room', v)} error={errors.room} />
+            <QuickField label="Posizione" value={form.location} onChange={(v) => set('location', v)} error={errors.location} />
+          </QuickFields>
+        ),
+      }}
+    />
   )
 }
