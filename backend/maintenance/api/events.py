@@ -393,7 +393,16 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         """Indicatori della pagina Rapportini: mese corrente, conteggi delle viste
         (KO e parziali, senza PDF, non previste) e carico per tecnico negli ultimi 90 giorni."""
         today = timezone.localdate()
-        qs = MaintenanceEvent.objects.filter(deleted_at__isnull=True)
+        qs = (
+            MaintenanceEvent.objects.filter(deleted_at__isnull=True)
+            .filter(visible_plans_q(request.user, prefix="plan__"))
+            .filter(Q(device__isnull=True) | Q(device__in=followed_devices()))
+        )
+        target = request.query_params.get("target")
+        if target == "inventory":
+            qs = qs.filter(inventory__isnull=False)
+        elif target == "device":
+            qs = qs.filter(device__isnull=False)
         customer = request.query_params.get("customer")
         if customer:
             qs = qs.filter(plan__customer_id=customer)

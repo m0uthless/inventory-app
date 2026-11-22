@@ -5069,6 +5069,61 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  '/api/maintenance-plan-devices/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description Mixin per ViewSet con soft-delete e audit logging. */
+    get: operations['maintenance_plan_devices_list']
+    put?: never
+    /** @description Mixin per ViewSet con soft-delete e audit logging. */
+    post: operations['maintenance_plan_devices_create']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
+  '/api/maintenance-plan-devices/{id}/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /** @description Mixin per ViewSet con soft-delete e audit logging. */
+    get: operations['maintenance_plan_devices_retrieve']
+    /** @description Mixin per ViewSet con soft-delete e audit logging. */
+    put: operations['maintenance_plan_devices_update']
+    post?: never
+    /** @description Mixin per ViewSet con soft-delete e audit logging. */
+    delete: operations['maintenance_plan_devices_destroy']
+    options?: never
+    head?: never
+    /** @description Mixin per ViewSet con soft-delete e audit logging. */
+    patch: operations['maintenance_plan_devices_partial_update']
+    trace?: never
+  }
+  '/api/maintenance-plan-devices/{id}/reset-override/': {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    get?: never
+    put?: never
+    /** @description Mixin per ViewSet con soft-delete e audit logging. */
+    post: operations['maintenance_plan_devices_reset_override_create']
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   '/api/maintenance-plan-inventories/': {
     parameters: {
       query?: never
@@ -10042,6 +10097,10 @@ export interface components {
       logo?: string | null
       readonly logo_url: string
     }
+    /**
+     * @description In contesto Archie il campo `device` accetta solo i device seguiti: un device
+     *     non seguito, per Archie, non esiste (spec 2026-11-21).
+     */
     DeviceRispacs: {
       readonly id: number
       device: number
@@ -10065,18 +10124,8 @@ export interface components {
       dose_sr?: boolean
     }
     /**
-     * @description Nasconde `pass_certificato` in lettura a chi non ha `device.view_wifi_secrets`,
-     *     e blocca la scrittura dello stesso campo senza quel permesso (fix 2.4,
-     *     audit 2026-07 — stesso pattern di SecretsPermissionMixin in inventory/api.py).
-     *
-     *     NB: il controllo di lettura avviene in `to_representation()`, non in
-     *     `__init__()` come in SecretsPermissionMixin. `DeviceWifiSerializer` viene
-     *     usato anche NESTED (`DeviceDetailSerializer.wifi_detail`): quell'istanza
-     *     è creata una sola volta all'import del modulo, con `context` vuoto — un
-     *     controllo in `__init__` vedrebbe sempre "nessun permesso" per il nested
-     *     field, indipendentemente da chi fa la richiesta. `to_representation` è
-     *     invece chiamato ad ogni serializzazione, quando il field è già bindato
-     *     al serializer radice e `self.context` riflette la request reale.
+     * @description In contesto Archie il campo `device` accetta solo i device seguiti: un device
+     *     non seguito, per Archie, non esiste (spec 2026-11-21).
      */
     DeviceWifi: {
       readonly id: number
@@ -10624,10 +10673,13 @@ export interface components {
       readonly id: number
       plan: number
       readonly plan_title: string
-      inventory: number
-      readonly inventory_name: string
+      inventory?: number | null
+      readonly inventory_name: string | null
       readonly inventory_hostname: string | null
       readonly inventory_knumber: string | null
+      device?: number | null
+      readonly device_label: string | null
+      readonly device_serial: string | null
       readonly customer_code: string
       readonly customer_id: number
       readonly site_id: number | null
@@ -10696,7 +10748,8 @@ export interface components {
       area?: number | null
       readonly area_label: string
       readonly can_edit: boolean
-      inventory_types: number[]
+      target?: components['schemas']['TargetEnum']
+      inventory_types?: number[]
       readonly inventory_type_labels: string
       readonly covered_count: string
       readonly completed_count: number | null
@@ -10722,6 +10775,31 @@ export interface components {
       is_active?: boolean
       notes?: string | null
       custom_fields?: unknown
+      /** Format: date-time */
+      readonly created_at: string
+      /** Format: date-time */
+      readonly updated_at: string
+      /** Format: date-time */
+      readonly deleted_at: string | null
+    }
+    MaintenancePlanDevice: {
+      readonly id: number
+      plan: number
+      device: number
+      readonly device_label: string
+      readonly device_serial: string | null
+      readonly device_type_label: string | null
+      readonly reparto: string | null
+      readonly room: string | null
+      readonly site_id: number
+      readonly site_name: string | null
+      readonly customer_id: number
+      /** Format: date */
+      readonly plan_next_due_date: string
+      /** Format: date */
+      due_date_override?: string | null
+      readonly effective_due_date: string | null
+      notes?: string | null
       /** Format: date-time */
       readonly created_at: string
       /** Format: date-time */
@@ -11138,6 +11216,21 @@ export interface components {
        */
       previous?: string | null
       results: components['schemas']['MaintenanceNotification'][]
+    }
+    PaginatedMaintenancePlanDeviceList: {
+      /** @example 123 */
+      count: number
+      /**
+       * Format: uri
+       * @example http://api.example.org/accounts/?page=4
+       */
+      next?: string | null
+      /**
+       * Format: uri
+       * @example http://api.example.org/accounts/?page=2
+       */
+      previous?: string | null
+      results: components['schemas']['MaintenancePlanDevice'][]
     }
     PaginatedMaintenancePlanInventoryList: {
       /** @example 123 */
@@ -11809,6 +11902,10 @@ export interface components {
       logo?: string | null
       readonly logo_url?: string
     }
+    /**
+     * @description In contesto Archie il campo `device` accetta solo i device seguiti: un device
+     *     non seguito, per Archie, non esiste (spec 2026-11-21).
+     */
     PatchedDeviceRispacs: {
       readonly id?: number
       device?: number
@@ -11832,18 +11929,8 @@ export interface components {
       dose_sr?: boolean
     }
     /**
-     * @description Nasconde `pass_certificato` in lettura a chi non ha `device.view_wifi_secrets`,
-     *     e blocca la scrittura dello stesso campo senza quel permesso (fix 2.4,
-     *     audit 2026-07 — stesso pattern di SecretsPermissionMixin in inventory/api.py).
-     *
-     *     NB: il controllo di lettura avviene in `to_representation()`, non in
-     *     `__init__()` come in SecretsPermissionMixin. `DeviceWifiSerializer` viene
-     *     usato anche NESTED (`DeviceDetailSerializer.wifi_detail`): quell'istanza
-     *     è creata una sola volta all'import del modulo, con `context` vuoto — un
-     *     controllo in `__init__` vedrebbe sempre "nessun permesso" per il nested
-     *     field, indipendentemente da chi fa la richiesta. `to_representation` è
-     *     invece chiamato ad ogni serializzazione, quando il field è già bindato
-     *     al serializer radice e `self.context` riflette la request reale.
+     * @description In contesto Archie il campo `device` accetta solo i device seguiti: un device
+     *     non seguito, per Archie, non esiste (spec 2026-11-21).
      */
     PatchedDeviceWifi: {
       readonly id?: number
@@ -12157,10 +12244,13 @@ export interface components {
       readonly id?: number
       plan?: number
       readonly plan_title?: string
-      inventory?: number
-      readonly inventory_name?: string
+      inventory?: number | null
+      readonly inventory_name?: string | null
       readonly inventory_hostname?: string | null
       readonly inventory_knumber?: string | null
+      device?: number | null
+      readonly device_label?: string | null
+      readonly device_serial?: string | null
       readonly customer_code?: string
       readonly customer_id?: number
       readonly site_id?: number | null
@@ -12223,6 +12313,7 @@ export interface components {
       area?: number | null
       readonly area_label?: string
       readonly can_edit?: boolean
+      target?: components['schemas']['TargetEnum']
       inventory_types?: number[]
       readonly inventory_type_labels?: string
       readonly covered_count?: string
@@ -12249,6 +12340,31 @@ export interface components {
       is_active?: boolean
       notes?: string | null
       custom_fields?: unknown
+      /** Format: date-time */
+      readonly created_at?: string
+      /** Format: date-time */
+      readonly updated_at?: string
+      /** Format: date-time */
+      readonly deleted_at?: string | null
+    }
+    PatchedMaintenancePlanDevice: {
+      readonly id?: number
+      plan?: number
+      device?: number
+      readonly device_label?: string
+      readonly device_serial?: string | null
+      readonly device_type_label?: string | null
+      readonly reparto?: string | null
+      readonly room?: string | null
+      readonly site_id?: number
+      readonly site_name?: string | null
+      readonly customer_id?: number
+      /** Format: date */
+      readonly plan_next_due_date?: string
+      /** Format: date */
+      due_date_override?: string | null
+      readonly effective_due_date?: string | null
+      notes?: string | null
       /** Format: date-time */
       readonly created_at?: string
       /** Format: date-time */
@@ -13399,6 +13515,12 @@ export interface components {
      * @enum {string}
      */
     StatusD0aEnum: 'proposta' | 'validata' | 'rifiutata'
+    /**
+     * @description * `inventory` - Inventari
+     *     * `device` - Device
+     * @enum {string}
+     */
+    TargetEnum: 'inventory' | 'device'
     Tech: {
       readonly id: number
       first_name: string
@@ -18095,7 +18217,6 @@ export interface operations {
         site?: number
         status?: number
         type?: number
-        vendor?: string
         vlan?: boolean
         wifi?: boolean
       }
@@ -20993,6 +21114,7 @@ export interface operations {
   maintenance_events_list: {
     parameters: {
       query?: {
+        device?: number
         inventory?: number
         /** @description Which field to use when ordering the results. */
         ordering?: string
@@ -21559,6 +21681,188 @@ export interface operations {
         }
         content: {
           'application/json': components['schemas']['MaintenanceNotification']
+        }
+      }
+    }
+  }
+  maintenance_plan_devices_list: {
+    parameters: {
+      query?: {
+        device?: number
+        /** @description Which field to use when ordering the results. */
+        ordering?: string
+        /** @description A page number within the paginated result set. */
+        page?: number
+        /** @description Number of results to return per page. */
+        page_size?: number
+        plan?: number
+        /** @description A search term. */
+        search?: string
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['PaginatedMaintenancePlanDeviceList']
+        }
+      }
+    }
+  }
+  maintenance_plan_devices_create: {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MaintenancePlanDevice']
+        'application/x-www-form-urlencoded': components['schemas']['MaintenancePlanDevice']
+        'multipart/form-data': components['schemas']['MaintenancePlanDevice']
+      }
+    }
+    responses: {
+      201: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MaintenancePlanDevice']
+        }
+      }
+    }
+  }
+  maintenance_plan_devices_retrieve: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this Device nel piano. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MaintenancePlanDevice']
+        }
+      }
+    }
+  }
+  maintenance_plan_devices_update: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this Device nel piano. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MaintenancePlanDevice']
+        'application/x-www-form-urlencoded': components['schemas']['MaintenancePlanDevice']
+        'multipart/form-data': components['schemas']['MaintenancePlanDevice']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MaintenancePlanDevice']
+        }
+      }
+    }
+  }
+  maintenance_plan_devices_destroy: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this Device nel piano. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description No response body */
+      204: {
+        headers: {
+          [name: string]: unknown
+        }
+        content?: never
+      }
+    }
+  }
+  maintenance_plan_devices_partial_update: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this Device nel piano. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['PatchedMaintenancePlanDevice']
+        'application/x-www-form-urlencoded': components['schemas']['PatchedMaintenancePlanDevice']
+        'multipart/form-data': components['schemas']['PatchedMaintenancePlanDevice']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MaintenancePlanDevice']
+        }
+      }
+    }
+  }
+  maintenance_plan_devices_reset_override_create: {
+    parameters: {
+      query?: never
+      header?: never
+      path: {
+        /** @description A unique integer value identifying this Device nel piano. */
+        id: number
+      }
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MaintenancePlanDevice']
+        'application/x-www-form-urlencoded': components['schemas']['MaintenancePlanDevice']
+        'multipart/form-data': components['schemas']['MaintenancePlanDevice']
+      }
+    }
+    responses: {
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          'application/json': components['schemas']['MaintenancePlanDevice']
         }
       }
     }

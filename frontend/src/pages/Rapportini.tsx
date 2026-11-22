@@ -31,6 +31,10 @@ import { PERMS } from '../auth/perms'
 import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { daysLabel, dShort } from '../features/contracts/contractModel'
 import SectionNav from '../features/maintenance/MaintenanceNav'
+import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
+import { useMtTarget } from '../features/maintenance/mtTarget'
+import { useTodoStats } from '../features/maintenance/MaintenanceKpis'
+import type { MtTarget } from './maintenanceTypes'
 import EventDetailCard from '../features/maintenance/EventDetailCard'
 import RapportinoDialog from '../features/maintenance/RapportinoDialog'
 import { RESULT_LABEL, type Result } from '../features/maintenance/mtModel'
@@ -48,14 +52,14 @@ type Lookup = { id: number; name: string }
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 const MONTH = () => new Date().toLocaleDateString('it-IT', { month: 'long' })
 
-function useEvStats(reloadKey: unknown, customer: number | '') {
+function useEvStats(reloadKey: unknown, customer: number | '', target: MtTarget) {
   const [data, setData] = React.useState<EvStats | null>(null)
   React.useEffect(() => {
     let alive = true
-    api.get<EvStats>('/maintenance-events/stats/', { params: customer !== '' ? { customer } : {} })
+    api.get<EvStats>('/maintenance-events/stats/', { params: { target, ...(customer !== '' ? { customer } : {}) } })
       .then((r) => { if (alive) setData(r.data) }).catch(() => { if (alive) setData(null) })
     return () => { alive = false }
-  }, [reloadKey, customer])
+  }, [reloadKey, customer, target])
   return data
 }
 
@@ -71,7 +75,10 @@ export default function Rapportini() {
   const { exporting, exportCsv } = useExportCsv()
   const techs = useList<{ id: number; full_name: string }>('/techs/', { ordering: 'last_name', page_size: 500, is_active: 'true' }) ?? NO_ROWS
   const customers = useList<{ id: number; name: string; display_name?: string | null }>('/customers/', { ordering: 'display_name', page_size: 500 }) ?? NO_ROWS
-  const plans = useList<{ id: number; title: string }>('/maintenance-plans/', { ordering: 'title', page_size: 500 }) ?? NO_ROWS
+  // IT Asset o Device (spec 2026-11-22), stessa scelta di Scadenze e Piani.
+  const [target, setTargetState, canDevices] = useMtTarget()
+  const dev = target === 'device'
+  const plans = useList<{ id: number; title: string }>('/maintenance-plans/', { ordering: 'title', page_size: 500, target }) ?? NO_ROWS
 
   const [viewRaw, setViewRaw] = useUrlStringParam('vista')
   const view: View = VIEWS.includes(viewRaw as View) ? (viewRaw as View) : 'all'
@@ -87,13 +94,16 @@ export default function Rapportini() {
     search: grid.search, ordering: grid.ordering, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
     includeDeleted: grid.includeDeleted, onlyDeleted: grid.onlyDeleted,
     extra: {
+      target,
       ...(customerF !== '' ? { customer: customerF } : {}), ...(planF !== '' ? { plan: planF } : {}), ...(techF !== '' ? { tech: techF } : {}),
       ...(resultF ? { result: resultF } : {}), ...VIEW_PARAMS[view],
     },
-  }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, grid.includeDeleted, grid.onlyDeleted, customerF, planF, techF, resultF, view])
+  }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, grid.includeDeleted, grid.onlyDeleted, customerF, planF, techF, resultF, view, target])
   const { rows, rowCount, loading, reload } = useDrfList<EventRow>('/maintenance-events/', listParams, (e) => toast.error(apiErrorToMessage(e)))
   const [statsKey, setStatsKey] = React.useState(0)
-  const stats = useEvStats(statsKey, customerF)
+  const stats = useEvStats(statsKey, customerF, target)
+  const todoStats = useTodoStats(statsKey, { target })
+  const setTarget = (t: MtTarget) => { setTargetState(t); setOpenId(null); setSelected(new Set()); setCustomerF('', { patch: { page: 1, ev_plan: '' }, keepOpen: true }) }
   const reloadAll = React.useCallback(() => { reload(); setStatsKey((n) => n + 1) }, [reload])
 
   // ── Selezione, scheda, dialoghi ──
@@ -163,7 +173,7 @@ export default function Rapportini() {
       { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon fontSize="small" />, onClick: () => toggle(r.id) },
       { key: 'pdf-up', label: r.pdf_url ? 'Sostituisci il PDF' : 'Carica il PDF', icon: <UploadFileOutlinedIcon fontSize="small" />, hidden: np || !canChange, disabled: busy, dividerBefore: true, onClick: () => { setPdfTarget(r.id); rowPdfRef.current?.click() } },
       { key: 'pdf-open', label: 'Apri il PDF', icon: <PictureAsPdfOutlinedIcon fontSize="small" />, hidden: !r.pdf_url, onClick: () => { window.open(r.pdf_url ?? '', '_blank', 'noopener') } },
-      { key: 'issue', label: 'Apri issue', icon: <ReportProblemOutlinedIcon fontSize="small" />, hidden: !bad || !canAddIssue, onClick: () => void openIssue(r) },
+      { key: 'issue', label: 'Apri issue', icon: <ReportProblemOutlinedIcon fontSize="small" />, hidden: !bad || !canAddIssue || Boolean(r.device), onClick: () => void openIssue(r) },
       { key: 'np', label: 'Segna come non prevista', icon: <CloseIcon fontSize="small" />, hidden: np || !canChange, onClick: () => void notPlanned(r.id) },
       { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}`) },
       { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset, dividerBefore: true, tone: 'danger', onClick: () => setResetIds([r.id]) },
@@ -175,12 +185,12 @@ export default function Rapportini() {
     {
       field: '__sel', headerName: '', width: 52, sortable: false, disableColumnMenu: true,
       renderHeader: () => { const all = rows.length > 0 && rows.every((r) => selected.has(r.id)); return <Checkbox size="small" checked={all} indeterminate={!all && rows.some((r) => selected.has(r.id))} onChange={() => setSelected(all ? new Set() : new Set(rows.map((r) => r.id)))} slotProps={{ input: { 'aria-label': 'Seleziona la pagina' } }} /> },
-      renderCell: (p) => <Checkbox size="small" checked={selected.has(p.row.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.row.id)} slotProps={{ input: { 'aria-label': `Seleziona il rapportino di ${p.row.inventory_name}` } }} />,
+      renderCell: (p) => <Checkbox size="small" checked={selected.has(p.row.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.row.id)} slotProps={{ input: { 'aria-label': `Seleziona il rapportino di ${p.row.device_label ?? p.row.inventory_name}` } }} />,
     },
     { field: 'performed_at', headerName: 'Data', width: 128, renderCell: (p) => <Box sx={{ lineHeight: 1.25, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{dShort(p.row.performed_at)}<Box sx={{ fontSize: 12, color: 'text.secondary' }}>{daysLabel(p.row.performed_at)}</Box></Box> },
     { field: 'result', headerName: 'Esito', width: 132, sortable: false, renderCell: (p) => <ResultBadge result={p.row.result as Result} /> },
     { field: 'customer_name', headerName: 'Cliente · sito', width: 200, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.customer_name}</Box><Box sx={{ fontSize: 12, color: 'text.secondary', ...ellipsis }}>{p.row.site_name || '—'}</Box></Box> },
-    { field: 'inventory_name', headerName: 'Inventario', flex: 1, minWidth: 190, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.inventory_name}</Box><Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'text.secondary', ...ellipsis }}>{p.row.inventory_knumber || p.row.inventory_hostname || '—'}</Box></Box> },
+    { field: 'inventory_name', headerName: dev ? 'Device' : 'Inventario', flex: 1, minWidth: 190, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.device ? p.row.device_label : p.row.inventory_name}</Box><Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'text.secondary', ...ellipsis }}>{p.row.device ? (p.row.device_serial ? `SN ${p.row.device_serial}` : '—') : p.row.inventory_knumber || p.row.inventory_hostname || '—'}</Box></Box> },
     { field: 'plan_title', headerName: 'Piano', flex: 1, minWidth: 180, sortable: false, renderCell: (p) => <Box component="span" sx={{ fontSize: 13, ...ellipsis }}>{p.row.plan_title}</Box> },
     { field: 'tech_name', headerName: 'Tecnico', width: 160, sortable: false, renderCell: (p) => (p.row.result === 'not_planned' || !p.row.tech_name ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <Box component="span" sx={ellipsis}>{p.row.tech_name}</Box>) },
     {
@@ -189,7 +199,7 @@ export default function Rapportini() {
         ? <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: '#d93a2e' }}>PDF</Box>
         : <Box component="span" sx={{ fontSize: 11.5, color: 'text.disabled' }}>manca</Box>),
     },
-  ], [rows, selected])
+  ], [rows, selected, dev])
 
   const filterConfig = React.useMemo<Record<string, ColumnFilterConfig>>(() => ({
     customer_name: {
@@ -223,13 +233,14 @@ export default function Rapportini() {
     const { page: _p, page_size: _s, ...params } = listParams as Record<string, unknown>
     void _p; void _s
     void exportCsv<EventRow>({
-      url: '/maintenance-events/', params, filename: 'rapportini',
+      url: '/maintenance-events/', params, filename: dev ? 'rapportini_device' : 'rapportini',
       columns: [
         { label: 'Data', getValue: (r) => r.performed_at },
         { label: 'Esito', getValue: (r) => RESULT_LABEL[r.result as Result] ?? r.result },
         { label: 'Cliente', getValue: (r) => r.customer_name ?? '' },
         { label: 'Sito', getValue: (r) => r.site_name ?? '' },
-        { label: 'Inventario', getValue: (r) => r.inventory_name ?? '' },
+        { label: dev ? 'Device' : 'Inventario', getValue: (r) => (r.device ? r.device_label ?? '' : r.inventory_name ?? '') },
+        ...(dev ? [{ label: 'Seriale', getValue: (r: EventRow) => r.device_serial ?? '' }] : []),
         { label: 'KNumber', getValue: (r) => r.inventory_knumber ?? '' },
         { label: 'Piano', getValue: (r) => r.plan_title ?? '' },
         { label: 'Tecnico', getValue: (r) => r.tech_name ?? '' },
@@ -242,7 +253,7 @@ export default function Rapportini() {
   const mobileCard = React.useMemo<MobileCardRenderFn<EventRow>>(() => ({ row, onOpen }) => (
     <Box onClick={() => onOpen(row.id)} sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75, cursor: 'pointer' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{row.inventory_name}</Typography>
+        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{row.device ? row.device_label : row.inventory_name}</Typography>
         <ResultBadge result={row.result as Result} />
       </Box>
       <Typography noWrap sx={{ fontSize: 12.5, color: 'text.secondary' }}>{dShort(row.performed_at)} · {row.customer_name} · {row.plan_title}</Typography>
@@ -257,7 +268,7 @@ export default function Rapportini() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
-        inline={<SectionNav current="events" />}
+        inline={<><SectionNav current="events" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={todoStats?.other_overdue ?? 0} /> : null}</>}
         actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpOpen(true)}>Registra rapportino</Button> : null}
       />
       <KpiStrip label="Indicatori rapportini">
@@ -302,10 +313,10 @@ export default function Rapportini() {
           sx={{ border: 0, borderRadius: 0 }}
           flush
           mobileCard={mobileCard}
-          header={<TableBar filters={activeFilters} onRemoveFilter={removeFilter} onClearFilters={resetFilters} q={grid.q} onQChange={grid.setQ} searchPlaceholder="Cerca inventario, KNumber, piano, tecnico, note…" onExport={exportVisible} exporting={exporting} />}
+          header={<TableBar filters={activeFilters} onRemoveFilter={removeFilter} onClearFilters={resetFilters} q={grid.q} onQChange={grid.setQ} searchPlaceholder={dev ? 'Cerca device, seriale, piano, tecnico, note…' : 'Cerca inventario, KNumber, piano, tecnico, note…'} onExport={exportVisible} exporting={exporting} />}
           toolbar={{ compact: true, q: grid.q, onQChange: grid.setQ, searchLabel: 'Cerca rapportini…' }}
           grid={{
-            pageKey: 'maintenance-events-v2',
+            pageKey: dev ? 'maintenance-events-device' : 'maintenance-events-v2',
             autoHeight: true,
             rowHeight: 54,
             username: me?.username,
@@ -334,7 +345,7 @@ export default function Rapportini() {
           onClose={() => setOpenId(null)}
           canChange={canChange}
           canReset={canReset}
-          canAddIssue={canAddIssue}
+          canAddIssue={canAddIssue && !open.device}
           pdfBusy={busy}
           onUploadPdf={(f) => void uploadPdf([open.id], f)}
           onDeletePdf={() => void deletePdf(open.id)}

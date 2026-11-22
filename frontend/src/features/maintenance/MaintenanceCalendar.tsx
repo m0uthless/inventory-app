@@ -6,7 +6,7 @@ import { useToast } from '@shared/ui/toast'
 import { CampoIcon } from '../../ui/campo'
 import { daysLabel } from '../contracts/contractModel'
 import type { TodoRow } from '../../pages/maintenanceTypes'
-import { dueStateOf, isoOf, parseIso, rowKey, todayIso, type DueState, type TodoStats } from './mtModel'
+import { dueStateOf, isoOf, parseIso, rowKey, rowName, todayIso, type DueState, type TodoStats } from './mtModel'
 import { DueStateBadge } from './mtUi'
 import { fetchAll } from '../../api/fetchAll'
 
@@ -159,10 +159,10 @@ export default function MaintenanceCalendar({ stats, params, reloadKey, checked,
               </Box>
               {its.map((r) => (
                 <Box key={rowKey(r)} sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', gap: 0.75, alignItems: 'center', bgcolor: 'background.paper', border: '1px solid', borderColor: checked.has(rowKey(r)) ? 'archie.fieldLine' : 'divider', borderRadius: '8px', p: '4px 10px 4px 2px' }}>
-                  <Checkbox size="small" checked={checked.has(rowKey(r))} onChange={() => onToggle(r)} slotProps={{ input: { 'aria-label': `Seleziona ${r.inventory_name}` } }} />
+                  <Checkbox size="small" checked={checked.has(rowKey(r))} onChange={() => onToggle(r)} slotProps={{ input: { 'aria-label': `Seleziona ${rowName(r)}` } }} />
                   <ButtonBase onClick={() => onOpen(r)} sx={{ display: 'block', textAlign: 'left', minWidth: 0, borderRadius: '4px' }}>
-                    <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600 }}>{r.inventory_name}</Typography>
-                    <Typography noWrap sx={{ fontSize: 11.5, color: 'text.secondary' }}>{r.plan_title}{r.knumber ? ` · ${r.knumber}` : ''}</Typography>
+                    <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600 }}>{rowName(r)}</Typography>
+                    <Typography noWrap sx={{ fontSize: 11.5, color: 'text.secondary' }}>{r.plan_title}{r.target === 'device' ? (r.serial_number ? ` · SN ${r.serial_number}` : '') : r.knumber ? ` · ${r.knumber}` : ''}</Typography>
                   </ButtonBase>
                   {day ? <DueStateBadge due={r.next_due_date} /> : <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'error.main', whiteSpace: 'nowrap' }}>{daysLabel(r.next_due_date)}</Typography>}
                 </Box>

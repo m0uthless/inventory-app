@@ -2,6 +2,8 @@
 
 export type PlanRow = {
   id: number
+  /** inventory: copre gli inventari per tipo · device: device scelti uno per uno */
+  target?: 'inventory' | 'device'
   customer: number
   customer_code?: string | null
   customer_name?: string | null
@@ -37,8 +39,11 @@ export type EventRow = {
   id: number
   plan: number
   plan_title?: string | null
-  inventory: number
+  inventory?: number | null
   inventory_name?: string | null
+  device?: number | null
+  device_label?: string | null
+  device_serial?: string | null
   inventory_hostname?: string | null
   inventory_knumber?: string | null
   customer_code?: string | null
@@ -74,14 +79,27 @@ export type RapportinoContext = {
   siblingOverdue: TodoRow[]
 }
 
+/** Lato della manutenzione (spec 2026-11-22): inventari o device. */
+export type MtTarget = 'inventory' | 'device'
+
 export type TodoRow = {
+  /** inventory: riga di un piano Inventari · device: riga di un piano Device */
+  target: MtTarget
   plan_id: number
   plan_title: string
   plan_area_id?: number | null
   plan_area_label?: string | null
   plan_alert_days_before: number
-  inventory_id: number
-  inventory_name: string
+  /** Solo righe inventario */
+  inventory_id?: number
+  inventory_name?: string
+  /** Solo righe device */
+  device_id?: number
+  device_label?: string
+  serial_number?: string | null
+  reparto?: string | null
+  room?: string | null
+  plan_device_id?: number | null
   customer_id: number
   customer_code: string
   customer_name: string

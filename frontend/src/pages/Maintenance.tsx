@@ -34,7 +34,10 @@ import MtAreaSwitch from '../features/maintenance/MtAreaSwitch'
 import { defaultMtArea, mtAreaParams, readMtArea, saveMtArea, type MtAreaChoice } from '../features/maintenance/areaChoice'
 import { DueDateOverrideDialog } from '../features/maintenance/MaintenanceLegacy'
 import { useNavigate } from 'react-router-dom'
-import { overrideTipOf, rowKey, todayIso, type Result } from '../features/maintenance/mtModel'
+import { overrideTipOf, rowGridId, rowKey, rowName, rowSub, rowTarget, todayIso, type Result } from '../features/maintenance/mtModel'
+import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
+import { useMtTarget } from '../features/maintenance/mtTarget'
+import { ObjCell } from '../features/maintenance/mtUi'
 import { DueCell, PlanCell, ResultBadge } from '../features/maintenance/mtUi'
 import type { TodoRow } from './maintenanceTypes'
 
@@ -86,6 +89,10 @@ export default function Maintenance() {
   const setView = (v: string) => { if (legacyDue) setLegacyDue('', opts); setViewRaw(v === 'all' ? '' : v, opts) }
   const setMode = (m: 'list' | 'cal') => setModeRaw(m === 'cal' ? 'calendario' : '', opts)
 
+  // IT Asset o Device (spec 2026-11-22): un lato alla volta, ricordato nel browser.
+  const [target, setTargetState, canDevices] = useMtTarget()
+  const dev = target === 'device'
+
   const grid = useServerGrid({ defaultOrdering: 'next_due_date', allowedOrderingFields: ['next_due_date', 'customer_name'], defaultPageSize: 25 })
 
   // Area (piano): la propria se c'è, «Senza area» o «Tutte»; chi vede tutte le aree sceglie anche le altre.
@@ -101,12 +108,13 @@ export default function Maintenance() {
     return () => { alive = false }
   }, [])
   const scope = React.useMemo(() => ({
+    target,
     ...mtAreaParams(areaChoice),
     ...(customerF !== '' ? { customer: customerF } : {}),
     ...(planF !== '' ? { plan: planF } : {}),
     ...(typeF ? { type: typeF } : {}),
     ...(grid.search.trim() ? { search: grid.search.trim() } : {}),
-  }), [customerF, planF, typeF, grid.search, areaChoice])
+  }), [target, customerF, planF, typeF, grid.search, areaChoice])
   const listParams = React.useMemo(() => ({
     ...scope,
     page: grid.paginationModel.page + 1,
@@ -117,9 +125,9 @@ export default function Maintenance() {
 
   const { rows: rawRows, rowCount, loading, reload } = useDrfList<TodoRow>('/maintenance-plans/todo/', listParams, (e) => toast.error(apiErrorToMessage(e)))
   // La griglia vuole id numerici: piano e inventario in un solo numero; la selezione usa rowKey.
-  const rows = React.useMemo(() => rawRows.map((r) => ({ ...r, id: r.plan_id * 1_000_000 + r.inventory_id })), [rawRows])
+  const rows = React.useMemo(() => rawRows.map((r) => ({ ...r, id: rowGridId(r) })), [rawRows])
   const [statsKey, setStatsKey] = React.useState(0)
-  const stats = useTodoStats(statsKey, { ...mtAreaParams(areaChoice), ...(customerF !== '' ? { customer: customerF } : {}), ...(planF !== '' ? { plan: planF } : {}) })
+  const stats = useTodoStats(statsKey, { target, ...mtAreaParams(areaChoice), ...(customerF !== '' ? { customer: customerF } : {}), ...(planF !== '' ? { plan: planF } : {}) })
   const reloadAll = React.useCallback(() => { reload(); setStatsKey((n) => n + 1) }, [reload])
 
   // ── Selezione (anche tra pagine e tra elenco e calendario) ──
@@ -131,6 +139,11 @@ export default function Maintenance() {
     list.forEach((r) => (all ? n.delete(rowKey(r)) : n.set(rowKey(r), r))); return n
   }), [])
   const clearSel = () => setSelected(new Map())
+  // Cambio di lato: via selezione e filtri di cliente/piano/tipo (sono dell'altro lato).
+  const setTarget = (t: typeof target) => {
+    setTargetState(t); clearSel(); setOpen(null)
+    setCustomerF('', { patch: { page: 1, m_plan: '', m_type: '' }, keepOpen: true })
+  }
 
   // ── Scheda, dialoghi ──
   const [open, setOpen] = React.useState<TodoRow | null>(null)
@@ -143,7 +156,7 @@ export default function Maintenance() {
   const afterSave = () => { reloadAll(); clearSel(); setCardReload((n) => n + 1); setOpen(null) }
 
   const markNotPlanned = async (list: TodoRow[]) => {
-    const res = await Promise.allSettled(list.map((r) => api.post('/maintenance-events/', { plan: r.plan_id, inventory: r.inventory_id, performed_at: todayIso(), result: 'not_planned', tech: null })))
+    const res = await Promise.allSettled(list.map((r) => api.post('/maintenance-events/', { plan: r.plan_id, ...rowTarget(r), performed_at: todayIso(), result: 'not_planned', tech: null })))
     const ok = res.filter((x) => x.status === 'fulfilled').length
     if (ok === list.length) toast.success(ok === 1 ? 'Segnata come non prevista' : `${ok} segnate come non previste`)
     else toast.warning(`${ok} segnate, ${list.length - ok} non salvate`)
@@ -160,7 +173,7 @@ export default function Maintenance() {
         const all = rows.length > 0 && rows.every((r) => checked.has(rowKey(r)))
         return <Checkbox size="small" checked={all} indeterminate={!all && rows.some((r) => checked.has(rowKey(r)))} onChange={() => toggleMany(rows)} slotProps={{ input: { 'aria-label': 'Seleziona la pagina' } }} />
       },
-      renderCell: (p) => <Checkbox size="small" checked={checked.has(rowKey(p.row))} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.row)} slotProps={{ input: { 'aria-label': `Seleziona ${p.row.inventory_name}` } }} />,
+      renderCell: (p) => <Checkbox size="small" checked={checked.has(rowKey(p.row))} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.row)} slotProps={{ input: { 'aria-label': `Seleziona ${rowName(p.row)}` } }} />,
     } satisfies GridColDef<TodoRow & { id: number }>] : []),
     { field: 'next_due_date', headerName: 'Scadenza', width: 128, renderCell: (p) => <DueCell due={p.row.next_due_date} /> },
     {
@@ -168,8 +181,8 @@ export default function Maintenance() {
       renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.customer_name}</Box><Box sx={{ fontSize: 12, color: 'text.secondary', ...ellipsis }}>{p.row.site_name || '—'}</Box></Box>,
     },
     {
-      field: 'inventory_name', headerName: 'Inventario', flex: 1, minWidth: 200, sortable: false,
-      renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.inventory_name}</Box><Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'text.secondary', ...ellipsis }}>{[p.row.knumber, p.row.hostname].filter(Boolean).join(' · ') || '—'}</Box></Box>,
+      field: 'inventory_name', headerName: dev ? 'Device' : 'Inventario', flex: 1, minWidth: 200, sortable: false,
+      renderCell: (p) => <ObjCell row={p.row} />,
     },
     { field: 'type_label', headerName: 'Tipo', width: 120, sortable: false, renderCell: (p) => (p.row.type_label ? <Box component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary' }}>{p.row.type_label}</Box> : '—') },
     { field: 'plan_title', headerName: 'Piano', flex: 1, minWidth: 200, sortable: false, renderCell: (p) => <PlanCell title={p.row.plan_title} override={p.row.due_date_override} planDue={p.row.plan_next_due_date} /> },
@@ -181,7 +194,7 @@ export default function Maintenance() {
       field: '__act', headerName: '', width: 112, sortable: false, disableColumnMenu: true, align: 'right', headerAlign: 'right',
       renderCell: (p) => <Button className="row-act" size="small" variant="outlined" color="inherit" startIcon={<CheckIcon sx={{ fontSize: 15 }} />} onClick={(e) => { e.stopPropagation(); setRpRows([p.row]) }}>Registra</Button>,
     } satisfies GridColDef<TodoRow & { id: number }>] : []),
-  ], [rows, checked, toggle, toggleMany, canRegister, selecting])
+  ], [rows, checked, toggle, toggleMany, canRegister, selecting, dev])
 
   const custName = (id: number | '') => stats?.customers.find((c) => c.id === id)?.name ?? `#${id}`
   const planName = (id: number | '') => stats?.plans.find((p) => p.id === id)?.title ?? `Piano #${id}`
@@ -215,15 +228,22 @@ export default function Maintenance() {
     const { page: _p, page_size: _s, ...params } = listParams as Record<string, unknown>
     void _p; void _s
     void exportCsv<TodoRow>({
-      url: '/maintenance-plans/todo/', params, filename: 'scadenze_manutenzione',
+      url: '/maintenance-plans/todo/', params, filename: dev ? 'scadenze_manutenzione_device' : 'scadenze_manutenzione',
       columns: [
         { label: 'Scadenza', getValue: (r) => r.next_due_date },
         { label: 'Scadenza modificata', getValue: (r) => (r.due_date_override ? 'sì' : '') },
         { label: 'Cliente', getValue: (r) => r.customer_name },
         { label: 'Sito', getValue: (r) => r.site_name ?? '' },
-        { label: 'Inventario', getValue: (r) => r.inventory_name },
-        { label: 'KNumber', getValue: (r) => r.knumber ?? '' },
-        { label: 'Hostname', getValue: (r) => r.hostname ?? '' },
+        ...(dev ? [
+          { label: 'Device', getValue: (r: TodoRow) => rowName(r) },
+          { label: 'Seriale', getValue: (r: TodoRow) => r.serial_number ?? '' },
+          { label: 'Reparto', getValue: (r: TodoRow) => r.reparto ?? '' },
+          { label: 'Sala', getValue: (r: TodoRow) => r.room ?? '' },
+        ] : [
+          { label: 'Inventario', getValue: (r: TodoRow) => rowName(r) },
+          { label: 'KNumber', getValue: (r: TodoRow) => r.knumber ?? '' },
+          { label: 'Hostname', getValue: (r: TodoRow) => r.hostname ?? '' },
+        ]),
         { label: 'Tipo', getValue: (r) => r.type_label ?? '' },
         { label: 'Piano', getValue: (r) => r.plan_title },
         { label: 'Ultima esecuzione', getValue: (r) => (r.last_date ? `${r.last_date} ${r.last_result ?? ''}` : '') },
@@ -232,15 +252,16 @@ export default function Maintenance() {
   }
 
   const mobileCard = React.useMemo<MobileCardRenderFn<TodoRow>>(() => ({ row, onOpen }) => (
-    <Box onClick={() => onOpen(row.plan_id * 1_000_000 + row.inventory_id)} sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75, cursor: 'pointer' }}>
+    <Box onClick={() => onOpen(rowGridId(row))} sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75, cursor: 'pointer' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{row.inventory_name}</Typography>
+        <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{rowName(row)}</Typography>
         <DueCell due={row.next_due_date} overrideTip={overrideTipOf(row.due_date_override, row.plan_next_due_date)} />
       </Box>
+      {dev && rowSub(row) ? <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>{rowSub(row)}</Typography> : null}
       <Typography noWrap sx={{ fontSize: 12.5, color: 'text.secondary' }}>{row.customer_name}{row.site_name ? ` · ${row.site_name}` : ''} · {row.plan_title}</Typography>
       {canRegister ? <Button size="small" variant="outlined" color="inherit" startIcon={<CheckIcon />} onClick={(e) => { e.stopPropagation(); setRpRows([row]) }} sx={{ justifySelf: 'start', minHeight: 36 }}>Registra rapportino</Button> : null}
     </Box>
-  ), [canRegister])
+  ), [canRegister, dev])
 
   const emptyState = view === 'over'
     ? { title: 'Nessuna manutenzione scaduta', subtitle: 'Tutto in regola.' }
@@ -277,7 +298,7 @@ export default function Maintenance() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
-        inline={<SectionNav current="due" />}
+        inline={<><SectionNav current="due" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={stats?.other_overdue ?? 0} /> : null}</>}
         actions={
           <>
             <ModeSwitch mode={mode} onMode={setMode} />
@@ -301,7 +322,7 @@ export default function Maintenance() {
 
         {mode === 'cal' ? (
           <>
-            {activeFilters.length ? <TableBar filters={activeFilters} onRemoveFilter={removeFilter} onClearFilters={resetFilters} q={grid.q} onQChange={grid.setQ} searchPlaceholder="Cerca inventario, KNumber, cliente, piano…" /> : null}
+            {activeFilters.length ? <TableBar filters={activeFilters} onRemoveFilter={removeFilter} onClearFilters={resetFilters} q={grid.q} onQChange={grid.setQ} searchPlaceholder={dev ? 'Cerca device, seriale, cliente, piano…' : 'Cerca inventario, KNumber, cliente, piano…'} /> : null}
             <MaintenanceCalendar stats={stats} params={scope} reloadKey={statsKey} checked={checked} onToggle={toggle} onToggleMany={toggleMany} onRegister={(list) => setRpRows(list)} onOpen={openRow} />
           </>
         ) : (
@@ -321,10 +342,10 @@ export default function Maintenance() {
               sx={{ border: 0, borderRadius: 0 }}
               flush
               mobileCard={mobileCard}
-              header={<TableBar filters={activeFilters} onRemoveFilter={removeFilter} onClearFilters={resetFilters} q={grid.q} onQChange={grid.setQ} searchPlaceholder="Cerca inventario, KNumber, cliente, piano…" onExport={exportVisible} exporting={exporting} />}
+              header={<TableBar filters={activeFilters} onRemoveFilter={removeFilter} onClearFilters={resetFilters} q={grid.q} onQChange={grid.setQ} searchPlaceholder={dev ? 'Cerca device, seriale, cliente, piano…' : 'Cerca inventario, KNumber, cliente, piano…'} onExport={exportVisible} exporting={exporting} />}
               toolbar={{ compact: true, q: grid.q, onQChange: grid.setQ, searchLabel: 'Cerca scadenze…' }}
               grid={{
-                pageKey: 'maintenance-todo-v2',
+                pageKey: dev ? 'maintenance-todo-device' : 'maintenance-todo-v2',
                 rowHeight: 54,
                 autoHeight: true,
                 username: me?.username,

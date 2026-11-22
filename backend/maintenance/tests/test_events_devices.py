@@ -95,3 +95,10 @@ def test_register_device_event_advances_plan(client, w):
     assert r.status_code == 201, r.data
     w["dplan"].refresh_from_db()
     assert w["dplan"].next_due_date > before
+
+
+def test_stats_by_target(client, w):
+    assert client.get(f"{URL}stats/", {"target": "device"}).data["total"] == 1
+    assert client.get(f"{URL}stats/", {"target": "inventory"}).data["total"] == 1
+    Device.objects.filter(pk=w["dev"].pk).update(vendor="")
+    assert client.get(f"{URL}stats/", {"target": "device"}).data["total"] == 0
