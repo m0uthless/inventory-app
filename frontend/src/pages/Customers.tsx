@@ -743,7 +743,7 @@ export default function Customers() {
             canEditVpn={canEditVpn}
             showContracts={hasPerm(PERMS.contracts.contract.view)}
             showDevices={showDevices}
-            canEditDevices={hasPerm(PERMS.device.device.change)}
+            canAddDevices={hasPerm(PERMS.device.device.add)}
             address={address}
             position={drawerIndex >= 0 ? `${drawerIndex + 1} di ${rows.length}` : undefined}
             onPrev={drawerIndex > 0 ? () => openDrawer(rows[drawerIndex - 1].id, true) : undefined}

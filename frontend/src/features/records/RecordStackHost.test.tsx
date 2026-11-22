@@ -32,7 +32,7 @@ describe('RecordStackHost', () => {
     render(<ThemeProvider theme={theme}><MemoryRouter>
       <RecordStackHost root={{ kind: 'customer', id: 2, label: 'AUSL Imola' }} onClose={onClose}>
         <CustomerDetailModal detail={customer} loading={false} canChange canDelete canEditVpn
-          showContracts={false} showDevices={false} canEditDevices={false} address={null}
+          showContracts={false} showDevices={false} canAddDevices={false} address={null}
           onClose={onClose} onSaved={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onEditVpn={vi.fn()} onNewIssue={vi.fn()} />
       </RecordStackHost>
     </MemoryRouter></ThemeProvider>)

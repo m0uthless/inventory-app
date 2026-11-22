@@ -217,3 +217,31 @@ def test_archie_duplicate_serial_message(world):
     portal = _client(_portal_user(world["customer"]), ambito="portal")
     resp = portal.post("/api/devices/", _payload(world, serial_number=serial, vendor=None), format="json")
     assert resp.json()["serial_number"] == ["Device con questo Numero seriale esiste già."]
+
+
+# ─── Revisione finale ───────────────────────────────────────────────────────
+
+def test_archie_cannot_link_wifi_or_rispacs_to_unfollowed_device(world):
+    perms = DEVICE_PERMS + ["add_devicewifi", "change_devicewifi", "add_devicerispacs"]
+    archie = _client(_internal_user(perms))
+    b = world["b"]  # non seguito
+    resp = archie.post("/api/device-wifi/", {"device": b.id}, format="json")
+    assert resp.status_code == 400, resp.json()
+    assert resp.json()["device"] == ["Device non trovato."]
+    pacs = Rispacs.objects.create(name=f"PACS {_uid()}")
+    resp = archie.post("/api/device-rispacs/", {"device": b.id, "rispacs": pacs.id}, format="json")
+    assert resp.status_code == 400, resp.json()
+    assert resp.json()["device"] == ["Device non trovato."]
+    wifi = DeviceWifi.objects.create(device=world["a"])
+    resp = archie.patch(f"/api/device-wifi/{wifi.id}/", {"device": b.id}, format="json")
+    assert resp.status_code == 400
+    assert DeviceWifi.objects.get(pk=wifi.id).device_id == world["a"].id
+
+
+def test_portal_cannot_filter_or_sort_by_vendor(world):
+    portal = _client(_portal_user(world["customer"]), ambito="portal")
+    assert _ids(portal.get("/api/devices/?vendor=Philips")) == {world["a"].id, world["b"].id, world["c"].id}
+    plain = [r["id"] for r in portal.get("/api/devices/").json()["results"]]
+    by_vendor = [r["id"] for r in portal.get("/api/devices/?ordering=vendor").json()["results"]]
+    by_vendor_desc = [r["id"] for r in portal.get("/api/devices/?ordering=-vendor").json()["results"]]
+    assert by_vendor == plain == by_vendor_desc

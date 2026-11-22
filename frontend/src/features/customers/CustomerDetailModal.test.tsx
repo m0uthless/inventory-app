@@ -25,7 +25,7 @@ const show = (props: Partial<CustomerDetailModalProps> = {}) => {
   const onSaved = vi.fn()
   render(<ThemeProvider theme={theme}><MemoryRouter>
     <CustomerDetailModal detail={detail} loading={false}
-      canChange canDelete canEditVpn showContracts={false} showDevices={false} canEditDevices={false} address={null}
+      canChange canDelete canEditVpn showContracts={false} showDevices={false} canAddDevices={false} address={null}
       onClose={vi.fn()} onSaved={onSaved} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onEditVpn={vi.fn()} onNewIssue={vi.fn()} {...props} />
   </MemoryRouter></ThemeProvider>)
   return { onSaved }
@@ -95,6 +95,21 @@ describe('CustomerDetailModal', () => {
     expect(screen.queryByLabelText('Vendor')).not.toBeInTheDocument()
   })
 
+  it('«Aggiungi device» segue il permesso di creare device, non quello di modificarli', async () => {
+    const { unmount } = render(<ThemeProvider theme={theme}><MemoryRouter>
+      <CustomerDetailModal detail={detail} loading={false} canChange canDelete canEditVpn showContracts={false} showDevices canAddDevices={false} address={null}
+        onClose={vi.fn()} onSaved={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onEditVpn={vi.fn()} onNewIssue={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByText('Nessun device seguito per questo cliente.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aggiungi device' })).not.toBeInTheDocument()
+    unmount()
+    render(<ThemeProvider theme={theme}><MemoryRouter>
+      <CustomerDetailModal detail={detail} loading={false} canChange canDelete canEditVpn showContracts={false} showDevices canAddDevices address={null}
+        onClose={vi.fn()} onSaved={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onEditVpn={vi.fn()} onNewIssue={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByRole('button', { name: 'Aggiungi device' })).toBeInTheDocument()
+  })
+
   it('senza permesso di modifica «Modifica» è spento', async () => {
     show({ canChange: false })
     fireEvent.click(await screen.findByRole('button', { name: 'Altre azioni' }))
@@ -109,7 +124,7 @@ describe('CustomerDetailModal', () => {
     })
     render(<ThemeProvider theme={theme}><MemoryRouter>
       <CustomerDetailModal detail={{ ...detail, has_vpn: true }} loading={false}
-        canChange canDelete canEditVpn showContracts={false} showDevices={false} canEditDevices={false} address={null}
+        canChange canDelete canEditVpn showContracts={false} showDevices={false} canAddDevices={false} address={null}
         onClose={vi.fn()} onSaved={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={onCopy} onEditVpn={vi.fn()} onNewIssue={vi.fn()} />
     </MemoryRouter></ThemeProvider>)
     const btn = await screen.findByRole('button', { name: 'Mostra la password VPN' })

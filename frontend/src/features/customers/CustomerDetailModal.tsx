@@ -61,7 +61,8 @@ export type CustomerDetailModalProps = {
   canEditVpn: boolean
   showContracts: boolean
   showDevices: boolean
-  canEditDevices: boolean
+  /** «Aggiungi device» (device.add_device). */
+  canAddDevices: boolean
   /** Indirizzo dai campi personalizzati ("via, civico, città"), per la mappa. */
   address: string | null
   position?: string
@@ -254,7 +255,7 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
 
           {p.showDevices && devices ? (
             <RecordSection title={<>Device<SectionCount n={devices.length} /></>} hint="I device seguiti da un vendor dell'elenco «Vendor»."
-              end={p.canEditDevices && !deleted ? <Button size="small" onClick={() => setAddingDevice(true)}>Aggiungi device</Button> : undefined}>
+              end={p.canAddDevices && !deleted ? <Button size="small" onClick={() => setAddingDevice(true)}>Aggiungi device</Button> : undefined}>
               {devices.length ? (
                 <RecordRows>
                   {devices.map((dv) => (

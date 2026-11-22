@@ -51,6 +51,28 @@ def archie_visible(qs, request, prefix: str = ""):
     return qs
 
 
+class ArchieVisibleDeviceMixin:
+    """In contesto Archie il campo `device` accetta solo i device seguiti: un device
+    non seguito, per Archie, non esiste (spec 2026-11-21)."""
+
+    def validate_device(self, value):
+        request = self.context.get("request")
+        if value is not None and request is not None and is_archie_context(request) and value.vendor not in vendor_list():
+            raise serializers.ValidationError("Device non trovato.")
+        return value
+
+
+class VendorAwareOrderingFilter(OrderingFilter):
+    """L'ordinamento per vendor vale solo in Archie: il Portal non deve poterlo dedurre."""
+
+    def get_valid_fields(self, queryset, view, context={}):  # noqa: B006 (firma di DRF)
+        fields = super().get_valid_fields(queryset, view, context)
+        request = context.get("request")
+        if request is None or not is_archie_context(request):
+            fields = [f for f in fields if f[0] != "vendor"]
+        return fields
+
+
 class DeviceManufacturerSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
 
@@ -156,7 +178,7 @@ class RispacsViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
 # DeviceRispacs — tabella associativa M2M
 # ─────────────────────────────────────────────────────────────────────────────
 
-class DeviceRispacsSerializer(serializers.ModelSerializer):
+class DeviceRispacsSerializer(ArchieVisibleDeviceMixin, serializers.ModelSerializer):
     # Campi di sola lettura per mostrare i dati del sistema RIS/PACS nel dettaglio device
     rispacs_name    = serializers.CharField(source="rispacs.name",    read_only=True)
     rispacs_ip      = serializers.CharField(source="rispacs.ip",      read_only=True)
@@ -261,7 +283,7 @@ class WifiSecretPermissionMixin:
             })
 
 
-class DeviceWifiSerializer(WifiSecretPermissionMixin, serializers.ModelSerializer):
+class DeviceWifiSerializer(ArchieVisibleDeviceMixin, WifiSecretPermissionMixin, serializers.ModelSerializer):
     pass_certificato = DecryptedPasswordField(required=False, allow_null=True, allow_blank=True)
     certificato_url  = serializers.SerializerMethodField()
 
@@ -590,13 +612,14 @@ class DeviceViewSet(
     # Fix 2.5: sostituisce IsPortalEditor (solo device.change_device per
     # QUALSIASI scrittura) con la matrice reale view/add/change/delete_device.
     permission_classes = [IsPortalUserOrInternal, PortalModelPermissions]
-    filter_backends  = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filter_backends  = [DjangoFilterBackend, SearchFilter, VendorAwareOrderingFilter]
 
     # Fix 2.2: per utenti portale "puri" forza customer=proprio tenant e
     # verifica che il site scelto appartenga allo stesso tenant.
     tenant_related_fields = ("site",)
 
-    filterset_fields = ["customer", "site", "status", "type", "manufacturer", "vlan", "wifi", "rispacs", "dose", "reparto", "vendor"]
+    # `vendor` non è qui: si filtra in get_queryset e solo in contesto Archie.
+    filterset_fields = ["customer", "site", "status", "type", "manufacturer", "vlan", "wifi", "rispacs", "dose", "reparto"]
 
     search_fields = [
         "model", "aetitle", "serial_number", "inventario", "reparto", "room", "ip",
@@ -635,6 +658,9 @@ class DeviceViewSet(
         )
 
         qs = archie_visible(qs, self.request)
+        vendor = self.request.query_params.get("vendor") if self.request is not None else None
+        if vendor and is_archie_context(self.request):
+            qs = qs.filter(vendor=vendor)
         return apply_soft_delete_filters(qs, request=self.request, action_name=getattr(self, "action", ""))
 
     def create(self, request, *args, **kwargs):

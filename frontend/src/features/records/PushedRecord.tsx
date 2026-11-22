@@ -72,7 +72,7 @@ export default function PushedRecord({ r, onClose, onLabel }: { r: StackRef; onC
       <CustomerWindow {...common} detail={d} loading={false}
         canChange={hasPerm(PERMS.crm.customer.change)} canDelete={hasPerm(PERMS.crm.customer.delete)}
         canEditVpn={hasPerm(PERMS.crm.vpn.change) || hasPerm(PERMS.crm.vpn.add)} showContracts={hasPerm(PERMS.contracts.contract.view)}
-        showDevices={hasPerm(PERMS.device.device.view)} canEditDevices={hasPerm(PERMS.device.device.change)} address={customerAddress(detail)}
+        showDevices={hasPerm(PERMS.device.device.view)} canAddDevices={hasPerm(PERMS.device.device.add)} address={customerAddress(detail)}
         onEditVpn={toPage}
         onNewIssue={() => navigate('/issues', { state: { createForCustomer: { customerId: d.id, customerName: d.display_name || d.name } } })} />
     )
