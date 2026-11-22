@@ -1,6 +1,6 @@
 # Restyle "Campo sterile" — TODO
 
-Aggiornato: 2026-11-06 · Ramo: `restyle` · Riferimento: `design-previews/h-base.html` (Issue), `design-previews/po-base.html` (Purchase Order).
+Aggiornato: 2026-11-21 (v1.2.0) · Ramo: `develop` (il ramo `restyle` è confluito) · Riferimento: `design-previews/h-base.html` (Issue), `design-previews/po-base.html` (Purchase Order).
 
 Legenda: **[UI]** solo frontend · **[BE]** serve backend · **[DEC]** serve una decisione.
 
@@ -299,12 +299,9 @@ Standard nuovo (DESIGN.md › Record window): il record si apre in una finestra 
 - ~~**[UI] Record collegati nella stessa finestra**~~ fatto 18/11: `RecordStackHost` + `PushedRecord`; issue, inventari, contratti aprono ancora la loro pagina finché non hanno la finestra.
 - **[UI] Mappa nei test automatici**: la mappa ora usa MapLibre (stile da tiles.openfreemap.org) e la posizione da Nominatim; dove internet non c'è il riquadro mostra «Mappa non disponibile». Nei test nel browser bloccare o dirottare `tiles.openfreemap.org` e `nominatim`.
 
-## Pagine da migrare (ordine deciso)
+## ~~Pagine da migrare~~ (fatto)
 
-1. Clienti, Siti, Inventari, Contratti, Manutenzione (testata, indicatori, viste, filtri da intestazione).
-2. Le altre pagine.
-
-I pannelli di dettaglio di tutti i moduli sono già nello stile nuovo (`DrawerShell`/`DrawerParts` con aspetto "campo").
+Tutte le pagine sono nello stile nuovo e tutti i dettagli nella finestra dei record (`RecordModal`), tranne Moduli (`FloatingDetail`, per scelta) e il Drive (pannello fisso).
 
 ## Fase 2
 
@@ -312,7 +309,7 @@ I pannelli di dettaglio di tutti i moduli sono già nello stile nuovo (`DrawerSh
 
 ## Issue per area e assegnabili per gruppo (19-20/11)
 
-Spec: `docs/superpowers/specs/2026-11-19-issue-area-assignee-groups-design.md`. Tutto su develop, non ancora rilasciato.
+Spec: `docs/superpowers/specs/2026-11-19-issue-area-assignee-groups-design.md`. Rilasciato in v1.1.0 (20/11).
 
 - **Deploy in produzione:**
   - lanciare `migrate` (`servicenow.0012`, `issues.0009`–`0011`, `core.0048`);
@@ -324,7 +321,7 @@ Spec: `docs/superpowers/specs/2026-11-19-issue-area-assignee-groups-design.md`. 
 
 ## Generatore SQL PACS (20/11)
 
-Spec: `docs/superpowers/specs/2026-11-20-text2sql-design.md`; anteprima `design-previews/sql-base.html` (variante A). Su develop, non ancora rilasciato.
+Spec: `docs/superpowers/specs/2026-11-20-text2sql-design.md`; anteprima `design-previews/sql-base.html` (variante A). Rilasciato in v1.1.0 (20/11) con il modulo spento in produzione.
 
 - **Deploy in produzione:**
   1. installare Ollama e il modello (default `qwen2.5-coder:7b`) sulla macchina scelta, server o VM;
@@ -366,7 +363,7 @@ Ordine di lavoro concordato: fix → verifiche nel browser → rilascio → Cont
 
 ## Contratti fase 2 (20/11)
 
-Spec `docs/superpowers/specs/2026-11-20-contracts-renewal-reminders-design.md`, piano `docs/superpowers/plans/2026-11-20-contracts-renewal-reminders.md`, anteprima `design-previews/ctr2-base.html`. Su develop, non rilasciato.
+Spec `docs/superpowers/specs/2026-11-20-contracts-renewal-reminders-design.md`, piano `docs/superpowers/plans/2026-11-20-contracts-renewal-reminders.md`, anteprima `design-previews/ctr2-base.html`. Rilasciato in v1.2.0 (21/11).
 
 - ~~Promemoria di rinnovo, Impostazioni di Archie, via la disdetta, stato «Chiuso», via il rinnovo automatico~~ fatti il 20/11.
 - **Deploy in produzione:** `migrate` (`contracts.0003`, `0004`, `core.0049`, `notifications.0005`), ricreare `cron`, impostare gli indirizzi dell'ufficio in `/impostazioni`, dare «Gestisce le impostazioni di Archie».

@@ -1,6 +1,6 @@
-# Contracts and policies baseline (0.5.1)
+# Contracts and policies baseline
 
-Questo documento raccoglie i contratti applicativi che, dopo le patch 28-36, sono considerati baseline del progetto. Se cambi uno di questi comportamenti, aggiorna anche test, UI e changelog.
+Allineato alla v1.2.0 (2026-11-21). Questo documento raccoglie i contratti applicativi considerati baseline del progetto (nati con le patch 28-36 della 0.5.x e aggiornati da allora). Se cambi uno di questi comportamenti, aggiorna anche test, UI e changelog.
 
 ## 1. Restore policy
 
@@ -24,14 +24,11 @@ Il restore singolo deve restituire `409` quando manca ancora un parent necessari
 - `Inventory` bloccato se `Customer` o `Site` sono deleted
 - `MaintenancePlan` bloccato se il `Customer` e deleted
 
-Payload minimo atteso per il caso bloccato:
+Il motivo viene da `core/restore_policy.py` (`get_restore_block_reason`), in italiano e leggibile dall'utente. Payload del caso bloccato:
 
 ```json
 {
-  "detail": "Restore blocked by deleted parent",
-  "blocked_by": [
-    {"model": "customer", "id": 12}
-  ]
+  "detail": "Il cliente collegato è ancora nel cestino. Ripristina prima il cliente."
 }
 ```
 
@@ -44,12 +41,12 @@ Shape minima attesa:
 
 ```json
 {
+  "restored": [10, 11],
   "count": 2,
-  "restored_ids": [10, 11],
-  "blocked_count": 1,
   "blocked": [
-    {"id": 12, "blocked_by": [{"model": "customer", "id": 3}]}
-  ]
+    {"id": 12, "reason": "Il cliente collegato è ancora nel cestino. Ripristina prima il cliente."}
+  ],
+  "blocked_count": 1
 }
 ```
 
@@ -60,11 +57,14 @@ I campi secrets supportati sono:
 - `app_pwd`
 - `vnc_pwd`
 
-Regole baseline:
-- in list non devono comparire
-- in detail sono leggibili solo con permesso `inventory.view_secrets`
-- anche la scrittura/modifica di questi campi richiede `inventory.view_secrets`
-- un tentativo di update senza quel permesso deve rispondere `403`
+Regole baseline (dalla 1.2.0):
+- in list non compaiono
+- nemmeno il detail contiene i valori: espone solo `secrets_set` (quali password sono impostate)
+- i valori in chiaro si leggono solo da `GET /api/inventories/<id>/secrets/` con `inventory.view_secrets` (altrimenti `403`); ogni lettura scrive nell'Audit un evento `view_secret` con i nomi dei campi, mai i valori
+- anche la scrittura/modifica di questi campi richiede `inventory.view_secrets`; un tentativo senza quel permesso risponde `403`
+- in update un campo password vuoto vuol dire «invariata»; per svuotarla serve l'azione esplicita «Togli la password»
+
+Stessa logica per la password VPN dei clienti: il GET di `/api/customers/<id>/vpn/` dice solo `has_password`; il valore arriva con `?reveal=1` e `crm.view_vpn_secrets`, e la lettura finisce nell'Audit (`view_secret`).
 
 ## 3. CRM integrity
 
@@ -94,13 +94,15 @@ Endpoint pubblici supportati:
 - `GET /api/system-stats/`
 - `GET /healthz` (frontend nginx)
 
+La `version` è `SPECTACULAR_SETTINGS["VERSION"]` (override con `APP_VERSION`). Con il DB irraggiungibile `status` diventa `degraded` e `database` `error`.
+
 Shape minima `GET /api/health/`:
 
 ```json
 {
   "status": "ok",
   "database": "ok",
-  "version": "0.5.1"
+  "version": "1.2.0"
 }
 ```
 
@@ -110,7 +112,7 @@ Shape minima `GET /api/system-stats/`:
 {
   "inventory_count": 142,
   "uptime": "3d 4h",
-  "version": "0.5.1"
+  "version": "1.2.0"
 }
 ```
 
