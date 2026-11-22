@@ -23,7 +23,7 @@ from django.db.models.functions import TruncYear
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from core.models import InventoryType
 from maintenance.visibility import can_edit_plan, visible_plans_q
-from maintenance.models import MaintenancePlan, MaintenanceEvent, Tech
+from maintenance.models import MaintenancePlan, MaintenanceEvent, PlanTarget, Tech
 from maintenance.api.helpers import compute_next_due_date
 
 class MaintenancePlanSerializer(CustomFieldsValidationMixin, serializers.ModelSerializer):
@@ -41,6 +41,7 @@ class MaintenancePlanSerializer(CustomFieldsValidationMixin, serializers.ModelSe
     inventory_types     = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=InventoryType.objects.all(),
+        required=False,
     )
     inventory_type_labels = serializers.SerializerMethodField()
 
@@ -56,6 +57,26 @@ class MaintenancePlanSerializer(CustomFieldsValidationMixin, serializers.ModelSe
 
     # Data dell'ultimo rapportino eseguito — annotata su list, None su retrieve.
     last_done_date = serializers.DateField(read_only=True, allow_null=True)
+
+    def validate(self, attrs):
+        """Spec 2026-11-22: il target si sceglie solo in creazione; i piani Inventari
+        hanno almeno un tipo, i piani Device nessuno (i device si aggiungono uno per uno)."""
+        attrs = super().validate(attrs)
+        if self.instance is not None:
+            if "target" in attrs and attrs["target"] != self.instance.target:
+                raise serializers.ValidationError({"target": "Il tipo di piano (inventari o device) non si cambia dopo la creazione."})
+            target = self.instance.target
+            types = attrs.get("inventory_types")
+            if types is None:
+                return attrs
+        else:
+            target = attrs.get("target") or PlanTarget.INVENTORY
+            types = attrs.get("inventory_types") or []
+        if target == PlanTarget.DEVICE and types:
+            raise serializers.ValidationError({"inventory_types": "Un piano di device non ha tipi di inventario: i device si scelgono uno per uno."})
+        if target == PlanTarget.INVENTORY and not types:
+            raise serializers.ValidationError({"inventory_types": "Scegli almeno un tipo di inventario."})
+        return attrs
 
     def get_inventory_type_labels(self, obj):
         # Usa la cache del prefetch_related già impostato nel queryset
@@ -103,6 +124,7 @@ class MaintenancePlanSerializer(CustomFieldsValidationMixin, serializers.ModelSe
             "area",
             "area_label",
             "can_edit",
+            "target",
             "inventory_types",
             "inventory_type_labels",
             "covered_count",

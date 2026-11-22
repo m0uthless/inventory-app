@@ -31,11 +31,18 @@ class IntervalUnit(models.TextChoices):
     YEARS  = "years",  "Years"
 
 
+class PlanTarget(models.TextChoices):
+    INVENTORY = "inventory", "Inventari"
+    DEVICE    = "device",    "Device"
+
+
 class MaintenancePlan(TimeStampedModel):
     """
-    Un piano di manutenzione è legato a un Customer e si applica
-    a tutti gli inventory attivi di quei tipi appartenenti al cliente.
+    Un piano di manutenzione è legato a un Customer. Con target=inventory si applica
+    a tutti gli inventory attivi di quei tipi del cliente; con target=device copre i
+    device scelti uno per uno (MaintenancePlanDevice). Spec 2026-11-22.
     """
+    target = models.CharField(max_length=16, choices=PlanTarget.choices, default=PlanTarget.INVENTORY)
     customer = models.ForeignKey(
         Customer,
         on_delete=models.PROTECT,
@@ -44,7 +51,7 @@ class MaintenancePlan(TimeStampedModel):
     inventory_types = models.ManyToManyField(
         InventoryType,
         related_name="maintenance_plans",
-        blank=False,
+        blank=True,
     )
     title = models.CharField(max_length=255)
     # Area del piano (decisione di Fede del 21/11): visibilità e modifica come le issue.
@@ -105,7 +112,9 @@ class MaintenanceEvent(TimeStampedModel):
     Rapportino di esecuzione: piano come contesto, inventory specifico come oggetto.
     """
     plan      = models.ForeignKey(MaintenancePlan, on_delete=models.PROTECT, related_name="events")
-    inventory = models.ForeignKey("inventory.Inventory", on_delete=models.PROTECT, related_name="maintenance_events")
+    # Esattamente uno tra inventory e device (vincolo ck_maint_event_one_target).
+    inventory = models.ForeignKey("inventory.Inventory", on_delete=models.PROTECT, related_name="maintenance_events", null=True, blank=True)
+    device    = models.ForeignKey("device.Device", on_delete=models.PROTECT, related_name="maintenance_events", null=True, blank=True)
 
     performed_at = models.DateField()
     result       = models.CharField(max_length=16, choices=MaintenanceResult.choices)
@@ -118,9 +127,19 @@ class MaintenanceEvent(TimeStampedModel):
     class Meta:
         verbose_name = "Rapportino"
         verbose_name_plural = "Rapportini"
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(inventory__isnull=False, device__isnull=True)
+                    | models.Q(inventory__isnull=True, device__isnull=False)
+                ),
+                name="ck_maint_event_one_target",
+            )
+        ]
 
     def __str__(self):
-        return f"{self.plan_id} / {self.inventory_id} - {self.performed_at} - {self.result}"
+        target = f"inv {self.inventory_id}" if self.inventory_id else f"dev {self.device_id}"
+        return f"{self.plan_id} / {target} - {self.performed_at} - {self.result}"
 
 
 class MaintenancePlanInventory(TimeStampedModel):
@@ -160,6 +179,33 @@ class MaintenancePlanInventory(TimeStampedModel):
     @property
     def effective_due_date(self):
         """Ritorna l'override se presente, altrimenti la data del piano."""
+        return self.due_date_override or self.plan.next_due_date
+
+
+class MaintenancePlanDevice(TimeStampedModel):
+    """Device coperto da un piano con target=device: è la lista dei membri del piano.
+    due_date_override sposta la scadenza di quel device; se NULL vale quella del piano."""
+    plan = models.ForeignKey(MaintenancePlan, on_delete=models.CASCADE, related_name="plan_devices")
+    device = models.ForeignKey("device.Device", on_delete=models.CASCADE, related_name="maintenance_memberships")
+    due_date_override = models.DateField(null=True, blank=True)
+    notes = models.TextField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Device nel piano"
+        verbose_name_plural = "Device nel piano"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["plan", "device"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="ux_plan_device_active",
+            )
+        ]
+
+    def __str__(self):
+        return f"Piano {self.plan_id} / Device {self.device_id}"
+
+    @property
+    def effective_due_date(self):
         return self.due_date_override or self.plan.next_due_date
 
 

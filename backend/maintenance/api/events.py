@@ -23,7 +23,8 @@ from audit.utils import log_event
 
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from maintenance.visibility import can_edit_plan, visible_plans_q
-from maintenance.models import MaintenanceEvent, MaintenancePlan, Tech
+from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, PlanTarget, Tech
+from device.visibility import device_label, is_followed
 from maintenance.api.helpers import compute_next_due_date
 
 
@@ -50,13 +51,16 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
     customer_code = serializers.CharField(source="plan.customer.code", read_only=True)
     customer_name = serializers.CharField(source="plan.customer.name", read_only=True)
     customer_id = serializers.IntegerField(source="plan.customer_id", read_only=True)
-    site_id = serializers.IntegerField(source="inventory.site_id", read_only=True, allow_null=True)
+    site_id = serializers.SerializerMethodField()
 
     # Da inventory (nullable site)
     site_name          = serializers.SerializerMethodField()
     inventory_hostname = serializers.CharField(source="inventory.hostname", read_only=True, allow_null=True)
     inventory_knumber  = serializers.CharField(source="inventory.knumber",  read_only=True, allow_null=True)
-    inventory_name     = serializers.CharField(source="inventory.name",     read_only=True)
+    inventory_name     = serializers.CharField(source="inventory.name",     read_only=True, allow_null=True)
+    # Da device (spec 2026-11-22)
+    device_label  = serializers.SerializerMethodField()
+    device_serial = serializers.CharField(source="device.serial_number", read_only=True, allow_null=True)
 
     plan_title         = serializers.CharField(source="plan.title",            read_only=True)
     created_by_username = serializers.CharField(source="created_by.username",  read_only=True, allow_null=True)
@@ -82,8 +86,19 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
             content_validator=_validate_pdf_contents,
         )
 
+    def _target(self, obj):
+        return obj.inventory if obj.inventory_id else obj.device
+
+    def get_site_id(self, obj) -> int | None:
+        t = self._target(obj)
+        return t.site_id if t else None
+
     def get_site_name(self, obj):
-        return obj.inventory.site.name if obj.inventory.site_id and obj.inventory.site else None
+        t = self._target(obj)
+        return t.site.name if t and t.site_id and t.site else None
+
+    def get_device_label(self, obj) -> str | None:
+        return device_label(obj.device) if obj.device_id else None
 
     def get_pdf_url(self, obj):
         if not obj.pdf_file:
@@ -97,7 +112,29 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
         tech   = attrs.get("tech",   getattr(self.instance, "tech",   None))
         if result != "not_planned" and not tech:
             raise serializers.ValidationError({"tech": "Il tecnico è obbligatorio."})
+        self._validate_target(attrs)
         return attrs
+
+    def _validate_target(self, attrs):
+        """Esattamente uno tra inventory e device, coerente col target del piano; il
+        device dev'essere seguito, del cliente del piano e membro attivo (spec 2026-11-22)."""
+        inst = self.instance
+        plan = attrs.get("plan", getattr(inst, "plan", None))
+        inventory = attrs["inventory"] if "inventory" in attrs else getattr(inst, "inventory", None)
+        device = attrs["device"] if "device" in attrs else getattr(inst, "device", None)
+        if bool(inventory) == bool(device):
+            raise serializers.ValidationError({"inventory": "Indica l'inventario oppure il device (uno solo)."})
+        if plan is None:
+            return
+        if plan.target == PlanTarget.DEVICE and inventory:
+            raise serializers.ValidationError({"inventory": "Il piano copre device, non inventari."})
+        if plan.target == PlanTarget.INVENTORY and device:
+            raise serializers.ValidationError({"device": "Il piano copre inventari, non device."})
+        if device:
+            if not is_followed(device) or device.customer_id != plan.customer_id:
+                raise serializers.ValidationError({"device": "Device non trovato per il cliente del piano."})
+            if not MaintenancePlanDevice.objects.filter(plan=plan, device=device, deleted_at__isnull=True).exists():
+                raise serializers.ValidationError({"device": "Il device non fa parte del piano."})
 
     class Meta:
         model  = MaintenanceEvent
@@ -109,6 +146,9 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
             "inventory_name",
             "inventory_hostname",
             "inventory_knumber",
+            "device",
+            "device_label",
+            "device_serial",
             "customer_code", "customer_id", "site_id",
             "customer_name",
             "site_name",
@@ -155,6 +195,10 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                 "plan__customer",
                 "inventory",
                 "inventory__site",
+                "device",
+                "device__site",
+                "device__type",
+                "device__manufacturer",
                 "tech",
                 "created_by",
             )
