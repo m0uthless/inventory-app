@@ -62,12 +62,15 @@ export const NAV_GROUPS: NavGroup[] = [
       {
         label: 'Site Repository', path: '/site-repository', icon: <CampoIcon name="layers" />,
         permAny: ['inventory.view_inventory', 'crm.view_customer', 'crm.view_site', 'crm.view_contact'],
+        children: [
+          { label: 'IT Asset', path: '/inventory', perm: 'inventory.view_inventory' },
+          { label: 'Device', path: '/devices', perm: 'device.view_device' },
+        ],
       },
       { label: 'Clienti', path: '/customers', icon: <CampoIcon name="building" />, perm: 'crm.view_customer' },
       { label: 'Siti', path: '/sites', icon: <CampoIcon name="pin" />, perm: 'crm.view_site' },
       { label: 'Contatti', path: '/contacts', icon: <CampoIcon name="users" />, perm: 'crm.view_contact' },
       { label: 'Monitor', path: '/monitors', icon: <CampoIcon name="monitor" />, perm: 'inventory.view_monitor' },
-      { label: 'Device', path: '/devices', icon: <CampoIcon name="activity" />, perm: 'device.view_device' },
     ],
   },
   {
@@ -132,7 +135,7 @@ const ROUTE_TITLES: Array<[prefix: string, title: string]> = [
   ['/customers', 'Clienti'],
   ['/sites', 'Siti'],
   ['/contacts', 'Contatti'],
-  ['/inventory', 'Inventari'],
+  ['/inventory', 'IT Asset'],
   ['/monitors', 'Monitor'],
   ['/devices', 'Device'],
   ['/maintenance', 'Manutenzione'],
