@@ -307,11 +307,12 @@ export default function MaintenancePlans() {
           onRestore={() => void doRestore(detail)}
           onPdf={() => pdf(detail)}
           onTodo={() => navigate(`/maintenance?m_plan=${detail.id}`)}
+          onChanged={() => { reloadAll(); api.get<PlanRow>(`/maintenance-plans/${detail.id}/`).then((r) => setDetail(r.data)).catch(() => {}) }}
         />
       ) : null}
 
       <RowContextMenu open={Boolean(ctx)} anchorPosition={ctx ? { top: ctx.y, left: ctx.x } : undefined} onClose={() => setCtx(null)} items={ctxItems} />
-      <PlanDialog open={dlg !== null} plan={dlg?.plan ?? null} customers={customers} areas={areas} myArea={myArea} onClose={() => setDlg(null)}
+      <PlanDialog open={dlg !== null} plan={dlg?.plan ?? null} customers={customers} areas={areas} myArea={myArea} defaultTarget={target} onClose={() => setDlg(null)}
         onSaved={(id) => { setDlg(null); reloadAll(); setCardReload((n) => n + 1); setOpenId(id) }} />
       <ConfirmDeleteDialog open={Boolean(delPlan)} busy={delBusy} title="Spostare il piano nel cestino?" description={`«${delPlan?.title ?? ''}» verrà spostato nel cestino e potrà essere ripristinato.`} onClose={() => setDelPlan(null)} onConfirm={() => void doDelete()} />
     </Stack>

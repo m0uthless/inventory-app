@@ -1,6 +1,10 @@
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
+import { Box, Button, Dialog, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
+import { api } from '@shared/api/client'
+import { apiErrorToMessage } from '@shared/api/error'
+import { useToast } from '@shared/ui/toast'
+import PlanDevicePicker from './PlanDevicePicker'
 import CheckIcon from '@mui/icons-material/Check'
 import { buildQuery } from '@shared/utils/nav'
 import {
@@ -35,7 +39,12 @@ type Props = {
   onPdf: () => void
   onTodo: () => void
   reloadKey?: unknown
+  /** Device aggiunti o tolti dal piano: la pagina ricarica conteggi ed elenco. */
+  onChanged?: () => void
 }
+
+/** Membro di un piano Device (/maintenance-plan-devices/). */
+type Member = { id: number; device: number; device_label: string; device_serial?: string | null; site_name?: string | null; reparto?: string | null; room?: string | null }
 
 const dIt = (s?: string | null) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '')
 const PLAN_FIELDS: Record<string, string> = {
@@ -65,8 +74,31 @@ export default function PlanDetailCard(p: Props) {
   const over = pl.overdue_count ?? 0
   const done = covered - todoN
   const state = planStateOf(pl)
-  const todo = useList<TodoRow>('/maintenance-plans/todo/', { plan: pl.id, page_size: 500 }, p.reloadKey)
-  const events = useList<EventRow>('/maintenance-events/', { plan: pl.id, ordering: '-performed_at', page_size: 100 }, p.reloadKey)
+  const isDev = pl.target === 'device'
+  const toast = useToast()
+  const [tick, setTick] = React.useState(0)
+  const reloadKey = React.useMemo(() => [p.reloadKey, tick], [p.reloadKey, tick])
+  const todo = useList<TodoRow>('/maintenance-plans/todo/', { plan: pl.id, page_size: 500, target: isDev ? 'device' : 'inventory' }, reloadKey)
+  const members = useList<Member>('/maintenance-plan-devices/', isDev ? { plan: pl.id, page_size: 500 } : null, reloadKey)
+  const [adding, setAdding] = React.useState(false)
+  const [toAdd, setToAdd] = React.useState<number[]>([])
+  const [busy, setBusy] = React.useState(false)
+  const [removing, setRemoving] = React.useState<Member | null>(null)
+  const changed = () => { setTick((n) => n + 1); p.onChanged?.() }
+  const addDevices = async () => {
+    setBusy(true)
+    const res = await Promise.allSettled(toAdd.map((device) => api.post('/maintenance-plan-devices/', { plan: pl.id, device })))
+    const ko = res.filter((x) => x.status === 'rejected').length
+    if (ko) toast.warning(`${toAdd.length - ko} aggiunti, ${ko} non aggiunti`)
+    else toast.success(toAdd.length === 1 ? 'Device aggiunto al piano' : `${toAdd.length} device aggiunti al piano`)
+    setBusy(false); setAdding(false); setToAdd([]); changed()
+  }
+  const removeMember = async (m: Member) => {
+    setBusy(true)
+    try { await api.delete(`/maintenance-plan-devices/${m.id}/`); toast.success('Device tolto dal piano'); changed() } catch (e) { toast.error(apiErrorToMessage(e)) }
+    finally { setBusy(false); setRemoving(null) }
+  }
+  const events = useList<EventRow>('/maintenance-events/', { plan: pl.id, ordering: '-performed_at', page_size: 100 }, reloadKey)
   const inventories = useCovered(pl)
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
   React.useEffect(() => { setMenu(null) }, [pl.id])
@@ -91,7 +123,7 @@ export default function PlanDetailCard(p: Props) {
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {!deleted && pl.can_edit === false ? <BandChip><CampoIcon name="lock" size={11} />Sola lettura · area {pl.area_label}</BandChip> : null}
       </>}
-      subtitle={<>{pl.customer_name}{' · '}{scheduleText(pl)}{(pl.inventory_type_labels ?? []).length ? ` · ${(pl.inventory_type_labels ?? []).join(', ')}` : ''}</>}
+      subtitle={<>{pl.customer_name}{' · '}{scheduleText(pl)}{isDev ? ` · ${covered} device` : ''}{(pl.inventory_type_labels ?? []).length ? ` · ${(pl.inventory_type_labels ?? []).join(', ')}` : ''}</>}
       tags={<>
         {pl.next_due_date ? chip(<>prossima <b>{dIt(pl.next_due_date)}</b></>, warn) : null}
         {chip(<>ciclo <b>{done}/{covered}</b></>)}
@@ -123,6 +155,42 @@ export default function PlanDetailCard(p: Props) {
           </RecordSection>
 
           <Box id="plan-inv" sx={{ scrollMarginTop: 16 }}>
+            {isDev ? (
+              <RecordSection title={<>Device coperti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{members?.length ?? ''}</Box></>}
+                end={<>
+                  {todoN ? <Button size="small" onClick={p.onTodo}>Vedi le scadenze</Button> : null}
+                  {p.canChange && !deleted ? <Button size="small" startIcon={<CampoIcon name="plus" size={14} />} onClick={() => { setToAdd([]); setAdding(true) }}>Aggiungi device</Button> : null}
+                </>}>
+                {!members || !todo ? <RecordLoader /> : !members.length ? <RecordEmpty>Nessun device nel piano: aggiungine uno.</RecordEmpty> : (
+                  <RecordRows>
+                    {members.map((m) => {
+                      const t = todo.find((r) => r.device_id === m.device)
+                      const last = events?.find((e) => e.device === m.device)
+                      const st = t ? (dueStateOf(t.next_due_date) === 'overdue' ? 'over' : 'todo') : 'done'
+                      const where = [m.reparto, m.room].filter(Boolean).join(' › ')
+                      return (
+                        <RecordRow key={m.id}
+                          lead={<Box sx={{
+                            width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700,
+                            bgcolor: st === 'done' ? 'success.light' : st === 'over' ? 'error.light' : 'transparent', color: st === 'done' ? 'success.main' : 'error.main',
+                            boxShadow: (th) => (st === 'todo' ? `inset 0 0 0 2px ${th.palette.archie.borderStrong}` : 'none'),
+                          }}>{st === 'done' ? <CheckIcon sx={{ fontSize: 13 }} /> : st === 'over' ? '!' : null}</Box>}
+                          leadWidth={22}
+                          title={m.device_label}
+                          sub={[m.site_name, m.device_serial ? `SN ${m.device_serial}` : '', where].filter(Boolean).join(' · ') || undefined}
+                          end={<>
+                            <Box component="span" sx={{ color: st === 'over' ? 'error.main' : 'text.secondary', fontWeight: st === 'over' ? 600 : 400 }}>
+                              {st === 'done' ? (last ? <>fatta {dShort(last.performed_at)}{last.result !== 'ok' ? ` · ${RESULT_LABEL[last.result as Result]}` : ''}</> : 'fatta') : st === 'over' ? `scaduta ${daysLabel(t!.next_due_date)}` : `entro ${dShort(t!.next_due_date)}`}
+                            </Box>
+                            {p.canChange && !deleted ? <Tooltip title="Togli dal piano"><IconButton size="small" aria-label={`Togli ${m.device_label} dal piano`} onClick={(e) => { e.stopPropagation(); setRemoving(m) }} sx={{ width: 28, height: 28 }}><CampoIcon name="x" size={14} /></IconButton></Tooltip> : null}
+                          </>}
+                          onClick={() => { p.onClose(); navigate(`/devices${buildQuery({ open: m.device })}`) }} />
+                      )
+                    })}
+                  </RecordRows>
+                )}
+              </RecordSection>
+            ) : (
             <RecordSection title={<>Inventari coperti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{inventories?.length ?? ''}</Box></>}
               end={todoN ? <Button size="small" onClick={p.onTodo}>Vedi le scadenze</Button> : undefined}>
               {!inventories || !todo ? <RecordLoader /> : !inventories.length ? <RecordEmpty>Nessun inventario attivo di questi tipi per il cliente.</RecordEmpty> : (
@@ -150,6 +218,7 @@ export default function PlanDetailCard(p: Props) {
                 </RecordRows>
               )}
             </RecordSection>
+            )}
           </Box>
 
           <RecordSection title={<>Storico rapportini<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{events?.length ?? ''}</Box></>}>
@@ -161,7 +230,7 @@ export default function PlanDetailCard(p: Props) {
                       <Box component="b" sx={{ fontSize: 13, fontWeight: 650 }}>{dIt(e.performed_at).slice(0, 5)}</Box>
                       <Box component="small" sx={{ fontSize: 10, color: 'text.secondary' }}>{e.performed_at.slice(0, 4)}</Box>
                     </Box>}
-                    title={e.inventory_name || 'Inventario'}
+                    title={e.device ? e.device_label || 'Device' : e.inventory_name || 'Inventario'}
                     sub={[e.tech_name || 'nessun tecnico', e.notes].filter(Boolean).join(' · ')}
                     end={<><ResultBadge result={e.result as Result} />{e.pdf_url ? <Tooltip title="Apri il PDF"><IconButton size="small" aria-label="Apri il PDF" onClick={() => window.open(e.pdf_url ?? '', '_blank', 'noopener')} sx={{ width: 28, height: 28 }}><CampoIcon name="file" size={14} /></IconButton></Tooltip> : null}</>} />
                 ))}
@@ -178,7 +247,9 @@ export default function PlanDetailCard(p: Props) {
               <RecordValue label="Cadenza" wide>{scheduleText(pl)}</RecordValue>
               <RecordValue label="Prossima scadenza">{pl.next_due_date ? dIt(pl.next_due_date) : null}</RecordValue>
               <RecordValue label="Avviso">{pl.alert_days_before} giorni prima</RecordValue>
-              <RecordValue label="Tipi coperti" wide>{(pl.inventory_type_labels ?? []).join(', ') || null}</RecordValue>
+              {isDev
+                ? <RecordValue label="Copre" wide>{`${covered} device scelti uno per uno`}</RecordValue>
+                : <RecordValue label="Tipi coperti" wide>{(pl.inventory_type_labels ?? []).join(', ') || null}</RecordValue>}
               <RecordValue label="Ultima esecuzione">{pl.last_done_date ? dIt(pl.last_done_date) : null}</RecordValue>
               <RecordValue label="Stato">{pl.is_active ? 'Attivo' : 'Non attivo'}</RecordValue>
             </RecordGrid>
@@ -191,6 +262,31 @@ export default function PlanDetailCard(p: Props) {
           </RecordSection>
         </Box>
       </Box>
+
+      <Dialog open={adding} onClose={busy ? undefined : () => setAdding(false)} aria-labelledby="pd-add-t" slotProps={{ paper: { sx: { width: 560, maxWidth: 'calc(100vw - 32px)', borderRadius: '12px' } } }}>
+        <Box sx={{ p: '16px 18px 12px', borderBottom: '1px solid', borderColor: 'divider' }}>
+          <Typography id="pd-add-t" component="h2" sx={{ fontSize: 16, fontWeight: 650 }}>Aggiungi device</Typography>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: 0.25 }}>Solo i device seguiti di {pl.customer_name}.</Typography>
+        </Box>
+        <Box sx={{ p: '14px 18px' }}>
+          <PlanDevicePicker customerId={pl.customer} value={toAdd} onChange={setToAdd} exclude={(members ?? []).map((m) => m.device)} />
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', p: '12px 18px', borderTop: '1px solid', borderColor: 'divider', bgcolor: 'archie.surface2' }}>
+          <Button color="inherit" onClick={() => setAdding(false)} disabled={busy}>Annulla</Button>
+          <Button variant="contained" startIcon={<CheckIcon />} disabled={busy || !toAdd.length} onClick={() => void addDevices()}>{toAdd.length > 1 ? `Aggiungi ${toAdd.length} device` : 'Aggiungi'}</Button>
+        </Box>
+      </Dialog>
+
+      <Dialog open={Boolean(removing)} onClose={busy ? undefined : () => setRemoving(null)} aria-labelledby="pd-rm-t" slotProps={{ paper: { sx: { width: 420, maxWidth: 'calc(100vw - 32px)', borderRadius: '12px' } } }}>
+        <Box sx={{ p: '16px 18px' }}>
+          <Typography id="pd-rm-t" component="h2" sx={{ fontSize: 16, fontWeight: 650 }}>Togliere il device dal piano?</Typography>
+          <Typography sx={{ fontSize: 13, color: 'text.secondary', mt: 0.75 }}>{removing?.device_label} non avrà più scadenze in questo piano. I rapportini già registrati restano.</Typography>
+        </Box>
+        <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', p: '12px 18px', borderTop: '1px solid', borderColor: 'divider' }}>
+          <Button color="inherit" onClick={() => setRemoving(null)} disabled={busy}>Annulla</Button>
+          <Button variant="contained" color="error" disabled={busy} onClick={() => removing && void removeMember(removing)}>Togli dal piano</Button>
+        </Box>
+      </Dialog>
     </RecordModal>
   )
 }
