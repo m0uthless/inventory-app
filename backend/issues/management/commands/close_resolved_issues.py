@@ -2,7 +2,7 @@
 Management command: close_resolved_issues
 ==========================================
 Chiude automaticamente le issue in stato «Risolta» la cui data di chiusura
-(closed_at) è avvenuta almeno 48 ore fa.
+(closed_at) è avvenuta almeno `issues.autoclose_days` giorni fa (Impostazioni di Archie, predefinito 2).
 
 Uso:
     python manage.py close_resolved_issues
@@ -12,18 +12,18 @@ Schedulazione consigliata (crontab, ogni ora):
     0 * * * * python manage.py close_resolved_issues >> /var/log/close_issues.log 2>&1
 """
 
-from core.app_settings import int_setting
 import datetime
 
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from core.app_settings import int_setting
 from core.modules import is_module_enabled
 from issues.models import Issue, IssueStatus
 
 
 class Command(BaseCommand):
-    help = "Chiude automaticamente le issue risolte da più di 48 ore."
+    help = "Chiude automaticamente le issue risolte da più dei giorni impostati in Impostazioni di Archie › Issue."
 
     def add_arguments(self, parser):
         parser.add_argument(

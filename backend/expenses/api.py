@@ -11,7 +11,6 @@ Perimetro permessi (deciso in chat, ricalca attendance/api.py Piano Ferie):
     solo lo spazio per la firma a mano (vedi pdf_export.py).
 """
 from __future__ import annotations
-from core.app_settings import upload_max_bytes
 
 from decimal import Decimal
 
@@ -26,6 +25,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
+from core.app_settings import upload_max_bytes
 from audit.utils import log_event, to_change_value_for_field
 from core.media import build_action_url, protected_media_response
 from core.mixins import SoftDeleteAuditMixin
@@ -219,7 +219,6 @@ class ExpenseKmTripViewSet(viewsets.ModelViewSet):
 
 # ─── ExpenseReceipt ───────────────────────────────────────────────────────────
 
-RECEIPT_MAX_BYTES = 15 * 1024 * 1024  # 15 MB
 RECEIPT_ALLOWED_EXTENSIONS = ["jpg", "jpeg", "png", "pdf", "heic"]
 RECEIPT_ALLOWED_CONTENT_TYPES = ["image/jpeg", "image/png", "image/heic", "application/pdf"]
 

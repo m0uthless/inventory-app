@@ -2,7 +2,7 @@ import { api } from '@shared/api/client'
 
 export type SettingValue = string | number
 export type AppSettingRow = { key: string; label: string; kind: 'emails' | 'int' | 'lines'; value: SettingValue | string[]; default: SettingValue | string[]; min: number | null; max: number | null; unit?: string; help?: string }
-export type AppSettingsSection = { key: string; label: string; settings: AppSettingRow[] }
+export type AppSettingsSection = { key: string; label: string; help?: string; settings: AppSettingRow[] }
 export type AppSettingsData = { sections: AppSettingsSection[] }
 
 export const appSettingsApi = {

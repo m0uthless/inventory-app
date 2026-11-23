@@ -1,4 +1,3 @@
-from core.app_settings import check_waiting_reason, int_setting, waiting_reason_label
 import logging
 import datetime
 from datetime import timedelta
@@ -17,6 +16,7 @@ from rest_framework.views import APIView
 from django_filters.rest_framework import DjangoFilterBackend
 from django.contrib.auth import get_user_model
 
+from core.app_settings import int_setting, label_for_reason, normalize_waiting_reason, reason_labels
 from attendance.models import LeaveArea
 from audit.utils import log_event, to_change_value_for_field
 from drive.access import filter_accessible_files, has_file_access
@@ -358,7 +358,7 @@ class AreaTaskSerializer(serializers.ModelSerializer):
     waiting_reason_label = serializers.SerializerMethodField()
 
     def get_waiting_reason_label(self, obj) -> str:
-        return waiting_reason_label(obj.waiting_reason)
+        return label_for_reason(obj.waiting_reason, reason_labels(self.context))
 
     class Meta:
         model  = AreaTask
@@ -475,7 +475,7 @@ class AreaTaskSerializer(serializers.ModelSerializer):
         # senza motivo, che restano modificabili); fuori dall'attesa si svuota.
         status_value = attrs.get('status', getattr(self.instance, 'status', AreaTask.STATUS_DA_FARE))
         if 'waiting_reason' in attrs:
-            check_waiting_reason(attrs['waiting_reason'], getattr(self.instance, 'waiting_reason', ''))
+            attrs['waiting_reason'] = normalize_waiting_reason(attrs['waiting_reason'], getattr(self.instance, 'waiting_reason', ''))
         if status_value == AreaTask.STATUS_IN_ATTESA:
             reason = attrs.get('waiting_reason', getattr(self.instance, 'waiting_reason', ''))
             entering = 'status' in attrs and getattr(self.instance, 'status', None) != AreaTask.STATUS_IN_ATTESA
@@ -573,7 +573,7 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     (create/update/delete/restore): solo sui task della propria area
     (`request.user.profile.leave_area`); il superuser può sempre.
 
-    Nella lista i task completati da più di `AreaTask.HIDE_COMPLETED_AFTER_DAYS`
+    Nella lista i task completati da più di `area_tasks.hide_completed_days` (Impostazioni di Archie)
     giorni sono nascosti (restano in DB): `?include_hidden=1` li mostra.
     Vale solo per `action == 'list'`, così un task completato da tempo resta
     apribile per id e ripristinabile.
@@ -1018,7 +1018,7 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     @action(detail=False, methods=['get'], url_path='stats')
     def stats(self, request):
         """Indicatori della pagina sull'area indicata (`?area=`, assente = tutte).
-        I completati contano solo se chiusi negli ultimi `HIDE_COMPLETED_AFTER_DAYS`
+        I completati contano solo se chiusi negli ultimi `area_tasks.hide_completed_days`
         giorni, come nella lista."""
         qs = AreaTask.objects.filter(deleted_at__isnull=True)
         area = request.query_params.get('area')

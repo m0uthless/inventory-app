@@ -84,3 +84,11 @@ export function reasonOptions(meta: Record<string, { label: string }>, current?:
 
 /** «1 giorno» / «N giorni». */
 export const giorni = (n: number) => `${n} ${n === 1 ? 'giorno' : 'giorni'}`
+
+/** Etichetta di un motivo dall'elenco già caricato (per codice fuori dai componenti, come la
+ *  cronologia della issue); un motivo tolto si mostra dalla chiave con l'iniziale maiuscola. */
+export function waitingReasonLabel(key: string): string {
+  if (!key) return ''
+  const found = (cache ?? PUBLIC_DEFAULTS).waiting_reasons.find((r) => r.key === key)
+  return found ? found.label : key.charAt(0).toUpperCase() + key.slice(1)
+}

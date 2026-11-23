@@ -1,5 +1,4 @@
 from __future__ import annotations
-from core.app_settings import int_setting
 
 from datetime import timedelta
 
@@ -7,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from core.app_settings import int_setting
 from core.emails import send_templated_email
 from core.models import AreaTask, ScheduledJobRun
 from core.modules import is_module_enabled
@@ -16,24 +16,22 @@ from issues.models import Issue, IssueStatus
 User = get_user_model()
 
 JOB_NAME = "send_deadline_digest"
-SEND_HOUR = 8  # ora locale (TIME_ZONE=Europe/Rome), non UTC
-DEADLINE_WINDOW_DAYS = 3
 
 
 class Command(BaseCommand):
     """Invia un'unica email giornaliera per utente con le scadenze nei
-    prossimi 3 giorni: task della sua area (`core.AreaTask`, stessa logica
+    prossimi `notifications.deadline_days` giorni: task della sua area (`core.AreaTask`, stessa logica
     di `refresh_notifications`) e issue a lui assegnate (`Issue.due_date`).
 
     Pensato per girare via il loop shell del container `cron` (ogni 15
-    minuti, docker-compose.yml) — ma esegue solo se sono le 8:00 locali
+    minuti, docker-compose.yml) — ma esegue solo all'ora `notifications.digest_hour` (locale)
     (Europe/Rome) e non ha già girato oggi (vedi `ScheduledJobRun`), così il
     loop può chiamarlo spesso senza generare invii duplicati.
 
-    Nessuna email per un utente senza scadenze nei prossimi 3 giorni.
+    Nessuna email per un utente senza scadenze nel periodo.
     """
 
-    help = "Invia l'email giornaliera con le scadenze (task area + issue) nei prossimi 3 giorni."
+    help = "Invia l'email giornaliera con le scadenze (task area + issue) nei prossimi giorni (Impostazioni di Archie › Notifiche)."
 
     def handle(self, *args, **options):
         now_local = timezone.localtime()

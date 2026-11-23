@@ -221,7 +221,10 @@ function AppSettingsPage() {
           </Box>
           {newSections.map((sec) => (
             <Box key={sec.key} component="section" aria-labelledby={`set-${sec.key}`} sx={{ ...card, p: { xs: 2, sm: 2.5 }, display: 'grid', gap: 2.25, scrollMarginTop: 16 }}>
-              <Typography id={`set-${sec.key}`} component="h2" sx={{ fontSize: 16, fontWeight: 650 }}>{sec.label}</Typography>
+              <Box>
+                <Typography id={`set-${sec.key}`} component="h2" sx={{ fontSize: 16, fontWeight: 650 }}>{sec.label}</Typography>
+                {sec.help ? <Typography sx={{ fontSize: 13, color: 'text.secondary', lineHeight: 1.5, mt: 0.5 }}>{sec.help}</Typography> : null}
+              </Box>
               {generic(sec.key)}
             </Box>
           ))}

@@ -230,6 +230,7 @@ class UserAdminCreateSerializer(serializers.Serializer):
     is_active = serializers.BooleanField(required=False, default=True)
     group_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
     module_permissions = serializers.DictField(required=False)
+    km_rate = serializers.DecimalField(max_digits=4, decimal_places=3, min_value=0, required=False)
     extra_permission_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
     profile = serializers.DictField(required=False)
     # {"level": "none"|"read"|"read_write"|"full", "customer_id": int|null}
@@ -473,6 +474,7 @@ class UserAdminViewSet(
 
             TechnicianKmRate.objects.update_or_create(
                 user=user, defaults={"rate_per_km": data["km_rate"], "deleted_at": None, "updated_by": requester},
+                create_defaults={"rate_per_km": data["km_rate"], "created_by": requester, "updated_by": requester},
             )
             changed_fields.append("km_rate")
 

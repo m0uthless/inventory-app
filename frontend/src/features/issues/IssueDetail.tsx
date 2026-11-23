@@ -1,4 +1,4 @@
-import { useWaitingReasonMeta } from '../settings/publicSettings'
+import { useWaitingReasonMeta, waitingReasonLabel } from '../settings/publicSettings'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Popover, Tooltip, Typography } from '@mui/material'
@@ -23,7 +23,7 @@ import { useIssueWiki } from './useIssueWiki'
 import { IssuePriorityMark, IssueStatusBadge } from './IssueBadges'
 import { assigneeChoices, canSelfAssign, keepsAssignee } from './issueUsers'
 import {
-  PRIORITY_META, STATUS_META, WAITING_REASON_META, fmtIssueDate, fmtIssueDateTime,
+  PRIORITY_META, STATUS_META, fmtIssueDate, fmtIssueDateTime,
   issueAuthorInitials, issueAuthorName, issueInventoryLabel,
   type AreaOption,
   type CategoryOption, type IssueComment, type IssueRow, type UserOption,
@@ -92,7 +92,7 @@ const fmtVal = (field: string, v: unknown): string => {
   if (v == null || v === '') return '—'
   if (field === 'status') return STATUS_META[String(v)]?.label ?? String(v)
   if (field === 'priority') return PRIORITY_META[String(v)]?.label ?? String(v)
-  if (field === 'waiting_reason') return WAITING_REASON_META[String(v)]?.label ?? String(v)
+  if (field === 'waiting_reason') return waitingReasonLabel(String(v))
   if (Array.isArray(v)) return v.join(', ')
   if (typeof v === 'object') return '…'
   return String(v)

@@ -6,7 +6,6 @@ Entrambi i ViewSet sono riservati agli utenti interni: lettura con
 (`total_value`) è visibile/scrivibile solo con `contracts.view_contract_value`.
 """
 from __future__ import annotations
-from core.app_settings import upload_max_bytes
 
 from datetime import timedelta
 
@@ -21,6 +20,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from core.app_settings import upload_max_bytes
 from audit.utils import log_event
 from core.media import build_action_url, protected_media_response
 from core.mixins import PurgeActionMixin, RestoreActionMixin, SoftDeleteAuditMixin
@@ -31,7 +31,6 @@ from portal.permissions import IsInternalOrPortalDedicatedApp, PortalModelPermis
 
 from .models import REMINDER_DAYS_MAX, REMINDER_DAYS_MIN, Contract, ContractStatus, Seller
 
-DOCUMENT_MAX_BYTES = 15 * 1024 * 1024  # 15 MB
 DOCUMENT_ALLOWED_EXTENSIONS = ["pdf"]
 DOCUMENT_ALLOWED_CONTENT_TYPES = ["application/pdf"]
 

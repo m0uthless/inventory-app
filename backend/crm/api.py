@@ -1,4 +1,3 @@
-from core.app_settings import int_setting
 import io
 import datetime
 import re
@@ -19,6 +18,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from core.app_settings import int_setting
 from crm.models import Customer, Site, Contact, CustomerVpnAccess
 # Import a livello di modulo: inventory.models e issues.models importano
 # crm.models (non crm.api), quindi non si crea alcun ciclo.
@@ -126,7 +126,6 @@ class CustomerFilter(filters.FilterSet):
         )
 
 # Finestra di "contratto in scadenza" per la vista e l'indicatore della pagina Clienti.
-CONTRACT_EXPIRING_DAYS = 60
 
 
 def _count_subquery(related_qs, *, distinct=False, group_field="customer_id"):

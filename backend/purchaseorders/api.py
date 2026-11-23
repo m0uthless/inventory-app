@@ -1,5 +1,4 @@
 from __future__ import annotations
-from core.app_settings import upload_max_bytes
 
 from datetime import date, datetime, time
 
@@ -11,6 +10,7 @@ from django.db.models.functions import ExtractMonth
 from django.utils import timezone
 from django_filters import rest_framework as filters
 from django_filters.rest_framework import DjangoFilterBackend
+from core.app_settings import upload_max_bytes
 from portal.permissions import IsInternalOrPortalDedicatedApp
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -35,7 +35,6 @@ from .models import (
     PurchaseOrderType,
 )
 
-DOCUMENT_MAX_BYTES = 15 * 1024 * 1024  # 15 MB
 DOCUMENT_ALLOWED_EXTENSIONS = ["pdf"]
 DOCUMENT_ALLOWED_CONTENT_TYPES = ["application/pdf"]
 

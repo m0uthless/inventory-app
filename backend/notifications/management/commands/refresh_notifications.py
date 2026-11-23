@@ -1,5 +1,4 @@
 from __future__ import annotations
-from core.app_settings import int_setting
 
 from datetime import timedelta
 
@@ -7,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from core.app_settings import int_setting
 from core.emails import send_templated_email
 from core.models import AreaTask
 from core.modules import is_module_enabled
@@ -21,7 +21,7 @@ class Command(BaseCommand):
     a partire dalle stesse due sorgenti già usate dalla precedente campanella
     "live" in header:
 
-      - manutenzioni in scadenza entro 30 giorni (`maintenance.api.plans.todo_rows_for_jobs`,
+      - manutenzioni in scadenza entro `maintenance.notify_window_days` giorni (`maintenance.api.plans.todo_rows_for_jobs`,
         lo stesso calcolo di cicli/override della vista `todo`, senza passare
         dall'API) — notificato a tutti
         gli utenti attivi non-Portal, come faceva la vecchia campanella
@@ -75,7 +75,7 @@ class Command(BaseCommand):
             removed += stale.count()
             stale.delete()
 
-        # Le scadenze di manutenzione vanno per email solo all'ufficio (riepilogo delle 8:00,
+        # Le scadenze di manutenzione vanno per email solo all'ufficio (riepilogo giornaliero,
         # notifications/maintenance_office.py): agli utenti resta la notifica in-app.
         emailed = self._send_digest_emails([], area_to_email)
 

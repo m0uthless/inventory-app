@@ -1,4 +1,3 @@
-from core.app_settings import check_waiting_reason, upload_max_bytes, waiting_reason_label
 from django.db.models import Q
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -12,6 +11,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
+from core.app_settings import label_for_reason, normalize_waiting_reason, reason_labels, upload_max_bytes
 from audit.utils import log_event, to_change_value_for_field
 from core.emails import send_templated_email
 from core.technicians import eligible_issue_assignee_q, is_eligible_issue_assignee
@@ -28,7 +28,6 @@ from core.media import protected_media_response
 from core.uploads import sniff_mime, validate_upload
 
 # Allegati (spec 2026-11-20): 25 MB, tipi d'ufficio e di diagnostica.
-ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024
 ATTACHMENT_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "gif", "webp", "txt", "log", "csv", "zip", "docx", "xlsx"]
 _ZIPS = {"application/zip", "application/x-zip-compressed",
          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -127,7 +126,7 @@ class IssueSerializer(serializers.ModelSerializer):
     waiting_reason_label    = serializers.SerializerMethodField()
 
     def get_waiting_reason_label(self, obj) -> str:
-        return waiting_reason_label(obj.waiting_reason)
+        return label_for_reason(obj.waiting_reason, reason_labels(self.context))
     comments_count          = serializers.SerializerMethodField()
     attachments_count       = serializers.SerializerMethodField()
     days_open               = serializers.SerializerMethodField()
@@ -198,14 +197,6 @@ class IssueSerializer(serializers.ModelSerializer):
             return current_closed_at or timezone.localdate()
         return None
 
-    def _auto_close_at(self, closed_at):
-        """Restituisce la data di auto-chiusura: 48h (2 giorni) dopo closed_at."""
-        if closed_at is None:
-            return None
-        import datetime
-        from core.app_settings import int_setting
-        return closed_at + datetime.timedelta(days=int_setting("issues.autoclose_days"))
-
     def create(self, validated_data):
         status_value = validated_data.get("status", IssueStatus.OPEN)
         validated_data["closed_at"] = self._sync_closed_at(status_value)
@@ -233,7 +224,8 @@ class IssueSerializer(serializers.ModelSerializer):
         status_value = attrs.get("status", getattr(self.instance, "status", None))
         if "waiting_reason" in attrs:
             waiting_reason = attrs["waiting_reason"]
-            check_waiting_reason(waiting_reason, getattr(self.instance, "waiting_reason", ""))
+            waiting_reason = normalize_waiting_reason(waiting_reason, getattr(self.instance, "waiting_reason", ""))
+            attrs["waiting_reason"] = waiting_reason
         else:
             waiting_reason = getattr(self.instance, "waiting_reason", "")
         if status_value == IssueStatus.WAITING:

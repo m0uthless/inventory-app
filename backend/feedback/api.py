@@ -1,4 +1,3 @@
-from core.app_settings import upload_max_bytes
 from django.db.models import Count, Q
 from django.utils import timezone
 from django_filters import rest_framework as filters
@@ -11,6 +10,7 @@ from rest_framework.response import Response
 
 from django.contrib.auth import get_user_model
 
+from core.app_settings import upload_max_bytes
 from audit.utils import log_event
 from portal.permissions import IsInternalOrPortalDedicatedApp
 from core.emails import send_templated_email
@@ -23,7 +23,6 @@ User = get_user_model()
 
 
 
-SCREENSHOT_MAX_BYTES = 10 * 1024 * 1024
 SCREENSHOT_ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 SCREENSHOT_ALLOWED_CONTENT_TYPES = {"image/png", "image/jpeg", "image/webp"}
 

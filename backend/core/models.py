@@ -364,7 +364,6 @@ class AreaTask(TimeStampedModel):
     ]
 
     # Nascondi i task completati dalle liste dopo N giorni dal completamento.
-    HIDE_COMPLETED_AFTER_DAYS = 3
 
     area = models.ForeignKey(
         'attendance.LeaveArea',

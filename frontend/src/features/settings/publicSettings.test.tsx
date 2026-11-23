@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reasonOptions, resetPublicSettingsCache, usePublicSettings, useWaitingReasonMeta } from './publicSettings'
+import { reasonOptions, resetPublicSettingsCache, usePublicSettings, useWaitingReasonMeta, waitingReasonLabel } from './publicSettings'
 
 const api = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('@shared/api/client', () => ({ api }))
@@ -37,5 +37,14 @@ describe('impostazioni pubbliche', () => {
     api.get.mockRejectedValue(new Error('x'))
     const s = renderHook(() => usePublicSettings()).result.current
     expect([s.issues_autoclose_days, s.area_tasks_hide_completed_days, s.maintenance_notify_window_days, s.notifications_digest_hour]).toEqual([2, 3, 30, 8])
+  })
+
+  it('etichetta di un motivo fuori dai componenti (cronologia della issue)', async () => {
+    api.get.mockResolvedValue({ data: { waiting_reasons: [{ key: 'siemens healthineers', label: 'Siemens Healthineers' }] } })
+    expect(waitingReasonLabel('philips')).toBe('Philips')
+    const { result } = renderHook(() => useWaitingReasonMeta())
+    await waitFor(() => expect(result.current['siemens healthineers']).toBeTruthy())
+    expect(waitingReasonLabel('siemens healthineers')).toBe('Siemens Healthineers')
+    expect(waitingReasonLabel('elco')).toBe('Elco')
   })
 })

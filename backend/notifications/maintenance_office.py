@@ -1,24 +1,23 @@
 """Riepilogo della Manutenzione all'ufficio (decisioni di Fede, 2026-11-21).
 
 Agli indirizzi di «Impostazioni di Archie › Manutenzione» parte, con il riepilogo delle
-8:00, un'email con le scadenze scadute e quelle dei prossimi 30 giorni — solo se c'è
+ora del riepilogo giornaliero, un'email con le scadenze scadute e quelle della finestra impostata (Impostazioni di Archie) — solo se c'è
 qualcosa di nuovo rispetto all'ultimo invio (vedi `OfficeDigestMark`). Gli utenti non
 ricevono più queste scadenze per email: resta la notifica in-app.
 """
 from __future__ import annotations
-from core.app_settings import int_setting
 
 from datetime import date, timedelta
 
 from django.utils import timezone
 
+from core.app_settings import int_setting
 from core.app_settings import maintenance_office_emails
 from core.emails import send_templated_email
 from core.modules import is_module_enabled
 from notifications.email_items import group_by_day
 from notifications.models import OfficeDigestMark
 
-WINDOW_DAYS = 30
 
 
 def _todo_rows(today: date, until: date) -> list[dict]:

@@ -34,6 +34,11 @@ SECTIONS = {
     "issues": "Issue", "notifications": "Notifiche", "area_tasks": "Task di area", "uploads": "Allegati",
 }
 
+# Note di sezione mostrate sotto il titolo nella pagina Impostazioni.
+SECTION_HELP = {
+    "uploads": "Dimensione massima di un file caricato, per tipo. Il tetto è 25 MB per tutti: è il limite del server.",
+}
+
 # Tetto dei limiti degli allegati: `client_max_body_size 25m` di nginx/backend.conf.
 UPLOAD_CAP_MB = 25
 UPLOAD_KINDS = ("issue", "contract", "po", "expense", "feedback")
@@ -70,8 +75,7 @@ SETTINGS: dict[str, SettingDef] = {
         SettingDef("uploads.contract_max_mb", "uploads", "Contratti", "int", 15, 1, UPLOAD_CAP_MB, "MB"),
         SettingDef("uploads.po_max_mb", "uploads", "Purchase Order", "int", 15, 1, UPLOAD_CAP_MB, "MB"),
         SettingDef("uploads.expense_max_mb", "uploads", "Scontrini dei rimborsi", "int", 15, 1, UPLOAD_CAP_MB, "MB"),
-        SettingDef("uploads.feedback_max_mb", "uploads", "Screenshot di Bug e feature", "int", 10, 1, UPLOAD_CAP_MB, "MB",
-                   f"Dimensione massima di un file caricato; il tetto è {UPLOAD_CAP_MB} MB (limite del server)."),
+        SettingDef("uploads.feedback_max_mb", "uploads", "Screenshot di Bug e feature", "int", 10, 1, UPLOAD_CAP_MB, "MB"),
     )
 }
 
@@ -119,6 +123,8 @@ def _coerce(d: SettingDef, raw):
             raise SettingError(f"Ogni voce al massimo {LINE_MAX_LEN} caratteri.")
         if d.max is not None and len(items) > d.max:
             raise SettingError(f"Al massimo {d.max} voci.")
+        if d.key == "issues.waiting_reasons":
+            _check_reason_keys(items)
         return "\n".join(items), items
     if d.kind == "emails":
         valid, invalid = parse_emails(str(raw if raw is not None else ""))
@@ -178,12 +184,54 @@ def waiting_reason_label(key: str) -> str:
     return key[:1].upper() + key[1:]
 
 
-def check_waiting_reason(value: str, current: str = "") -> None:
-    """Un motivo nuovo dev'essere nell'elenco; quello già salvato resta valido anche se tolto."""
+REASON_KEY_MAX = 64  # = max_length di waiting_reason su Issue e AreaTask
+
+
+def _check_reason_keys(items: list[str]) -> None:
+    """Le voci dei motivi devono dare chiavi diverse e non più lunghe del campo (es. «ß» → «ss»)."""
+    seen: dict[str, str] = {}
+    for v in items:
+        k = _reason_key(v)
+        if len(k) > REASON_KEY_MAX:
+            raise SettingError(f"«{v}» è troppo lungo come motivo (al massimo {REASON_KEY_MAX} caratteri).")
+        if k in seen:
+            raise SettingError(f"«{seen[k]}» e «{v}» sono lo stesso motivo.")
+        seen[k] = v
+
+
+def normalize_waiting_reason(value: str, current: str = "") -> str:
+    """Chiave del motivo da salvare: accetta la chiave o il nome (maiuscole e spazi non contano).
+    Un motivo nuovo dev'essere nell'elenco; quello già salvato resta valido anche se tolto."""
     from rest_framework import serializers
 
-    if value and value != current and value not in {k for k, _ in waiting_reasons()}:
+    if not value or value == current:
+        return value
+    key = _reason_key(value)
+    if key == current:
+        return current
+    if key not in {k for k, _ in waiting_reasons()}:
         raise serializers.ValidationError({"waiting_reason": "Motivo non presente nell'elenco delle Impostazioni di Archie."})
+    return key
+
+
+def check_waiting_reason(value: str, current: str = "") -> None:
+    """Come `normalize_waiting_reason` ma senza restituire la chiave."""
+    normalize_waiting_reason(value, current)
+
+
+def reason_labels(context: dict | None = None) -> dict[str, str]:
+    """Chiave → etichetta dei motivi, letta una volta per richiesta (cache nel context del serializer)."""
+    if context is None:
+        return dict(waiting_reasons())
+    if "_waiting_reason_labels" not in context:
+        context["_waiting_reason_labels"] = dict(waiting_reasons())
+    return context["_waiting_reason_labels"]
+
+
+def label_for_reason(key: str, labels: dict[str, str]) -> str:
+    if not key:
+        return ""
+    return labels.get(key) or key[:1].upper() + key[1:]
 
 
 def upload_max_bytes(kind: str) -> int:
@@ -216,7 +264,7 @@ def all_settings() -> dict:
              "min": d.min, "max": d.max, "unit": d.unit, "help": d.help}
             for d in SETTINGS.values() if d.section == sec_key
         ]
-        sections.append({"key": sec_key, "label": sec_label, "settings": items})
+        sections.append({"key": sec_key, "label": sec_label, "help": SECTION_HELP.get(sec_key, ""), "settings": items})
     return {"sections": sections}
 
 

@@ -27,7 +27,7 @@ const data = (emails = 'contratti@biotron.it; amministrazione@biotron.it', days 
   ] }, { key: 'issues', label: 'Issue', settings: [
     { key: 'issues.autoclose_days', label: 'Chiusura automatica delle risolte dopo', kind: 'int', value: 2, default: 2, min: 1, max: 30, unit: 'giorni', help: 'Dopo la risoluzione.' },
     { key: 'issues.waiting_reasons', label: "Motivi dell'attesa", kind: 'lines', value: ['Philips', 'Elco'], default: ['Philips'], min: null, max: 20, unit: '', help: 'Una voce per riga.' },
-  ] }, { key: 'uploads', label: 'Allegati', settings: [
+  ] }, { key: 'uploads', label: 'Allegati', help: 'Tetto 25 MB per tutti i tipi.', settings: [
     { key: 'uploads.issue_max_mb', label: 'Issue', kind: 'int', value: 25, default: 25, min: 1, max: 25, unit: 'MB', help: '' },
   ] }],
 })
@@ -136,6 +136,7 @@ describe('Impostazioni di Archie', () => {
     expect(screen.getByRole('heading', { name: 'Allegati' })).toBeInTheDocument()
     expect(screen.getByLabelText('Chiusura automatica delle risolte dopo')).toHaveValue(2)
     expect(screen.getByText('Dopo la risoluzione.')).toBeInTheDocument()
+    expect(screen.getByText('Tetto 25 MB per tutti i tipi.')).toBeInTheDocument()
     expect(screen.getAllByText('giorni').length).toBeGreaterThan(0)
     expect(screen.getByText(/prossimi 30 giorni/)).toBeInTheDocument()
   })
