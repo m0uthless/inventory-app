@@ -65,11 +65,18 @@ async function toSummary() {
 }
 
 async function signAll() {
+  fireEvent.change(screen.getByLabelText(/Nome e cognome di chi firma/), { target: { value: 'Mario Rossi' } })
   click('Firma del tecnico')
   click(/Firma qui: Firma del tecnico/)
   click('Firma del cliente')
   click(/Firma qui: Firma del cliente/)
-  fireEvent.change(screen.getByLabelText(/Nome e cognome di chi firma/), { target: { value: 'Mario Rossi' } })
+}
+
+const expectUnsigned = () => {
+  expect(screen.getByRole('button', { name: 'Firma del tecnico' })).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'Firma del tecnico' })).toBeNull()
+  expect(screen.queryByRole('img', { name: 'Firma del cliente' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Invia il rapportino' })).toBeDisabled()
 }
 
 describe('MaintenanceReportMobile', () => {
@@ -157,5 +164,54 @@ describe('MaintenanceReportMobile', () => {
     expect(await screen.findByText(/Luogo: Indica il luogo dell'intervento\./)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Riepilogo' })).toBeInTheDocument()
     expect(localStorage.getItem(KEY)).not.toBeNull()
+  })
+
+  it('modificare i dati dopo le firme le annulla tutte e due', async () => {
+    await toSummary()
+    await signAll()
+    expect(screen.getByRole('img', { name: 'Firma del cliente' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Invia il rapportino' })).toBeEnabled()
+    click('Modifica: Lavoro')
+    fireEvent.change(screen.getByLabelText(/Lavoro eseguito/), { target: { value: 'Altro testo' } })
+    click('Avanti')
+    await screen.findByRole('heading', { name: 'Dove e quanto' })
+    click('Avanti')
+    await screen.findByRole('heading', { name: 'Riepilogo' })
+    expectUnsigned()
+  })
+
+  it('«Indietro» dal riepilogo annulla le firme', async () => {
+    await toSummary()
+    await signAll()
+    click('Indietro')
+    await screen.findByRole('heading', { name: 'Dove e quanto' })
+    click('Avanti')
+    await screen.findByRole('heading', { name: 'Riepilogo' })
+    expectUnsigned()
+  })
+
+  it('cambiare il nome di chi firma annulla le firme', async () => {
+    await toSummary()
+    await signAll()
+    fireEvent.change(screen.getByLabelText(/Nome e cognome di chi firma/), { target: { value: 'Maria Rossi' } })
+    expectUnsigned()
+  })
+
+  it('una bozza completa ripresa (dopo un nuovo login) riparte dal riepilogo, da firmare', async () => {
+    localStorage.setItem(KEY, JSON.stringify({
+      client_uuid: '11111111-2222-4333-8444-555555555555', plan: 7, inventory: 12, device: null, performed_at: '2026-11-20',
+      result: 'ok', tech: 4, company: 'biotron', intervention_type: 'contract', request_text: 'Manutenzione programmata — Verifica semestrale',
+      request_date: '2026-11-10', work_done: 'Fatto', instruments: [], spare_parts: [], place: 'on_site', place_other: '',
+      start_time: '', end_time: '', hours_text: '', km: null, customer_signer_name: 'Mario Rossi',
+    }))
+    show('/m/rapportino/7/inventory/12')
+    expect(await screen.findByRole('heading', { name: 'Riepilogo' })).toBeInTheDocument()
+    expectUnsigned()
+  })
+
+  it('una bozza incompleta riparte dall\'intestazione', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ client_uuid: '11111111-2222-4333-8444-555555555555', company: 'biotron', work_done: '' }))
+    show('/m/rapportino/7/inventory/12')
+    expect(await screen.findByRole('heading', { name: 'Intestazione' })).toBeInTheDocument()
   })
 })

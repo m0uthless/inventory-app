@@ -51,8 +51,8 @@ export default function Login() {
   const dark = theme.palette.mode === 'dark'
   const still = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [webgl] = React.useState(hasWebGL)
-  // URL completo (anche query), così i link del telefono (/m/rapportino/…) tornano dove puntavano.
-  const from = returnPathOf(location.state)
+  // URL completo (anche query) da state.from o da ?next= (sessione scaduta): i link del telefono tornano dove puntavano.
+  const from = returnPathOf(location.state, location.search)
 
   const [ambito, setAmbito] = React.useState<Ambito>('archie')
   const [username, setUsername] = React.useState('')

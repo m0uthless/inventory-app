@@ -42,6 +42,12 @@ const FIELD_LABEL: Record<string, string> = {
   tech_signature: 'Firma del tecnico', customer_signature: 'Firma del cliente', client_uuid: 'Rapportino',
 }
 
+function firstIncompleteStep(d: ReportDraft): Step | undefined {
+  const errors = draftErrors(d)
+  return ORDER.find((s) => (STEP_FIELDS[s] ?? []).some((f) => errors[f]))
+}
+const isIncomplete = (d: ReportDraft) => firstIncompleteStep(d) !== undefined
+
 function sendErrorOf(e: unknown): SendError {
   const status = (e as { response?: { status?: number } })?.response?.status
   if (!status) return { kind: 'network' }
@@ -111,9 +117,12 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
     if (!row || !key) return
     const last = lastChoices()
     // Sopra i predefiniti: una bozza di una versione precedente potrebbe non avere tutti i campi.
-    const d = { ...newDraft(row, last.company, last.tech), ...loadDraft(key) }
+    const stored = loadDraft(key)
+    const d = { ...newDraft(row, last.company, last.tech), ...stored }
     saveDraft(key, d)
     setDraft(d)
+    // Bozza ripresa (es. dopo un nuovo login) già completa: si riparte dalle firme.
+    if (stored && !isIncomplete(d)) setStep('summary')
   }, [row, key])
 
   const update = React.useCallback((patch: Partial<ReportDraft>) => {
@@ -153,7 +162,11 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
   const errors = draftErrors(draft)
   const visible = shown ? errors : {}
   const index = ORDER.indexOf(step)
-  const go = (s: Step) => { setShown(false); setStep(s); window.scrollTo?.(0, 0) }
+  const go = (s: Step) => {
+    // Tornare a un passo dei dati vuol dire poter cambiare ciò che è stato firmato: le firme si rifanno.
+    if (s !== 'summary' && s !== 'done') setSigs({})
+    setShown(false); setStep(s); window.scrollTo?.(0, 0)
+  }
   const next = () => {
     if ((STEP_FIELDS[step] ?? []).some((f) => errors[f])) { setShown(true); return }
     go(ORDER[index + 1])
@@ -164,7 +177,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
 
   const send = async () => {
     // Le regole dei passi valgono anche qui: una bozza ricaricata potrebbe essere incompleta.
-    const missing = ORDER.find((s) => (STEP_FIELDS[s] ?? []).some((f) => errors[f]))
+    const missing = firstIncompleteStep(draft)
     if (missing) { setShown(true); setStep(missing); return }
     if (!sigs.tech || !sigs.customer) return
     setSending(true); setSendError(null)
@@ -228,7 +241,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
       ) : (
         <>
           <StepSummary d={draft} row={row} techName={techName} sigs={sigs} onSign={setPad} onEdit={go}
-            onSignerName={(v) => update({ customer_signer_name: v })} />
+            onSignerName={(v) => { update({ customer_signer_name: v }); setSigs({}) }} />
           {sendError ? (
             <Alert severity={sendError.kind === 'fields' ? 'error' : 'warning'} sx={{ mt: 2 }} role="alert">
               {sendError.kind === 'network' ? 'Connessione assente: il rapportino non è stato inviato. Le firme restano, premi «Riprova».'

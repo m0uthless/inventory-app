@@ -86,10 +86,12 @@ export default function StepSummary({ d, row, techName, sigs, onSign, onSignerNa
       </Section>
       <Section title="Firme">
         <Box sx={{ display: 'grid', gap: 1.5, mt: 0.5 }}>
+          <Field id="mr-signer" label="Nome e cognome di chi firma per il cliente" value={d.customer_signer_name} error={nameError}
+            helperText={sigs.tech || sigs.customer ? 'Cambiarlo annulla le firme già fatte.' : undefined}
+            onChange={(e) => onSignerName(e.target.value)} slotProps={{ htmlInput: { maxLength: 255, autoComplete: 'off' } }} />
           <SignatureBox label="Firma del tecnico" image={sigs.tech} onSign={() => onSign('tech')} />
           <SignatureBox label="Firma del cliente" image={sigs.customer} onSign={() => onSign('customer')} disabled={!sigs.tech} />
-          <Field id="mr-signer" label="Nome e cognome di chi firma per il cliente" value={d.customer_signer_name} error={nameError}
-            onChange={(e) => onSignerName(e.target.value)} slotProps={{ htmlInput: { maxLength: 255, autoComplete: 'off' } }} />
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Se torni a modificare i dati, le firme si rifanno.</Typography>
         </Box>
       </Section>
     </Box>
