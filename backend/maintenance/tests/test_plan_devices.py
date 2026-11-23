@@ -142,3 +142,13 @@ def test_remove_member(admin, world):
     assert admin.delete(f"{URL}{m.id}/").status_code == 204
     m.refresh_from_db()
     assert m.deleted_at is not None
+
+
+def test_member_has_plan_info_and_device_filter(admin, world):
+    p, d, other = world["plan"](), world["dev"](), world["dev"]()
+    MaintenancePlanDevice.objects.create(plan=p, device=d)
+    MaintenancePlanDevice.objects.create(plan=p, device=other)
+    rows = admin.get(URL, {"device": d.id}).data["results"]
+    assert len(rows) == 1
+    assert rows[0]["plan_title"] == p.title
+    assert rows[0]["schedule_type"] == "interval" and rows[0]["interval_unit"] == "years" and rows[0]["interval_value"] == 1

@@ -599,7 +599,7 @@ export default function SiteRepository() {
 
       {devDetail ? (
         <DeviceDetailModal detail={devDetail} canChange={hasPerm(PERMS.device.device.change)} canDelete={hasPerm(PERMS.device.device.delete)}
-          canViewContracts={hasPerm(PERMS.contracts.contract.view)} onClose={() => setDevDetail(null)}
+          canViewContracts={hasPerm(PERMS.contracts.contract.view)} canViewMaintenance={hasPerm(PERMS.maintenance.plan.view)} onClose={() => setDevDetail(null)}
           onSaved={() => { void loadDevice(devDetail.id); setDevReload((n) => n + 1) }}
           onDelete={async () => { try { await api.delete(`/devices/${devDetail.id}/`); toast.success('Device spostato nel cestino'); setDevDetail(null); setDevReload((n) => n + 1) } catch (e) { toast.error(apiErrorToMessage(e)) } }}
           onRestore={async () => { try { await api.post(`/devices/${devDetail.id}/restore/`); toast.success('Device ripristinato'); await loadDevice(devDetail.id); setDevReload((n) => n + 1) } catch (e) { toast.error(apiErrorToMessage(e)) } }} />

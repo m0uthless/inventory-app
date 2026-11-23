@@ -134,7 +134,7 @@ export default function Devices() {
       </Box>
 
       {openId && detail ? (
-        <DeviceDetailModal detail={detail} canChange={canChange} canDelete={canDelete} canViewContracts={canViewContracts}
+        <DeviceDetailModal detail={detail} canChange={canChange} canDelete={canDelete} canViewContracts={canViewContracts} canViewMaintenance={hasPerm(PERMS.maintenance.plan.view)}
           position={idx >= 0 ? `${idx + 1} di ${rows.length}` : undefined}
           onPrev={idx > 0 ? () => grid.setOpenId(rows[idx - 1].id) : undefined}
           onNext={idx >= 0 && idx < rows.length - 1 ? () => grid.setOpenId(rows[idx + 1].id) : undefined}

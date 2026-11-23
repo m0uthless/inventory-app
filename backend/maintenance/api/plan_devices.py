@@ -48,6 +48,12 @@ class MaintenancePlanDeviceSerializer(serializers.ModelSerializer):
     site_name = serializers.SerializerMethodField()
     customer_id = serializers.IntegerField(source="plan.customer_id", read_only=True)
     plan_next_due_date = serializers.DateField(source="plan.next_due_date", read_only=True)
+    plan_title = serializers.CharField(source="plan.title", read_only=True)
+    schedule_type = serializers.CharField(source="plan.schedule_type", read_only=True)
+    interval_value = serializers.IntegerField(source="plan.interval_value", read_only=True, allow_null=True)
+    interval_unit = serializers.CharField(source="plan.interval_unit", read_only=True, allow_null=True)
+    fixed_month = serializers.IntegerField(source="plan.fixed_month", read_only=True, allow_null=True)
+    fixed_day = serializers.IntegerField(source="plan.fixed_day", read_only=True, allow_null=True)
     effective_due_date = serializers.SerializerMethodField()
 
     def get_device_label(self, obj) -> str:
@@ -67,6 +73,7 @@ class MaintenancePlanDeviceSerializer(serializers.ModelSerializer):
             "id", "plan", "device",
             "device_label", "device_serial", "device_type_label", "reparto", "room",
             "site_id", "site_name", "customer_id", "plan_next_due_date",
+            "plan_title", "schedule_type", "interval_value", "interval_unit", "fixed_month", "fixed_day",
             "due_date_override", "effective_due_date", "notes",
             "created_at", "updated_at", "deleted_at",
         ]

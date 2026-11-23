@@ -1,4 +1,5 @@
 import * as React from 'react'
+import DeviceMaintenanceCard from './DeviceMaintenanceCard'
 import { useNavigate } from 'react-router-dom'
 import { Box, Button, ButtonBase, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
@@ -42,6 +43,8 @@ export type DeviceDetailModalProps = {
   canChange: boolean
   canDelete: boolean
   canViewContracts: boolean
+  /** Card «Manutenzione» (maintenance.view_maintenanceplan, modulo acceso). */
+  canViewMaintenance?: boolean
   position?: string
   onPrev?: () => void
   onNext?: () => void
@@ -221,6 +224,7 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
               ) : <RecordEmpty>Nessun contratto copre questo device.</RecordEmpty>}
             </RecordSection>
           ) : null}
+          {p.canViewMaintenance ? <DeviceMaintenanceCard deviceId={d.id} onLeave={blocked} /> : null}
         </Box>
 
         <Box component="aside" aria-label="Device" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>

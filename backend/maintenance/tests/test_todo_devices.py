@@ -131,3 +131,8 @@ def test_plan_stats_target(client, w):
 def test_search_by_serial(client, w):
     rows = _rows(client, target="device", search=w["b"].serial_number.lower())
     assert [r["device_id"] for r in rows] == [w["b"].id]
+
+
+def test_todo_filter_device(client, w):
+    rows = _rows(client, target="device", device=w["a"].id)
+    assert [r["device_id"] for r in rows] == [w["a"].id]

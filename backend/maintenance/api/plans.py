@@ -80,7 +80,7 @@ def _device_member_counts(plans) -> dict[int, int]:
     return counts
 
 
-def _device_todo_rows(plans, site_param=None) -> list[dict]:
+def _device_todo_rows(plans, site_param=None, device_param=None) -> list[dict]:
     """Righe di todo dei piani Device: una per ogni membro seguito (spec 2026-11-22)."""
     if not plans:
         return []
@@ -88,6 +88,8 @@ def _device_todo_rows(plans, site_param=None) -> list[dict]:
     members = _followed_members(plans).select_related("device", "device__site", "device__type", "device__manufacturer")
     if site_param:
         members = members.filter(device__site_id=site_param)
+    if device_param and str(device_param).isdigit():
+        members = members.filter(device_id=int(device_param))
     rows = []
     for m in members:
         plan, dev = by_id[m.plan_id], m.device
@@ -671,7 +673,8 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                         "fixed_day":             plan.fixed_day,
                     })
 
-        rows += _device_todo_rows(device_plans, site_param)
+        device_param = request.query_params.get("device") if hasattr(request, "query_params") else None
+        rows += _device_todo_rows(device_plans, site_param, device_param)
 
         # Escludi le coppie (plan, inventory|device) già completate (ok/ko) nel ciclo corrente.
         # Le righe con result='partial' rimangono visibili.

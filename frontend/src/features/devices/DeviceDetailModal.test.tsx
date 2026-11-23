@@ -89,4 +89,28 @@ describe('DeviceDetailModal', () => {
     await screen.findByText('Assistenza CT')
     expect(api.get).toHaveBeenCalledWith('/contracts/', expect.objectContaining({ params: expect.objectContaining({ device: 4 }) }))
   })
+
+  it('card Manutenzione: piani del device con la prossima scadenza', async () => {
+    const MT: Record<string, unknown> = {
+      '/maintenance-plan-devices/': [{ id: 9, plan: 77, device: 4, plan_title: 'Preventiva TC', schedule_type: 'interval', interval_value: 6, interval_unit: 'months', effective_due_date: '2027-01-10' }],
+      '/maintenance-plans/todo/': [{ target: 'device', plan_id: 77, device_id: 4, next_due_date: '2027-01-10' }],
+      '/maintenance-events/': [{ id: 3, plan: 77, device: 4, performed_at: '2026-07-02', result: 'ok' }],
+    }
+    api.get.mockImplementation((url: string) => Promise.resolve({ data: MT[url] ?? LISTS[url] ?? [] }))
+    render(<ThemeProvider theme={theme}><MemoryRouter>
+      <DeviceDetailModal detail={detail} canChange canDelete canViewContracts canViewMaintenance onClose={vi.fn()} onSaved={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByText('Preventiva TC')).toBeInTheDocument()
+    expect(screen.getByText('Manutenzione')).toBeInTheDocument()
+    expect(screen.getByText(/Ogni 6 mesi/)).toBeInTheDocument()
+    expect(screen.getByText(/entro il/)).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith('/maintenance-plan-devices/', expect.objectContaining({ params: expect.objectContaining({ device: 4 }) }))
+  })
+
+  it('card Manutenzione vuota', async () => {
+    render(<ThemeProvider theme={theme}><MemoryRouter>
+      <DeviceDetailModal detail={detail} canChange canDelete canViewContracts canViewMaintenance onClose={vi.fn()} onSaved={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByText('Nessun piano di manutenzione.')).toBeInTheDocument()
+  })
 })
