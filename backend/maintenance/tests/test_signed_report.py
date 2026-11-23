@@ -241,6 +241,36 @@ def test_signature_validation(w):
     assert last_number("biotron") == 0
 
 
+def _png_declaring(width: int, height: int) -> str:
+    """PNG minimo con IHDR che dichiara width×height e un IDAT minuscolo (i pixel non ci sono)."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 1, 0, 0, 0, 0)
+    raw = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(b"\0")) + chunk(b"IEND", b"")
+    return "data:image/png;base64," + base64.b64encode(raw).decode()
+
+
+@pytest.mark.parametrize("size", [(4001, 10), (10, 4001), (100_000, 100_000), (20_000, 20_000)])
+def test_signature_dimensions_capped(w, size):
+    payload = _payload(w, customer_signature=_png_declaring(*size))
+    r = _client(_user()).post(URL, payload, format="json")
+    assert r.status_code == 400, r.data
+    assert "customer_signature" in r.data
+    assert not MaintenanceEvent.objects.filter(plan=w["iplan"]).exists()
+
+
+def test_signature_at_max_side_accepted(w):
+    buf = io.BytesIO()
+    Image.new("1", (4000, 4)).save(buf, format="PNG")
+    sig = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+    r = _client(_user()).post(URL, _payload(w, tech_signature=sig), format="json")
+    assert r.status_code == 201, r.data
+
+
 def test_text_and_list_limits(w):
     c = _client(_user())
     for kw, field in [

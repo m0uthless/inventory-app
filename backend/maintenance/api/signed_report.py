@@ -12,6 +12,7 @@ import binascii
 import io
 import logging
 import uuid
+import warnings
 
 from django.core.files.base import ContentFile
 from django.db import IntegrityError, transaction
@@ -31,6 +32,7 @@ from maintenance.visibility import can_edit_plan
 logger = logging.getLogger(__name__)
 
 SIGNATURE_MAX_BYTES = 300 * 1024
+SIGNATURE_MAX_SIDE = 4000
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 DATA_URL_PREFIX = "data:image/png;base64,"
 MAX_INSTRUMENTS = 30
@@ -58,6 +60,7 @@ class PngSignatureField(serializers.Field):
     default_error_messages = {
         "invalid": "La firma deve essere un'immagine PNG (data:image/png;base64,…).",
         "too_large": "La firma supera i 300 KB.",
+        "too_big": "La firma supera i 4000 pixel di lato.",
     }
 
     def to_internal_value(self, data):
@@ -72,9 +75,19 @@ class PngSignatureField(serializers.Field):
         if not raw.startswith(PNG_MAGIC):
             self.fail("invalid")
         try:
-            with Image.open(io.BytesIO(raw)) as img:
-                img.verify()
-        except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+            with warnings.catch_warnings():
+                # Le «decompression bomb» diventano errori: 400, mai 500.
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(io.BytesIO(raw)) as img:
+                    width, height = img.size
+                    if width > SIGNATURE_MAX_SIDE or height > SIGNATURE_MAX_SIDE:
+                        self.fail("too_big")
+                    img.verify()
+        except serializers.ValidationError:
+            raise
+        except Exception:
+            # Pillow solleva errori vari (UnidentifiedImageError, OSError, SyntaxError,
+            # DecompressionBombError/Warning, …): qualunque immagine illeggibile è un 400.
             self.fail("invalid")
         return raw
 
