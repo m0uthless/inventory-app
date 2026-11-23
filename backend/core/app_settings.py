@@ -59,6 +59,10 @@ SETTINGS: dict[str, SettingDef] = {
                    "Una manutenzione compare nelle notifiche quando mancano al massimo questi giorni."),
         SettingDef("maintenance.default_alert_days", "maintenance", "Avviso predefinito per i piani nuovi", "int", 14, 0, 365, "giorni",
                    "Proposto nel modulo «Nuovo piano»; ogni piano può averne uno suo."),
+        SettingDef("maintenance.report_next_biotron", "maintenance", "Prossimo numero rapportino Biotron", "int", 1, 1, 9_999_999, "",
+                   "Numero del prossimo rapportino firmato di Biotron S.p.A.; non può essere minore dell'ultimo già usato."),
+        SettingDef("maintenance.report_next_medical_imaging", "maintenance", "Prossimo numero rapportino Medical Imaging", "int", 1, 1, 9_999_999, "",
+                   "Numero del prossimo rapportino firmato di Medical Imaging srl; non può essere minore dell'ultimo già usato."),
         SettingDef("issues.autoclose_days", "issues", "Chiusura automatica delle risolte dopo", "int", 2, 1, 30, "giorni",
                    "Le issue risolte passano a «Chiusa» dopo questi giorni dalla risoluzione."),
         SettingDef("issues.waiting_reasons", "issues", "Motivi dell'attesa", "lines", "Philips\nElco\nCliente\nExprivia\nAltro", None, 20, "",
@@ -113,7 +117,7 @@ def parse_lines(raw: str) -> list[str]:
     return out
 
 
-def _coerce(d: SettingDef, raw):
+def _coerce(d: SettingDef, raw, strict: bool = True):
     """Valore validato da salvare (stringa) e valore tipizzato; SettingError se non valido."""
     if d.kind == "lines":
         items = parse_lines("\n".join(raw) if isinstance(raw, list) else str(raw if raw is not None else ""))
@@ -138,6 +142,13 @@ def _coerce(d: SettingDef, raw):
         raise SettingError("Serve un numero intero.") from None
     if (d.min is not None and n < d.min) or (d.max is not None and n > d.max):
         raise SettingError(f"Serve un numero tra {d.min} e {d.max}.")
+    if strict and d.key.startswith("maintenance.report_next_") and n != get_setting(d.key):
+        # Un valore già salvato resta valido anche dopo l'uso: il controllo vale solo per i cambi.
+        from maintenance.reports import last_number
+
+        last = last_number(d.key.removeprefix("maintenance.report_next_"))
+        if n <= last:
+            raise SettingError(f"Deve essere maggiore dell'ultimo numero usato ({last})")
     return str(n), n
 
 
@@ -149,7 +160,7 @@ def _typed(d: SettingDef, stored: str | None):
     if stored is None:
         return _default(d)
     try:
-        return _coerce(d, stored)[1]
+        return _coerce(d, stored, strict=False)[1]
     except SettingError:
         return _default(d)
 

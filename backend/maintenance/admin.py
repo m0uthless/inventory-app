@@ -1,6 +1,6 @@
 from django.contrib import admin
 from import_export.admin import ImportExportModelAdmin
-from .models import Tech, MaintenancePlan, MaintenanceEvent, MaintenanceNotification
+from .models import Tech, MaintenancePlan, MaintenanceEvent, MaintenanceNotification, MaintenanceReport
 
 @admin.register(Tech)
 class TechAdmin(ImportExportModelAdmin):
@@ -25,3 +25,18 @@ class MaintenanceNotificationAdmin(ImportExportModelAdmin):
     list_display = ("id", "plan", "inventory", "due_date", "sent_at", "status", "deleted_at", "updated_at")
     search_fields = ("recipient_internal", "recipient_tech")
     list_filter = ("status", "deleted_at")
+
+@admin.register(MaintenanceReport)
+class MaintenanceReportAdmin(admin.ModelAdmin):
+    list_display = ("id", "company", "number", "event", "customer_name", "signed_at")
+    list_filter = ("company", "intervention_type")
+    search_fields = ("customer_name", "tech_name", "number")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

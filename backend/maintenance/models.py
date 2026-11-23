@@ -1,6 +1,7 @@
 from django.db import models
 from core.models import TimeStampedModel, InventoryType
 from crm.models import Customer
+from .reports import ReportCompany, InterventionType, InterventionPlace  # noqa: F401
 
 
 class Tech(TimeStampedModel):
@@ -241,3 +242,62 @@ class MaintenanceNotification(TimeStampedModel):
 
     def __str__(self):
         return f"{self.plan_id} / {self.inventory_id} {self.due_date} {self.status}"
+
+
+class ReportCounter(models.Model):
+    """Ultimo numero di rapportino assegnato, per azienda."""
+    company = models.CharField(max_length=32, unique=True, choices=ReportCompany.choices)
+    last_number = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Contatore rapportini"
+        verbose_name_plural = "Contatori rapportini"
+
+    def __str__(self):
+        return f"{self.company}: {self.last_number}"
+
+
+class MaintenanceReport(TimeStampedModel):
+    """Rapportino di intervento firmato dal telefono, uno per evento di manutenzione."""
+    event = models.OneToOneField(MaintenanceEvent, on_delete=models.PROTECT, related_name="report")
+    company = models.CharField(max_length=32, choices=ReportCompany.choices)
+    number = models.PositiveIntegerField()
+    client_uuid = models.UUIDField(unique=True)
+
+    intervention_type = models.CharField(max_length=32, choices=InterventionType.choices)
+    request_text = models.TextField(blank=True)
+    request_date = models.DateField(null=True, blank=True)
+    work_done = models.TextField(blank=True)
+    # [{"type", "model", "serial"}]
+    instruments = models.JSONField(default=list, blank=True)
+    # [str]
+    spare_parts = models.JSONField(default=list, blank=True)
+
+    place = models.CharField(max_length=16, choices=InterventionPlace.choices)
+    place_other = models.CharField(max_length=255, blank=True)
+    start_time = models.TimeField(null=True, blank=True)
+    end_time = models.TimeField(null=True, blank=True)
+    hours_text = models.CharField(max_length=64, blank=True)
+    km = models.PositiveIntegerField(null=True, blank=True)
+
+    # Istantanea al momento della firma
+    customer_name = models.CharField(max_length=255)
+    customer_address = models.TextField(blank=True)
+    device_text = models.TextField(blank=True)
+    tech_name = models.CharField(max_length=255)
+    customer_signer_name = models.CharField(max_length=255)
+
+    tech_signature = models.ImageField(upload_to="maintenance_reports/")
+    customer_signature = models.ImageField(upload_to="maintenance_reports/")
+    signed_at = models.DateTimeField()
+    created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="maintenance_reports_created")
+
+    class Meta:
+        verbose_name = "Rapportino firmato"
+        verbose_name_plural = "Rapportini firmati"
+        constraints = [
+            models.UniqueConstraint(fields=["company", "number"], name="uq_maint_report_company_number"),
+        ]
+
+    def __str__(self):
+        return f"Rapportino {self.company} n. {self.number}"
