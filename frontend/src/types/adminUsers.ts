@@ -27,11 +27,15 @@ export type PermissionModule = {
   is_portal_dedicated: boolean // true per portal/device/vlan (esclusivi del Portal)
 }
 
+/** Lato predefinito di Site Repository e Manutenzione (spec 2026-11-23); "" = come il gruppo / nessuno. */
+export type AssetSide = '' | 'inventory' | 'device'
+
 export type AdminGroupRow = {
   id: number
   name: string
   user_count: number
   permissions_state: PermissionState
+  default_asset_side?: AssetSide
 }
 
 export type AdminUserProfile = {
@@ -44,6 +48,7 @@ export type AdminUserProfile = {
   is_expense_secretary: boolean
   birth_date: string | null
   gender: 'M' | 'F' | null
+  default_asset_side?: AssetSide
 }
 
 export type AdminUserGroupRef = { id: number; name: string }

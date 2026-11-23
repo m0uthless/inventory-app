@@ -79,4 +79,15 @@ describe('GroupDetailModal', () => {
     expect(screen.queryByRole('button', { name: 'Togli Admin Test' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Togli Nicole Test' })).toBeInTheDocument()
   })
+
+  it('lato predefinito: «Nessuno» di partenza, «Device» si salva nel gruppo', async () => {
+    show()
+    const sel = screen.getByRole('combobox', { name: /Lato predefinito/ })
+    expect(sel).toHaveTextContent('Nessuno')
+    fireEvent.mouseDown(sel)
+    fireEvent.click(await screen.findByRole('option', { name: 'Device' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalled())
+    expect(api.patch.mock.calls[0][1].default_asset_side).toBe('device')
+  })
 })

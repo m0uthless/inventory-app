@@ -86,4 +86,15 @@ describe('UserDetailModal', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Esci senza salvare' }))
     expect(onClose).toHaveBeenCalled()
   })
+
+  it('lato predefinito: «Come il gruppo» di partenza, «Device» si salva nel profilo', async () => {
+    show()
+    const sel = screen.getByRole('combobox', { name: 'Lato predefinito' })
+    expect(sel).toHaveTextContent('Come il gruppo')
+    fireEvent.mouseDown(sel)
+    fireEvent.click(await screen.findByRole('option', { name: 'Device' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+    expect(api.patch.mock.calls[0][1].profile.default_asset_side).toBe('device')
+  })
 })

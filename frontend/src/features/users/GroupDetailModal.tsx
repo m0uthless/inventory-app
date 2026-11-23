@@ -1,11 +1,11 @@
 import * as React from 'react'
-import { Autocomplete, Box, Button, ButtonBase, IconButton, TextField, Tooltip, Typography } from '@mui/material'
+import { Autocomplete, Box, Button, ButtonBase, IconButton, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
 import { api } from '@shared/api/client'
 import { apiErrorToMessage } from '@shared/api/error'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import { useToast } from '@shared/ui/toast'
 import { CampoIcon, RecordModal, RecordSection, bandButtonSx } from '../../ui/campo'
-import type { AdminGroupRow, AdminUserRow, ModuleRwd, PermissionModule, RwdLevel } from '../../types/adminUsers'
+import type { AssetSide, AdminGroupRow, AdminUserRow, ModuleRwd, PermissionModule, RwdLevel } from '../../types/adminUsers'
 import { LEVEL_TO_RWD, rwdLevelIndex, rwdToLevel } from '../../types/adminUsers'
 import { PermMatrix } from './PermMatrix'
 import { LEVEL_LABEL, archieModules, fullName, portalModules } from './usersModel'
@@ -38,6 +38,7 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
   const toast = useToast()
   const initialMembers = React.useMemo(() => users.filter((u) => u.groups.some((g) => g.id === group.id)).map((u) => u.id), [users, group.id])
   const [name, setName] = React.useState(group.name)
+  const [side, setSide] = React.useState<AssetSide>(group.default_asset_side ?? '')
   const [mods, setMods] = React.useState<Record<string, ModuleRwd>>(group.permissions_state.modules)
   const [extra, setExtra] = React.useState<Set<string>>(new Set(group.permissions_state.extra_permissions))
   const [members, setMembers] = React.useState<Set<number>>(new Set(initialMembers))
@@ -60,6 +61,7 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
   const changes = (() => {
     const c: string[] = []
     if (name.trim() !== group.name) c.push('nome')
+    if (side !== (group.default_asset_side ?? '')) c.push('lato')
     allApps.forEach((a) => { if (permChanged(a)) c.push(`perm:${a}`) })
     const before = new Set(group.permissions_state.extra_permissions)
     if (extra.size !== before.size || [...extra].some((x) => !before.has(x))) c.push('speciali')
@@ -83,7 +85,7 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
     setBusy(true)
     try {
       const { data } = await api.patch<AdminGroupRow>(`/admin-groups/${group.id}/`, {
-        name: name.trim(), module_permissions: mods,
+        name: name.trim(), module_permissions: mods, default_asset_side: side,
         extra_permission_ids: [...extra].map((c) => ids.get(c)).filter((x): x is number => typeof x === 'number'),
         ...(membersChanged ? { user_ids: [...members] } : {}),
       })
@@ -204,6 +206,13 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
 
           <RecordSection title="Gruppo">
             <TextField fullWidth size="small" label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
+            <TextField select fullWidth size="small" label="Lato predefinito" value={side} onChange={(e) => setSide(e.target.value as AssetSide)} sx={{ mt: 1.5 }}
+              helperText="Con quale lato i membri aprono Site Repository e Manutenzione (vale se l'utente non ne ha uno suo)"
+              slotProps={{ select: { displayEmpty: true, SelectDisplayProps: { 'aria-label': 'Lato predefinito' } as React.HTMLAttributes<HTMLDivElement> }, inputLabel: { shrink: true } }}>
+              <MenuItem value="">Nessuno</MenuItem>
+              <MenuItem value="inventory">IT Asset</MenuItem>
+              <MenuItem value="device">Device</MenuItem>
+            </TextField>
             <Box sx={{ display: 'flex', gap: 1, mt: 1.75, flexWrap: 'wrap' }}>
               <Button variant="outlined" disabled={busy} startIcon={<CampoIcon name="copy" size={15} />} onClick={() => onDuplicate(group)}>Duplica…</Button>
               <Button variant="outlined" color="error" disabled={busy} onClick={() => setDel(true)}>Elimina…</Button>

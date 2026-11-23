@@ -10,7 +10,7 @@ import { BandTag, CampoIcon, RecordModal, RecordSection, bandButtonSx } from '..
 import { useList } from '../../ui/campo/ListRows'
 import { agoLabel } from '../../utils/agoLabel'
 import { actionMeta, entityIcon, entityLabel, objectTitle, whenLabel, type AuditEvent } from '../audit/auditModel'
-import type { AdminGroupRow, AdminUserRow, ModuleRwd, PermissionModule, ResetPasswordResponse, RwdLevel } from '../../types/adminUsers'
+import type { AdminGroupRow, AdminUserRow, AssetSide, ModuleRwd, PermissionModule, ResetPasswordResponse, RwdLevel } from '../../types/adminUsers'
 import { LEVEL_TO_RWD, rwdToLevel } from '../../types/adminUsers'
 import { archieModules, fullName, levelSource, maxLevel, portalModules, roleTags, type LeaveAreaOption } from './usersModel'
 import { ExtraPermissions, GroupTag, LevelPicker, ResetPasswordResultDialog, UserAvatar } from './usersUi'
@@ -138,6 +138,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     for (const k of ['is_philips', 'is_functional_account', 'is_leave_coordinator', 'is_expense_secretary', 'leave_area', 'birth_date', 'gender'] as const) {
       if ((prof[k] ?? null) !== (user.profile[k] ?? null)) c.push(k)
     }
+    if ((prof.default_asset_side ?? '') !== (user.profile.default_asset_side ?? '')) c.push('default_asset_side')
     const apps = new Set([...Object.keys(direct), ...Object.keys(user.direct_permissions.modules)])
     apps.delete('portal')
     apps.forEach((a) => { if (!sameRwd(direct[a], user.direct_permissions.modules[a])) c.push(`perm:${a}`) })
@@ -161,7 +162,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     if (portalLevel !== 'none' && (!portalCustomers.length || !portalDefault)) { toast.error('Per il Portal scegli almeno un cliente e quello predefinito.'); return }
     void patch({
       first_name: first, last_name: last, email, group_ids: groupIds,
-      profile: { is_philips: prof.is_philips, is_functional_account: prof.is_functional_account, is_leave_coordinator: prof.is_leave_coordinator, is_expense_secretary: prof.is_expense_secretary, leave_area: prof.leave_area, birth_date: prof.birth_date || null, gender: prof.gender || null },
+      profile: { is_philips: prof.is_philips, is_functional_account: prof.is_functional_account, is_leave_coordinator: prof.is_leave_coordinator, is_expense_secretary: prof.is_expense_secretary, leave_area: prof.leave_area, birth_date: prof.birth_date || null, gender: prof.gender || null, default_asset_side: prof.default_asset_side ?? '' },
       module_permissions: direct, extra_permission_ids: extraIds(),
       portal_access: { level: portalLevel, customer_id: portalDefault, customer_ids: portalCustomers.map((c) => c.id) },
     }, 'Modifiche salvate.')
@@ -320,6 +321,16 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
                   <MenuItem value="">Nessuna area</MenuItem>
                   {leaveAreas.map((a) => <MenuItem key={a.id} value={a.id}>{a.label}</MenuItem>)}
                 </TextField>
+              </Box>
+              <Box>
+                <Typography sx={label}>Lato predefinito</Typography>
+                <TextField select fullWidth value={prof.default_asset_side ?? ''} disabled={locked} onChange={(e) => setFlag('default_asset_side', e.target.value as AssetSide)}
+                  slotProps={{ select: { displayEmpty: true, SelectDisplayProps: { 'aria-label': 'Lato predefinito' } as React.HTMLAttributes<HTMLDivElement> } }}>
+                  <MenuItem value="">Come il gruppo</MenuItem>
+                  <MenuItem value="inventory">IT Asset</MenuItem>
+                  <MenuItem value="device">Device</MenuItem>
+                </TextField>
+                <Typography sx={help}>Con quale lato si aprono Site Repository e Manutenzione</Typography>
               </Box>
             </Box>
           </RecordSection>
