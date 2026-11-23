@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { ThemeProvider } from '@mui/material/styles'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { resetPublicSettingsCache } from '../settings/publicSettings'
 import IssueAttachments from './IssueAttachments'
 import { THEME_REGISTRY } from '../../theme/themeRegistry'
 
@@ -23,7 +24,7 @@ const show = (canEdit = true, onChanged = vi.fn()) => {
 
 describe('IssueAttachments', () => {
   beforeEach(() => {
-    Object.values(api).forEach((f) => f.mockReset()); toast.success.mockReset(); toast.error.mockReset()
+    Object.values(api).forEach((f) => f.mockReset()); toast.success.mockReset(); toast.error.mockReset(); resetPublicSettingsCache()
     api.get.mockResolvedValue({ data: rows })
   })
 
@@ -48,7 +49,7 @@ describe('IssueAttachments', () => {
     expect(url).toBe('/issues/7/attachments/')
     expect((body as FormData).getAll('file')).toHaveLength(1)
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(api.get).toHaveBeenCalledTimes(2)
+    expect(api.get.mock.calls.filter((c) => c[0] !== '/app-settings/public/')).toHaveLength(2)
   })
 
   it('trascinare un file sulla zona lo carica', async () => {
@@ -105,6 +106,16 @@ describe('IssueAttachments', () => {
     Object.defineProperty(big, 'size', { value: 26 * 1024 * 1024 })
     fireEvent.change(screen.getByLabelText('Allega file'), { target: { files: [big] } })
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('«enorme.zip» supera i 25 MB: caricalo nel Drive o su OneDrive.'))
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('rifiuta prima dell\'invio un file oltre il limite delle Impostazioni', async () => {
+    api.get.mockImplementation((u: string) => Promise.resolve({ data: u === '/app-settings/public/' ? { upload_max_mb: { issue: 1 } } : rows }))
+    show()
+    expect(await screen.findByText(/fino a 1 MB/)).toBeInTheDocument()
+    const big = new File([new Uint8Array(2 * 1024 * 1024)], 'dump.log', { type: 'text/plain' })
+    fireEvent.change(screen.getByLabelText('Allega file'), { target: { files: [big] } })
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('1 MB')))
     expect(api.post).not.toHaveBeenCalled()
   })
 })

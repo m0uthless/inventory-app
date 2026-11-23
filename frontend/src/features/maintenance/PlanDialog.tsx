@@ -11,6 +11,7 @@ import { CampoIcon } from '../../ui/campo'
 import { ChoiceChips, FieldLabel } from '../contracts/ContractFormParts'
 import type { MtTarget, PlanRow } from '../../pages/maintenanceTypes'
 import PlanDevicePicker from './PlanDevicePicker'
+import { usePublicSettings } from '../settings/publicSettings'
 import { scheduleText } from './mtModel'
 import { fetchAll } from '../../api/fetchAll'
 
@@ -89,10 +90,21 @@ export default function PlanDialog({ open, plan, customers, onClose, onSaved, ar
   const [computing, setComputing] = React.useState(false)
   const set = <K extends keyof Form>(k: K, v: Form[K]) => { setF((x) => ({ ...x, [k]: v })); setErrors((e) => (e[k] ? { ...e, [k]: '' } : e)) }
 
+  // Avviso proposto dalle Impostazioni di Archie (spec 2026-11-23); se arriva dopo l'apertura e
+  // l'avviso non è stato toccato, si aggiorna.
+  const pubAlert = usePublicSettings().maintenance_default_alert_days
+  const appliedAlert = React.useRef(pubAlert)
+  React.useEffect(() => {
+    if (!open || plan) return
+    const prev = appliedAlert.current
+    appliedAlert.current = pubAlert
+    setF((x) => (x.alert_days_before === prev ? { ...x, alert_days_before: pubAlert } : x))
+  }, [pubAlert, open, plan])
+
   React.useEffect(() => {
     if (!open) return
     // Un piano nuovo parte con l'area del proprio profilo (come le issue).
-    setF(plan ? fromPlan(plan) : { ...EMPTY, target: defaultTarget, area: myArea ?? '' }); setErrors({})
+    setF(plan ? fromPlan(plan) : { ...EMPTY, target: defaultTarget, area: myArea ?? '', alert_days_before: appliedAlert.current }); setErrors({})
     // Tutti i tipi: si propongono quelli hardware, ma restano visibili quelli già nel piano.
     fetchAll<(typeof types)[number]>('/inventory-types/', { ordering: 'label' })
       .then(setTypes).catch(() => {})

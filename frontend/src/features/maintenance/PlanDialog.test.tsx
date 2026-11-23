@@ -3,6 +3,7 @@ import { ThemeProvider } from '@mui/material/styles'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PlanDialog from './PlanDialog'
+import { resetPublicSettingsCache } from '../settings/publicSettings'
 import { THEME_REGISTRY } from '../../theme/themeRegistry'
 import type { PlanRow } from '../../pages/maintenanceTypes'
 
@@ -23,10 +24,11 @@ const show = (plan: PlanRow | null = null, defaultTarget: 'inventory' | 'device'
   render(<ThemeProvider theme={theme}><PlanDialog open plan={plan} customers={customers} defaultTarget={defaultTarget} onClose={vi.fn()} onSaved={vi.fn()} /></ThemeProvider>)
 
 beforeEach(() => {
-  Object.values(api).forEach((f) => f.mockReset())
+  Object.values(api).forEach((f) => f.mockReset()); resetPublicSettingsCache()
   api.get.mockImplementation((u: string) => {
     if (u === '/devices/') return Promise.resolve({ data: { results: devices, next: null } })
     if (u === '/maintenance-plan-devices/') return Promise.resolve({ data: { results: members, next: null } })
+    if (u === '/app-settings/public/') return Promise.resolve({ data: { maintenance_default_alert_days: 21 } })
     if (u === '/maintenance-plans/compute-due-date/') return Promise.resolve({ data: { next_due_date: '2027-05-01' } })
     return Promise.resolve({ data: { results: [], next: null } })
   })
@@ -82,5 +84,10 @@ describe('PlanDialog · cosa copre', () => {
   it('in modifica la scelta non c\'è', () => {
     show({ id: 3, customer: 5, title: 'X', target: 'device', schedule_type: 'interval', next_due_date: '2027-01-01' } as PlanRow)
     expect(screen.queryByRole('radiogroup', { name: 'Cosa copre' })).toBeNull()
+  })
+
+  it('un piano nuovo propone l\'avviso delle Impostazioni', async () => {
+    show()
+    await waitFor(() => expect(screen.getByLabelText(/Avviso/)).toHaveValue(21))
   })
 })

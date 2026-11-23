@@ -1,3 +1,4 @@
+import { usePublicSettings } from '../settings/publicSettings'
 import * as React from 'react'
 import { Box, Button, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material'
 import { api } from '@shared/api/client'
@@ -28,6 +29,9 @@ function fmtBytes(n: number): string {
  * Quelli ereditati da un task di area sono file del Drive («[Task] …») e si aprono dal Drive.
  */
 export default function IssueAttachments({ issueId, canEdit, onChanged, onCount }: { issueId: number; canEdit: boolean; onChanged?: () => void; onCount?: (n: number) => void }) {
+  // Limite dalle Impostazioni di Archie › Allegati (tetto 25 MB, il limite di nginx).
+  const maxMb = usePublicSettings().upload_max_mb.issue
+  const maxBytes = Math.min(maxMb * 1024 * 1024, MAX_UPLOAD_BYTES)
   const toast = useToast()
   const [rows, setRows] = React.useState<IssueAttachment[] | null>(null)
   const [busy, setBusy] = React.useState(false)
@@ -44,9 +48,9 @@ export default function IssueAttachments({ issueId, canEdit, onChanged, onCount 
   const upload = async (files: FileList | File[] | null) => {
     const list = Array.from(files ?? [])
     if (!list.length || busy) return
-    // Prima dell'invio: nginx rifiuta le richieste oltre 25 MB con un errore generico.
-    const big = list.find((f) => f.size > MAX_UPLOAD_BYTES)
-    if (big) { toast.error(`«${big.name}» supera i 25 MB: caricalo nel Drive o su OneDrive.`); if (inputRef.current) inputRef.current.value = ''; return }
+    // Prima dell'invio: oltre il limite il server rifiuta (e nginx oltre 25 MB con un errore generico).
+    const big = list.find((f) => f.size > maxBytes)
+    if (big) { toast.error(`«${big.name}» supera i ${maxMb} MB: caricalo nel Drive o su OneDrive.`); if (inputRef.current) inputRef.current.value = ''; return }
     setBusy(true)
     let done = 0
     try {
@@ -100,7 +104,7 @@ export default function IssueAttachments({ issueId, canEdit, onChanged, onCount 
           onDrop={(e) => { e.preventDefault(); setOver(false); void upload(e.dataTransfer?.files ?? null) }}
           sx={{ display: 'flex', alignItems: 'center', gap: 1, p: '10px 12px', borderRadius: '8px', border: '1px dashed', borderColor: over ? 'primary.main' : 'archie.borderStrong', bgcolor: over ? 'archie.field' : 'transparent' }}>
           {busy ? <CircularProgress size={16} /> : <CampoIcon name="upload" size={18} />}
-          <Typography sx={{ fontSize: 12.5, color: 'text.secondary', flex: 1 }}>Trascina qui screenshot, log o documenti (fino a 25 MB)</Typography>
+          <Typography sx={{ fontSize: 12.5, color: 'text.secondary', flex: 1 }}>Trascina qui screenshot, log o documenti (fino a {maxMb} MB)</Typography>
           <Button size="small" variant="outlined" component="label" disabled={busy}>
             Allega file
             <input ref={inputRef} hidden type="file" multiple aria-label="Allega file"
