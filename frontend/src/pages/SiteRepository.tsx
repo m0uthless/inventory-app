@@ -14,7 +14,7 @@ import { copyToClipboard } from '@shared/utils/clipboard'
 import { buildQuery } from '@shared/utils/nav'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import { useStartSide } from '../features/maintenance/mtTarget'
+import { useMtTarget } from '../features/maintenance/mtTarget'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
 import { useOwnPageHeader } from '../layout/PageHeaderContext'
@@ -86,12 +86,13 @@ export default function SiteRepository() {
   // ── IT Asset o Device (mai insieme): si parte sempre dal lato predefinito dell'utente
   //    (o da ?lato=), il cambio vale per la visita (spec 2026-11-23) ──
   const canViewDevices = hasPerm(PERMS.device.device.view)
-  const startSide = useStartSide()
-  const [modePref, setModePref] = React.useState<RepoMode>(startSide === 'device' ? 'dev' : 'it')
-  const mode: RepoMode = canViewDevices ? modePref : 'it'
+  // Stessa regola della Manutenzione: ?lato= (seguito anche a pagina aperta, tolto al cambio a mano),
+  // altrimenti il predefinito dell'utente; senza permesso sui device resta IT Asset.
+  const [side, setSide] = useMtTarget()
+  const mode: RepoMode = canViewDevices && side === 'device' ? 'dev' : 'it'
   const dev = mode === 'dev'
   const setMode = (m: RepoMode) => {
-    setModePref(m)
+    setSide(m === 'dev' ? 'device' : 'inventory')
     setOpenProv(new Set()); setOpenCust(new Set()); setOpenSite(new Set()); setVendor(null); setQ('')
   }
 

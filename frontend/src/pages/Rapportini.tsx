@@ -32,8 +32,7 @@ import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, PageHead, TableBar, Vie
 import { daysLabel, dShort } from '../features/contracts/contractModel'
 import SectionNav from '../features/maintenance/MaintenanceNav'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
-import { mtTargetQuery, useMtTarget } from '../features/maintenance/mtTarget'
-import { useTodoStats } from '../features/maintenance/MaintenanceKpis'
+import { mtTargetQuery, useMtTarget, useOtherOverdue } from '../features/maintenance/mtTarget'
 import type { MtTarget } from './maintenanceTypes'
 import EventDetailCard from '../features/maintenance/EventDetailCard'
 import RapportinoDialog from '../features/maintenance/RapportinoDialog'
@@ -102,7 +101,7 @@ export default function Rapportini() {
   const { rows, rowCount, loading, reload } = useDrfList<EventRow>('/maintenance-events/', listParams, (e) => toast.error(apiErrorToMessage(e)))
   const [statsKey, setStatsKey] = React.useState(0)
   const stats = useEvStats(statsKey, customerF, target)
-  const todoStats = useTodoStats(statsKey, { target })
+  const otherOverdue = useOtherOverdue(target, {}, statsKey)
   const setTarget = (t: MtTarget) => { setTargetState(t); setOpenId(null); setSelected(new Set()); setCustomerF('', { patch: { page: 1, ev_plan: '' }, keepOpen: true }) }
   const reloadAll = React.useCallback(() => { reload(); setStatsKey((n) => n + 1) }, [reload])
 
@@ -268,7 +267,7 @@ export default function Rapportini() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
-        inline={<><SectionNav current="events" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={todoStats?.other_overdue ?? 0} /> : null}</>}
+        inline={<><SectionNav current="events" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={otherOverdue} /> : null}</>}
         actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpOpen(true)}>Registra rapportino</Button> : null}
       />
       <KpiStrip label="Indicatori rapportini">

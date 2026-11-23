@@ -162,7 +162,7 @@ export function CreateGroupDialog({ open, onClose, onCreated, copyFrom, modules 
     const ids = new Map<string, number>()
     modules?.forEach((m) => m.extra_permissions.forEach((p) => ids.set(p.codename, p.id)))
     const body = copyFrom
-      ? { name: name.trim(), module_permissions: copyFrom.permissions_state.modules, extra_permission_ids: copyFrom.permissions_state.extra_permissions.map((c) => ids.get(c)).filter((x): x is number => typeof x === 'number') }
+      ? { name: name.trim(), module_permissions: copyFrom.permissions_state.modules, extra_permission_ids: copyFrom.permissions_state.extra_permissions.map((c) => ids.get(c)).filter((x): x is number => typeof x === 'number'), ...(copyFrom.default_asset_side ? { default_asset_side: copyFrom.default_asset_side } : {}) }
       : { name: name.trim() }
     setBusy(true)
     try { const { data } = await api.post<AdminGroupRow>('/admin-groups/', body); toast.success(copyFrom ? 'Gruppo duplicato.' : 'Gruppo creato.'); onCreated(data) }

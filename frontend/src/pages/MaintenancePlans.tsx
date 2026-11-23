@@ -30,8 +30,7 @@ import { PERMS } from '../auth/perms'
 import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, Meter, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import SectionNav from '../features/maintenance/MaintenanceNav'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
-import { mtTargetQuery, useMtTarget } from '../features/maintenance/mtTarget'
-import { useTodoStats } from '../features/maintenance/MaintenanceKpis'
+import { mtTargetQuery, useMtTarget, useOtherOverdue } from '../features/maintenance/mtTarget'
 import type { MtTarget } from './maintenanceTypes'
 import PlanDialog from '../features/maintenance/PlanDialog'
 import MtAreaSwitch from '../features/maintenance/MtAreaSwitch'
@@ -118,7 +117,7 @@ export default function MaintenancePlans() {
   const { rows, rowCount, loading, reload } = useDrfList<PlanRow>('/maintenance-plans/', listParams, (e) => toast.error(apiErrorToMessage(e)))
   const [statsKey, setStatsKey] = React.useState(0)
   const stats = usePlanStats(statsKey, customerF, areaChoice, target)
-  const todoStats = useTodoStats(statsKey, { target, ...mtAreaParams(areaChoice) })
+  const otherOverdue = useOtherOverdue(target, mtAreaParams(areaChoice), statsKey)
   const reloadAll = React.useCallback(() => { reload(); setStatsKey((n) => n + 1) }, [reload])
   const customers = useList<Customer>('/customers/', { ordering: 'display_name', page_size: 500 }) ?? NO_ROWS
 
@@ -242,7 +241,7 @@ export default function MaintenancePlans() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
-        inline={<><SectionNav current="plans" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={todoStats?.other_overdue ?? 0} /> : null}</>}
+        inline={<><SectionNav current="plans" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={otherOverdue} /> : null}</>}
         actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setDlg({ plan: null })}>Nuovo piano</Button> : null}
       />
       <Box sx={{ mb: 1.5 }}><MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} /></Box>

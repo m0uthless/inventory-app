@@ -89,8 +89,8 @@ export function rowSub(r: Pick<TodoRow, 'target' | 'serial_number' | 'reparto' |
 export const rowTarget = (r: RowRef): { inventory: number } | { device: number } =>
   (isDev(r) ? { device: r.device_id as number } : { inventory: r.inventory_id as number })
 
-export const overrideTipOf = (override?: string | null, planDue?: string | null) =>
-  override ? `Scadenza modificata per questo inventario${planDue ? ` · il piano dice ${dShort(planDue)}` : ''}` : null
+export const overrideTipOf = (override?: string | null, planDue?: string | null, target?: 'inventory' | 'device') =>
+  override ? `Scadenza modificata per questo ${target === 'device' ? 'device' : 'inventario'}${planDue ? ` · il piano dice ${dShort(planDue)}` : ''}` : null
 
 export type PlanState = 'run' | 'done' | 'arch'
 /** In corso · Completato (tutto fatto nel ciclo) · Archiviato (scadenza prima dell'anno corrente o non attivo). */

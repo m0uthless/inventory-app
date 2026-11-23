@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { api } from '@shared/api/client'
 
 import { useAuth } from '../../auth/AuthProvider'
 import { PERMS } from '../../auth/perms'
@@ -40,4 +41,18 @@ export function useMtTarget(): [MtTarget, (t: MtTarget) => void, boolean] {
     setParams((p) => { if (!p.has(MT_TARGET_PARAM)) return p; const n = new URLSearchParams(p); n.delete(MT_TARGET_PARAM); return n }, { replace: true })
   }, [setParams])
   return [canDevices ? pref : 'inventory', set, canDevices]
+}
+
+/** Scadute dell'altro lato, per il numero rosso dell'interruttore nelle pagine Piani e Rapportini:
+ *  solo quel numero (`todo-stats?only=other_overdue`), senza tutti gli indicatori. */
+export function useOtherOverdue(target: MtTarget, filters: Record<string, unknown>, reloadKey: unknown): number {
+  const [n, setN] = React.useState(0)
+  const key = JSON.stringify(filters)
+  React.useEffect(() => {
+    let alive = true
+    api.get<{ other_overdue: number }>('/maintenance-plans/todo-stats/', { params: { target, ...JSON.parse(key), only: 'other_overdue' } })
+      .then((r) => { if (alive) setN(r.data.other_overdue ?? 0) }).catch(() => { if (alive) setN(0) })
+    return () => { alive = false }
+  }, [target, key, reloadKey])
+  return n
 }

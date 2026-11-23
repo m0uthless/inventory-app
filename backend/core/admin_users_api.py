@@ -797,14 +797,16 @@ class GroupAdminViewSet(
         )
         if ids:
             group.permissions.set(ids)
+        created_fields = ["created", "permissions"]
         if data.get("default_asset_side"):
             GroupProfile.objects.create(group=group, default_asset_side=data["default_asset_side"])
+            created_fields.append("default_asset_side")
 
         log_event(
             actor=request.user,
             action="create",
             instance=group,
-            changes={"fields": ["created", "permissions"]},
+            changes={"fields": created_fields},
             request=request,
             subject=f"Gestione gruppi: creato {group.name}",
         )

@@ -130,7 +130,10 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"inventory": "Il piano copre device, non inventari."})
         if plan.target == PlanTarget.INVENTORY and device:
             raise serializers.ValidationError({"device": "Il piano copre inventari, non device."})
-        if device:
+        # Su un rapportino esistente si ricontrolla il device solo se cambiano piano o device:
+        # le note di un device poi tolto dal piano restano modificabili.
+        unchanged = inst is not None and plan == inst.plan and device == inst.device
+        if device and not unchanged:
             if not is_followed(device) or device.customer_id != plan.customer_id:
                 raise serializers.ValidationError({"device": "Device non trovato per il cliente del piano."})
             if not MaintenancePlanDevice.objects.filter(plan=plan, device=device, deleted_at__isnull=True).exists():

@@ -288,6 +288,8 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             last_event_sq = (
                 MaintenanceEvent.objects
                 .filter(plan=OuterRef("pk"), deleted_at__isnull=True)
+                # Rapportini dei device non più seguiti: non contano (come in todo e covered_count).
+                .filter(Q(device__isnull=True) | Q(device__in=followed_devices()))
                 .order_by("-performed_at")
                 .values("performed_at")[:1]
             )
@@ -300,6 +302,9 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                     plan=OuterRef("pk"),
                     result__in=("ok", "ko", "partial"),
                     deleted_at__isnull=True,
+                )
+                .filter(Q(device__isnull=True) | Q(device__in=followed_devices()))
+                .filter(
                     performed_at__gte=OuterRef("_year_start"),
                     performed_at__lte=OuterRef("next_due_date"),
                 )
@@ -852,6 +857,13 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         from datetime import date as date_cls
 
         target = _target_param(request, allow_all=True)
+        # ?only=other_overdue: solo il numero rosso dell'interruttore (pagine Piani e Rapportini).
+        if request.query_params.get("only") == "other_overdue":
+            if target == "all":
+                return Response({"other_overdue": 0})
+            today_iso = timezone.localdate().isoformat()
+            other, _ = self._todo_rows(request, "device" if target == "inventory" else "inventory")
+            return Response({"other_overdue": sum(1 for r in other if (r["next_due_date"] or "") < today_iso)})
         rows, done = self._todo_rows(request, target)
         today = timezone.localdate()
         today_iso = today.isoformat()

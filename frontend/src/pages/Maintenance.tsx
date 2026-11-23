@@ -255,7 +255,7 @@ export default function Maintenance() {
     <Box onClick={() => onOpen(rowGridId(row))} sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: 1.5, display: 'grid', gap: 0.75, cursor: 'pointer' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography noWrap sx={{ fontWeight: 600, fontSize: 14, flex: 1, minWidth: 0 }}>{rowName(row)}</Typography>
-        <DueCell due={row.next_due_date} overrideTip={overrideTipOf(row.due_date_override, row.plan_next_due_date)} />
+        <DueCell due={row.next_due_date} overrideTip={overrideTipOf(row.due_date_override, row.plan_next_due_date, row.target)} />
       </Box>
       {dev && rowSub(row) ? <Typography noWrap sx={{ fontSize: 12, color: 'text.secondary' }}>{rowSub(row)}</Typography> : null}
       <Typography noWrap sx={{ fontSize: 12.5, color: 'text.secondary' }}>{row.customer_name}{row.site_name ? ` · ${row.site_name}` : ''} · {row.plan_title}</Typography>
