@@ -14,10 +14,10 @@ const base = {
 } as EventRow
 const signed = { ...base, report: { company: 'biotron', company_label: 'Biotron', number: 31170, signed_at: '2026-11-20T10:00:00Z', customer_signer_name: 'Mario Rossi' } } as EventRow
 
-const wrap = (ev: EventRow, over: Partial<{ canChange: boolean }> = {}) => render(
+const wrap = (ev: EventRow, over: Partial<{ canChange: boolean; canReset: boolean; canRestore: boolean }> = {}, h: { onTrash?: () => void; onRestore?: () => void } = {}) => render(
   <ThemeProvider theme={theme}><MemoryRouter>
-    <EventDetailCard ev={ev} onClose={vi.fn()} canChange={over.canChange ?? true} canReset canAddIssue pdfBusy={false}
-      onUploadPdf={vi.fn()} onDeletePdf={vi.fn()} onNotPlanned={vi.fn()} onReset={vi.fn()} onOpenIssue={vi.fn()} />
+    <EventDetailCard ev={ev} onClose={vi.fn()} canChange={over.canChange ?? true} canReset={over.canReset ?? true} canRestore={over.canRestore ?? true} canAddIssue pdfBusy={false}
+      onUploadPdf={vi.fn()} onDeletePdf={vi.fn()} onNotPlanned={vi.fn()} onReset={vi.fn()} onTrash={h.onTrash} onRestore={h.onRestore} onOpenIssue={vi.fn()} />
   </MemoryRouter></ThemeProvider>,
 )
 
@@ -43,5 +43,38 @@ describe('Rapportino firmato dal telefono', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
     expect(screen.getByText('Segna come non prevista')).toBeTruthy()
     expect(screen.getByText('Elimina il rapportino')).toBeTruthy()
+  })
+})
+
+describe('Cestino dei rapportini firmati', () => {
+  it('un firmato offre «Sposta nel Cestino» e non l\'eliminazione definitiva', () => {
+    const onTrash = vi.fn()
+    wrap(signed, {}, { onTrash })
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    expect(screen.queryByText('Elimina il rapportino')).toBeNull()
+    fireEvent.click(screen.getByText('Sposta nel Cestino'))
+    expect(onTrash).toHaveBeenCalled()
+  })
+
+  it('senza il permesso di eliminare la voce è disabilitata', () => {
+    wrap(signed, { canReset: false }, { onTrash: vi.fn() })
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    expect(screen.getByText('Sposta nel Cestino').closest('li')).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('uno non firmato non ha «Sposta nel Cestino»', () => {
+    wrap(base, {}, { onTrash: vi.fn() })
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    expect(screen.queryByText('Sposta nel Cestino')).toBeNull()
+  })
+
+  it('nel Cestino offre «Ripristina» e nient\'altro di distruttivo', () => {
+    const onRestore = vi.fn()
+    wrap({ ...signed, deleted_at: '2026-11-21T10:00:00Z' } as EventRow, {}, { onTrash: vi.fn(), onRestore })
+    expect(screen.getByText('Nel Cestino')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    expect(screen.queryByText('Sposta nel Cestino')).toBeNull()
+    fireEvent.click(screen.getByText('Ripristina'))
+    expect(onRestore).toHaveBeenCalled()
   })
 })

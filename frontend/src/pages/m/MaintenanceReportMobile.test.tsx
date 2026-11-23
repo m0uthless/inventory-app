@@ -199,7 +199,7 @@ describe('MaintenanceReportMobile', () => {
 
   it('una bozza completa ripresa (dopo un nuovo login) riparte dal riepilogo, da firmare', async () => {
     localStorage.setItem(KEY, JSON.stringify({
-      client_uuid: '11111111-2222-4333-8444-555555555555', plan: 7, inventory: 12, device: null, performed_at: '2026-11-20',
+      client_uuid: '11111111-2222-4333-8444-555555555555', plan: 7, due_date: '2026-11-10', inventory: 12, device: null, performed_at: '2026-11-20',
       result: 'ok', tech: 4, company: 'biotron', intervention_type: 'contract', request_text: 'Manutenzione programmata — Verifica semestrale',
       request_date: '2026-11-10', work_done: 'Fatto', instruments: [], spare_parts: [], place: 'on_site', place_other: '',
       start_time: '', end_time: '', hours_text: '', km: null, customer_signer_name: 'Mario Rossi',
@@ -207,6 +207,32 @@ describe('MaintenanceReportMobile', () => {
     show('/m/rapportino/7/inventory/12')
     expect(await screen.findByRole('heading', { name: 'Riepilogo' })).toBeInTheDocument()
     expectUnsigned()
+  })
+
+  it('una bozza di un\'altra scadenza si scarta: nuovo client_uuid e valori di partenza', async () => {
+    const OLD = '11111111-2222-4333-8444-555555555555'
+    localStorage.setItem(KEY, JSON.stringify({
+      client_uuid: OLD, plan: 7, due_date: '2026-05-10', inventory: 12, device: null, performed_at: '2026-05-12',
+      result: 'ok', tech: 4, company: 'biotron', intervention_type: 'contract', request_text: 'Vecchio',
+      request_date: '2026-05-10', work_done: 'Vecchio lavoro', instruments: [], spare_parts: [], place: 'on_site', place_other: '',
+      start_time: '', end_time: '', hours_text: '', km: null, customer_signer_name: 'Mario Rossi',
+    }))
+    show('/m/rapportino/7/inventory/12')
+    expect(await screen.findByRole('heading', { name: 'Intestazione' })).toBeInTheDocument()
+    const d = JSON.parse(localStorage.getItem(KEY) as string)
+    expect(d.client_uuid).not.toBe(OLD)
+    expect(d.due_date).toBe('2026-11-10')
+    expect(d.work_done).toBe('')
+  })
+
+  it('risposta 200 (già salvato per questo client_uuid): lo dice e svuota la bozza', async () => {
+    api.post.mockResolvedValueOnce({ status: 200, data: { id: 55, report: { company: 'biotron', company_label: 'Biotron S.p.A.', number: 31170 } } })
+    await toSummary()
+    await signAll()
+    click('Invia il rapportino')
+    expect(await screen.findByText('Questo rapportino era già stato salvato: n. 31170')).toBeInTheDocument()
+    expect(screen.queryByText(/31170 salvato/)).toBeNull()
+    expect(localStorage.getItem(KEY)).toBeNull()
   })
 
   it('una bozza incompleta riparte dall\'intestazione', async () => {

@@ -28,6 +28,7 @@ describe('reportDraft', () => {
     })
     expect(d.client_uuid).toMatch(/^[0-9a-f-]{36}$/)
     expect(newDraft(ROW, null, null).client_uuid).not.toBe(d.client_uuid)
+    expect(d.due_date).toBe('2026-11-10')
     expect(newDraft(DEV_ROW, null, null)).toMatchObject({ inventory: null, device: 40, company: null, tech: null })
   })
 

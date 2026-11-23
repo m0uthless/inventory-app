@@ -99,3 +99,8 @@ export function planStateOf(p: { next_due_date?: string | null; is_active?: bool
   if (!p.is_active || (p.next_due_date && p.next_due_date < yearStart)) return 'arch'
   return (p.covered_count ?? 0) > 0 && !p.todo_count ? 'done' : 'run'
 }
+
+/** Tra gli id scelti tengono solo i rapportini non firmati (i firmati si bloccano, non si resettano). */
+export function unsignedIds(ids: number[], rows: { id: number; report?: unknown }[]): number[] {
+  return ids.filter((id) => !rows.find((r) => r.id === id)?.report)
+}

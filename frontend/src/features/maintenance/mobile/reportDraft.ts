@@ -26,6 +26,8 @@ export const PLACE_LABEL: Record<Place, string> = { in_house: 'In sede', on_site
 export type ReportDraft = {
   client_uuid: string
   plan: number
+  /** Scadenza della riga quando la bozza è nata: una bozza di un'altra scadenza si scarta. */
+  due_date: string
   inventory: number | null
   device: number | null
   performed_at: string
@@ -107,6 +109,7 @@ export function newDraft(row: TodoRow, lastCompany: Company | null, lastTechId: 
   return {
     client_uuid: uuid(),
     plan: row.plan_id,
+    due_date: row.next_due_date ?? '',
     inventory: dev ? null : (row.inventory_id ?? null),
     device: dev ? (row.device_id ?? null) : null,
     performed_at: todayIso(),

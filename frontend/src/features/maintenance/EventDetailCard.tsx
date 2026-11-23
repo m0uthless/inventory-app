@@ -23,12 +23,17 @@ type Props = {
   onClose: () => void
   canChange: boolean
   canReset: boolean
+  /** Ripristino dal Cestino (permesso di modifica, come `restore` nel backend). */
+  canRestore?: boolean
   canAddIssue: boolean
   pdfBusy: boolean
   onUploadPdf: (f: File) => void
   onDeletePdf: () => void
   onNotPlanned: () => void
   onReset: () => void
+  /** Rapportino firmato: sposta nel Cestino (soft delete). */
+  onTrash?: () => void
+  onRestore?: () => void
   onOpenIssue: () => void
 }
 
@@ -48,6 +53,7 @@ export default function EventDetailCard(p: Props) {
   const o = OUT[r] ?? OUT.ok
   const np = r === 'not_planned'
   const signed = e.report ?? null
+  const trashed = Boolean(e.deleted_at)
   const bad = r === 'ko' || r === 'partial'
   const fileRef = React.useRef<HTMLInputElement | null>(null)
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
@@ -72,6 +78,7 @@ export default function EventDetailCard(p: Props) {
       tags={<>
         {chip(<>del <b>{dIt(e.performed_at)}</b></>)}
         {e.tech_name && !np ? chip(<>tecnico <b>{e.tech_name}</b></>) : null}
+        {trashed ? chip('Nel Cestino', true) : null}
         {signed ? chip(`Firmato · ${signed.company_label} n. ${signed.number}`) : null}
         {np || signed ? null : chip(e.pdf_url ? 'PDF firmato' : 'PDF mancante', !e.pdf_url)}
       </>}
@@ -80,12 +87,14 @@ export default function EventDetailCard(p: Props) {
         {primary}
         <Tooltip title="Altre azioni"><IconButton aria-label="Altre azioni" onClick={(x) => setMenu(x.currentTarget)} sx={{ color: 'rgb(255 255 255 / .85)', '&:hover': { bgcolor: 'rgb(255 255 255 / .14)' } }}><CampoIcon name="more" /></IconButton></Tooltip>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-          {!np && !signed ? <MenuItem disabled={!p.canChange} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Segna come non prevista</MenuItem> : null}
+          {!np && !signed && !trashed ? <MenuItem disabled={!p.canChange} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Segna come non prevista</MenuItem> : null}
           {e.device
             ? <MenuItem onClick={() => { setMenu(null); go(`/devices${buildQuery({ open: e.device })}`) }}><ListItemIcon><CampoIcon name="activity" size={16} /></ListItemIcon>Apri la scheda del device</MenuItem>
             : <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>}
           <MenuItem onClick={() => { setMenu(null); go(`/maintenance/plans?apri=${e.plan}&${mtTargetQuery(e.device ? 'device' : 'inventory')}`) }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
-          {!signed ? <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem> : null}
+          {trashed ? <MenuItem disabled={!p.canRestore} onClick={() => { setMenu(null); p.onRestore?.() }}><ListItemIcon><CampoIcon name="restore" size={16} /></ListItemIcon>Ripristina</MenuItem> : null}
+          {signed && !trashed && p.onTrash ? <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onTrash?.() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Sposta nel Cestino</MenuItem> : null}
+          {!signed && !trashed ? <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem> : null}
         </Menu>
       </>}>
 

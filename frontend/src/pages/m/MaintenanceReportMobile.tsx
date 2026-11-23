@@ -22,7 +22,7 @@ import type { MtTarget, TodoRow } from '../maintenanceTypes'
 
 type Step = EditableStep | 'summary' | 'done'
 type Tech = { id: number; full_name: string }
-type Saved = { id: number; report?: { company: Company; company_label?: string; number: number } | null }
+type Saved = { id: number; already?: boolean; report?: { company: Company; company_label?: string; number: number } | null }
 type SendError = { kind: 'network' } | { kind: 'fields'; lines: string[] } | { kind: 'other'; message: string }
 
 const ORDER: Step[] = ['company', 'intervention', 'work', 'place', 'summary']
@@ -117,7 +117,9 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
     if (!row || !key) return
     const last = lastChoices()
     // Sopra i predefiniti: una bozza di una versione precedente potrebbe non avere tutti i campi.
-    const stored = loadDraft(key)
+    // Una bozza di un'altra scadenza (il piano è andato avanti) non si riusa: rimandarla duplicherebbe un rapportino vecchio.
+    const found = loadDraft(key)
+    const stored = found && found.due_date === (row.next_due_date ?? '') ? found : null
     const d = { ...newDraft(row, last.company, last.tech), ...stored }
     saveDraft(key, d)
     setDraft(d)
@@ -182,10 +184,11 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
     if (!sigs.tech || !sigs.customer) return
     setSending(true); setSendError(null)
     try {
-      const { data } = await api.post<Saved>('/maintenance-events/signed-report/', toPayload(draft, sigs.tech, sigs.customer))
+      const { data, status } = await api.post<Saved>('/maintenance-events/signed-report/', toPayload(draft, sigs.tech, sigs.customer))
       clearDraft(key)
       rememberChoices(draft.company, draft.tech)
-      setSaved(data)
+      // 200 = il server aveva già questo client_uuid (invio ripetuto): non è un nuovo salvataggio.
+      setSaved({ ...data, already: status === 200 })
       setStep('done')
     } catch (e) {
       setSendError(sendErrorOf(e))
@@ -200,7 +203,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
       <Shell title="Rapportino">
         <Box sx={{ display: 'grid', gap: 2, pt: 2 }}>
           <Alert severity="success" icon={false} sx={{ fontSize: 15 }}>
-            <Typography component="h2" sx={{ fontSize: 20, fontWeight: 650 }}>Rapportino n. {saved.report?.number ?? '—'} salvato</Typography>
+            <Typography component="h2" sx={{ fontSize: 20, fontWeight: 650 }}>{saved.already ? `Questo rapportino era già stato salvato: n. ${saved.report?.number ?? '—'}` : `Rapportino n. ${saved.report?.number ?? '—'} salvato`}</Typography>
             <Typography sx={{ fontSize: 13.5, mt: 0.5 }}>{[label, row.customer_name, rowName(row)].filter(Boolean).join(' · ')}</Typography>
           </Alert>
           <Button variant="contained" component="a" href={`/api/maintenance-events/${saved.id}/pdf/`} target="_blank" rel="noopener" sx={{ minHeight: 52, fontSize: 16 }}>

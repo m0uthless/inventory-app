@@ -1,7 +1,7 @@
 import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material/styles'
 import type { ReactElement } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createArchieTheme } from '../../../theme'
 import SignaturePad from './SignaturePad'
 
@@ -13,6 +13,13 @@ const ctx = {
   arc: vi.fn(), fill: vi.fn(), drawImage: vi.fn(), setTransform: vi.fn(), scale: vi.fn(),
   lineWidth: 0, lineCap: '', lineJoin: '', strokeStyle: '', fillStyle: '',
 }
+
+const origRect = HTMLCanvasElement.prototype.getBoundingClientRect
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  HTMLCanvasElement.prototype.getBoundingClientRect = origRect
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -87,6 +94,5 @@ describe('SignaturePad', () => {
     expect(canvas().width).not.toBe(before)
     expect(ctx.setTransform).toHaveBeenCalled()
     expect(confirmBtn().disabled).toBe(false)
-    vi.unstubAllGlobals()
   })
 })

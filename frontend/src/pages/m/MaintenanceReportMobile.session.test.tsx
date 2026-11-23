@@ -29,7 +29,7 @@ const ROW = {
   inventory_name: 'PACS-01', customer_id: 3, customer_code: 'C3', customer_name: 'AUSL', next_due_date: '2026-11-10', schedule_type: 'interval',
 }
 const DRAFT = {
-  client_uuid: '11111111-2222-4333-8444-555555555555', plan: 7, inventory: 12, device: null, performed_at: '2026-11-20',
+  client_uuid: '11111111-2222-4333-8444-555555555555', plan: 7, due_date: '2026-11-10', inventory: 12, device: null, performed_at: '2026-11-20',
   result: 'ok', tech: 4, company: 'biotron', intervention_type: 'contract', request_text: 'Manutenzione programmata — Verifica semestrale',
   request_date: '2026-11-10', work_done: 'Fatto', instruments: [], spare_parts: [], place: 'on_site', place_other: '',
   start_time: '', end_time: '', hours_text: '', km: null, customer_signer_name: 'Mario Rossi',

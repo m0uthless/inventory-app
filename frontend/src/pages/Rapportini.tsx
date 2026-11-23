@@ -5,6 +5,7 @@ import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined'
 import CheckBoxOutlinedIcon from '@mui/icons-material/CheckBoxOutlined'
 import CloseIcon from '@mui/icons-material/Close'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
+import RestoreFromTrashIcon from '@mui/icons-material/RestoreFromTrash'
 import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined'
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined'
 import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined'
@@ -36,16 +37,16 @@ import { mtTargetQuery, useMtTarget, useOtherOverdue } from '../features/mainten
 import type { MtTarget } from './maintenanceTypes'
 import EventDetailCard from '../features/maintenance/EventDetailCard'
 import RapportinoDialog from '../features/maintenance/RapportinoDialog'
-import { RESULT_LABEL, type Result } from '../features/maintenance/mtModel'
+import { RESULT_LABEL, unsignedIds, type Result } from '../features/maintenance/mtModel'
 import { ResultBadge } from '../features/maintenance/mtUi'
 import type { EventRow } from './maintenanceTypes'
 
 // Elenco vuoto stabile mentre si caricano le scelte (stesso riferimento a ogni render).
 const NO_ROWS: never[] = []
 
-type View = 'all' | 'follow' | 'nopdf' | 'signed' | 'np'
-const VIEWS: View[] = ['all', 'follow', 'nopdf', 'signed', 'np']
-const VIEW_PARAMS: Record<View, Record<string, string>> = { all: {}, follow: { results: 'ko,partial' }, nopdf: { has_pdf: 'false' }, signed: { signed: 'true' }, np: { result: 'not_planned' } }
+type View = 'all' | 'follow' | 'nopdf' | 'signed' | 'np' | 'trash'
+const VIEWS: View[] = ['all', 'follow', 'nopdf', 'signed', 'np', 'trash']
+const VIEW_PARAMS: Record<View, Record<string, string>> = { all: {}, follow: { results: 'ko,partial' }, nopdf: { has_pdf: 'false' }, signed: { signed: 'true' }, np: { result: 'not_planned' }, trash: { only_deleted: '1' } }
 type EvStats = { total: number; month: number; month_ok: number; follow_up: number; no_pdf: number; not_planned: number; by_tech: { id: number; name: string; count: number }[] }
 type Lookup = { id: number; name: string }
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
@@ -70,6 +71,8 @@ export default function Rapportini() {
   const canAdd = hasPerm(PERMS.maintenance.event.add)
   const canChange = hasPerm(PERMS.maintenance.event.change)
   const canReset = hasPerm(PERMS.maintenance.event.delete)
+  // `restore` nel backend (CanRestoreModelPermission) chiede il permesso di modifica.
+  const canRestore = canChange
   const canAddIssue = hasPerm(PERMS.issues.issue.add)
   const { exporting, exportCsv } = useExportCsv()
   const techs = useList<{ id: number; full_name: string }>('/techs/', { ordering: 'last_name', page_size: 500, is_active: 'true' }) ?? NO_ROWS
@@ -121,6 +124,7 @@ export default function Rapportini() {
   }, [openId, rows, statsKey])
   const [rpOpen, setRpOpen] = React.useState(false)
   const [resetIds, setResetIds] = React.useState<number[] | null>(null)
+  const [trashId, setTrashId] = React.useState<number | null>(null)
   const [busy, setBusy] = React.useState(false)
   const bulkPdfRef = React.useRef<HTMLInputElement | null>(null)
 
@@ -150,6 +154,18 @@ export default function Rapportini() {
     else toast.warning(`${ok} eliminati, ${resetIds.length - ok} non eliminati`)
     setResetIds(null); setSelected(new Set()); setOpenId(null); reloadAll()
   }
+  // Firmati: Cestino (soft delete) e ripristino, mai l'eliminazione definitiva.
+  const doTrash = async () => {
+    if (trashId == null) return
+    setBusy(true)
+    try { await api.delete(`/maintenance-events/${trashId}/`); toast.success('Rapportino spostato nel Cestino'); setTrashId(null); setOpenId(null); reloadAll() }
+    catch (e) { toast.error(apiErrorToMessage(e)) } finally { setBusy(false) }
+  }
+  const restoreEvent = async (id: number) => {
+    setBusy(true)
+    try { await api.post(`/maintenance-events/${id}/restore/`); toast.success('Rapportino ripristinato'); setOpenId(null); reloadAll() }
+    catch (e) { toast.error(apiErrorToMessage(e)) } finally { setBusy(false) }
+  }
   const openIssue = async (ev: EventRow) => {
     try {
       await api.post('/issues/', { title: `${ev.result === 'ko' ? 'KO' : 'Parziale'} manutenzione: ${ev.plan_title} — ${ev.inventory_name}`, description: ev.notes ?? '', customer: ev.customer_id, site: ev.site_id ?? null, inventory: ev.inventory })
@@ -167,6 +183,12 @@ export default function Rapportini() {
     const np = r.result === 'not_planned'
     const bad = r.result === 'ko' || r.result === 'partial'
     const on = selected.has(r.id)
+    if (r.deleted_at) {
+      return [
+        { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => { setFocusId(r.id); setOpenId(r.id) } },
+        { key: 'restore', label: 'Ripristina', icon: <RestoreFromTrashIcon fontSize="small" />, hidden: !canRestore, disabled: busy, onClick: () => void restoreEvent(r.id) },
+      ]
+    }
     return [
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => { setFocusId(r.id); setOpenId(r.id) } },
       { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon fontSize="small" />, onClick: () => toggle(r.id) },
@@ -175,7 +197,8 @@ export default function Rapportini() {
       { key: 'issue', label: 'Apri issue', icon: <ReportProblemOutlinedIcon fontSize="small" />, hidden: !bad || !canAddIssue || Boolean(r.device), onClick: () => void openIssue(r) },
       { key: 'np', label: 'Segna come non prevista', icon: <CloseIcon fontSize="small" />, hidden: np || !canChange || Boolean(r.report), onClick: () => void notPlanned(r.id) },
       { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}&${mtTargetQuery(r.device ? 'device' : 'inventory')}`) },
-      { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset || Boolean(r.report), dividerBefore: true, tone: 'danger', onClick: () => setResetIds([r.id]) },
+      { key: 'trash', label: 'Sposta nel Cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset || !r.report, dividerBefore: true, tone: 'danger', onClick: () => setTrashId(r.id) },
+      { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset || Boolean(r.report), tone: 'danger', onClick: () => setResetIds([r.id]) },
     ]
   })()
 
@@ -265,7 +288,7 @@ export default function Rapportini() {
   const idx = openId != null ? rows.findIndex((r) => r.id === openId) : -1
   const sel = [...selected]
   // I rapportini firmati dal telefono sono bloccati: il PDF non si tocca.
-  const selUnsigned = sel.filter((id) => !rows.find((r) => r.id === id)?.report)
+  const selUnsigned = view === 'trash' ? [] : unsignedIds(sel, rows)
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
@@ -302,12 +325,13 @@ export default function Rapportini() {
           { key: 'nopdf', label: 'Senza PDF', count: stats?.no_pdf },
           { key: 'signed', label: 'Firmati' },
           { key: 'np', label: 'Non previste', count: stats?.not_planned },
+          ...(canReset || canRestore ? [{ key: 'trash', label: 'Nel Cestino' }] : []),
         ]} />
         {selected.size ? (
           <Box role="toolbar" aria-label="Rapportini selezionati" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', p: '8px 14px', bgcolor: 'archie.field', borderBottom: '1px solid', borderColor: 'archie.fieldLine' }}>
             <Typography component="b" sx={{ fontWeight: 600, mr: 0.5 }}>{selected.size} selezionat{selected.size === 1 ? 'o' : 'i'}</Typography>
             {canChange ? <Button size="small" variant="contained" disabled={busy || !selUnsigned.length} startIcon={<CampoIcon name="upload" size={14} />} onClick={() => bulkPdfRef.current?.click()}>Carica un PDF per tutti</Button> : null}
-            {canReset ? <Button size="small" variant="outlined" color="inherit" sx={{ bgcolor: 'background.paper' }} startIcon={<CampoIcon name="trash" size={14} />} onClick={() => setResetIds(sel)}>Elimina</Button> : null}
+            {canReset ? <Button size="small" variant="outlined" color="inherit" sx={{ bgcolor: 'background.paper' }} startIcon={<CampoIcon name="trash" size={14} />} disabled={busy || !selUnsigned.length} onClick={() => setResetIds(selUnsigned)}>Elimina</Button> : null}
             <Box sx={{ flex: 1 }} />
             <Button size="small" color="inherit" onClick={() => setSelected(new Set())}>Annulla selezione</Button>
             <input ref={bulkPdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && selUnsigned.length) void uploadPdf(selUnsigned, f).then(() => setSelected(new Set())) }} />
@@ -349,12 +373,15 @@ export default function Rapportini() {
           onClose={() => setOpenId(null)}
           canChange={canChange}
           canReset={canReset}
+          canRestore={canRestore}
           canAddIssue={canAddIssue && !open.device}
           pdfBusy={busy}
           onUploadPdf={(f) => void uploadPdf([open.id], f)}
           onDeletePdf={() => void deletePdf(open.id)}
           onNotPlanned={() => void notPlanned(open.id)}
           onReset={() => setResetIds([open.id])}
+          onTrash={() => setTrashId(open.id)}
+          onRestore={() => void restoreEvent(open.id)}
           onOpenIssue={() => void openIssue(open)}
         />
       ) : null}
@@ -362,6 +389,9 @@ export default function Rapportini() {
       <RowContextMenu open={Boolean(ctx)} anchorPosition={ctx ? { top: ctx.y, left: ctx.x } : undefined} onClose={() => setCtx(null)} items={ctxItems} />
       <input ref={rowPdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && pdfTarget != null) void uploadPdf([pdfTarget], f); setPdfTarget(null) }} />
       <RapportinoDialog open={rpOpen} rows={[]} techs={techs} customers={customers.map((c) => ({ id: c.id, name: c.display_name || c.name }))} canAddIssue={canAddIssue} target={target} onClose={() => setRpOpen(false)} onSaved={reloadAll} />
+      <ConfirmDeleteDialog open={trashId != null} busy={busy} title="Spostare il rapportino firmato nel Cestino?"
+        description="Il rapportino firmato sparisce dall'elenco ma non viene cancellato: da «Nel Cestino» si può ripristinare. Non si elimina mai definitivamente." confirmText="Sposta nel Cestino"
+        onClose={() => setTrashId(null)} onConfirm={() => void doTrash()} />
       <ConfirmDeleteDialog open={Boolean(resetIds)} busy={busy} title={resetIds && resetIds.length > 1 ? `Eliminare ${resetIds.length} rapportini?` : 'Eliminare il rapportino?'}
         description="L'eliminazione è definitiva, PDF compreso: la manutenzione torna nelle scadenze da fare." confirmText="Elimina"
         onClose={() => setResetIds(null)} onConfirm={() => void doReset()} />
