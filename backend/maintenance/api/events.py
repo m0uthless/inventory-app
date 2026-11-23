@@ -5,10 +5,10 @@ from datetime import timedelta
 
 from django.db.models import Count, Q
 from django.utils import timezone
-from rest_framework import serializers, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
@@ -45,6 +45,18 @@ def _validate_pdf_contents(uploaded_file):
             uploaded_file.seek(0)
         except Exception:
             pass
+
+
+class SignedReportLocked(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Rapportino firmato: non si modifica."
+    default_code = "signed_report_locked"
+
+
+def _ensure_not_signed(event) -> None:
+    """Un rapportino firmato dal telefono è definitivo: nessuna modifica, nemmeno al PDF."""
+    if MaintenanceReport.objects.filter(event_id=event.pk).exists():
+        raise SignedReportLocked()
 
 
 class MaintenanceEventSerializer(serializers.ModelSerializer):
@@ -245,6 +257,11 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         results = [r for r in (self.request.query_params.get("results") or "").split(",") if r]
         if results:
             qs = qs.filter(result__in=results)
+        signed = (self.request.query_params.get("signed") or "").lower()
+        if signed in ("true", "1"):
+            qs = qs.filter(report__isnull=False)
+        elif signed in ("false", "0"):
+            qs = qs.filter(report__isnull=True)
         has_pdf = (self.request.query_params.get("has_pdf") or "").lower()
         if has_pdf in ("true", "1"):
             qs = qs.exclude(pdf_file="").exclude(pdf_file__isnull=True)
@@ -268,7 +285,13 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             self._recalculate_plan_due_date(event)
         log_event(actor=self.request.user, action="create", instance=event, request=self.request)
 
+    def update(self, request, *args, **kwargs):
+        # Prima della validazione: su un firmato la risposta è sempre 409, mai 400.
+        _ensure_not_signed(self.get_object())
+        return super().update(request, *args, **kwargs)
+
     def perform_update(self, serializer):
+        _ensure_not_signed(serializer.instance)
         if not can_edit_plan(self.request.user, serializer.instance.plan) or not can_edit_plan(self.request.user, serializer.validated_data.get("plan", serializer.instance.plan)):
             raise PermissionDenied("Puoi modificare solo i rapportini dei piani della tua area.")
         event = serializer.save()
@@ -291,6 +314,7 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
     def upload_pdf(self, request, pk=None):
         """Carica o sostituisce il PDF allegato senza toccare gli altri campi."""
         event = self.get_object()
+        _ensure_not_signed(event)
         pdf_file = request.FILES.get("pdf_file")
         if not pdf_file:
             return Response({"detail": "Nessun file inviato."}, status=400)
@@ -310,6 +334,7 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["delete"], url_path="delete-pdf")
     def delete_pdf(self, request, pk=None):
         event = self.get_object()
+        _ensure_not_signed(event)
         if not event.pdf_file:
             return Response({"detail": "Nessun PDF allegato."}, status=400)
         if not (request.user.is_superuser or event.created_by_id == request.user.id):
@@ -334,6 +359,7 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
     @action(detail=True, methods=["patch"], url_path="set-not-planned")
     def set_not_planned(self, request, pk=None):
         event = self.get_object()
+        _ensure_not_signed(event)
         if event.pdf_file:
             event.pdf_file.delete(save=False)
         event.result = "not_planned"
@@ -352,6 +378,7 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         ok/ko/not_planned che lo esclude dal todo.
         """
         event = self.get_object()
+        _ensure_not_signed(event)
         if event.pdf_file:
             event.pdf_file.delete(save=False)
         log_event(
