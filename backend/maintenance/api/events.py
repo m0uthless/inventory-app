@@ -23,9 +23,10 @@ from audit.utils import log_event
 
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from maintenance.visibility import can_edit_plan, visible_plans_q
-from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, PlanTarget, Tech
+from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, MaintenanceReport, PlanTarget, Tech
 from device.visibility import device_label, followed_devices, is_followed
-from maintenance.api.helpers import compute_next_due_date
+from maintenance.api.helpers import recalculate_plan_due_date
+from maintenance.api.signed_report import SignedReportInputSerializer, create_signed_report
 
 
 PDF_MAX_BYTES = 20 * 1024 * 1024
@@ -71,6 +72,8 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
             return None
         return str(obj.tech)
     pdf_url    = serializers.SerializerMethodField()
+    # Rapportino firmato dal telefono (spec 2026-11-23): null se l'evento non è firmato.
+    report     = serializers.SerializerMethodField()
     # Campo scrivibile per il caricamento diretto del PDF durante create/update.
     # Separato da pdf_url (read-only, URL assoluto) per evitare ambiguità.
     pdf_file   = serializers.FileField(required=False, allow_null=True, write_only=False)
@@ -99,6 +102,19 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
 
     def get_device_label(self, obj) -> str | None:
         return device_label(obj.device) if obj.device_id else None
+
+    def get_report(self, obj) -> dict | None:
+        try:
+            rep = obj.report
+        except MaintenanceReport.DoesNotExist:
+            return None
+        return {
+            "company": rep.company,
+            "company_label": rep.get_company_display(),
+            "number": rep.number,
+            "signed_at": rep.signed_at,
+            "customer_signer_name": rep.customer_signer_name,
+        }
 
     def get_pdf_url(self, obj):
         if not obj.pdf_file:
@@ -164,6 +180,7 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
             "notes",
             "pdf_file",
             "pdf_url",
+            "report",
             "created_at",
             "updated_at",
             "deleted_at",
@@ -206,6 +223,7 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
                 "device__manufacturer",
                 "tech",
                 "created_by",
+                "report",
             )
         )
 
@@ -257,36 +275,16 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         log_event(actor=self.request.user, action="update", instance=event, request=self.request)
 
     def _recalculate_plan_due_date(self, event):
-        """
-        Dopo la creazione di un rapportino, avanza next_due_date del piano
-        alla prossima scadenza FUTURA rispetto a performed_at.
+        recalculate_plan_due_date(event)
 
-        Strategia: prova a calcolare la data partendo dall'anno di performed_at;
-        se il risultato è <= performed_at, prova l'anno successivo, e così via
-        fino a trovare una data strettamente futura (max 5 anni avanti per sicurezza).
-        Questo è corretto anche per intervalli sub-annuali (es. semestrale).
-        """
-        plan = event.plan
-        ref_year = event.performed_at.year
-        next_date = None
-
-        for year_offset in range(6):  # prova anno+0, anno+1, … anno+5
-            candidate = compute_next_due_date(
-                plan.schedule_type,
-                plan.interval_value,
-                plan.interval_unit,
-                plan.fixed_month,
-                plan.fixed_day,
-                reference_year=ref_year + year_offset,
-            )
-            if candidate and candidate > event.performed_at:
-                next_date = candidate
-                break
-
-        if next_date and next_date > plan.next_due_date:
-            plan.next_due_date = next_date
-            plan.save(update_fields=["next_due_date", "updated_at"])
-
+    @action(detail=False, methods=["post"], url_path="signed-report", parser_classes=[JSONParser])
+    def signed_report(self, request):
+        """Rapportino compilato e firmato dal telefono: evento + numero + PDF in un colpo solo.
+        Permessi di default del viewset (add_maintenanceevent + barriera Portal/Archie)."""
+        ser = SignedReportInputSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        event, created = create_signed_report(request.user, ser.validated_data, request=request)
+        return Response(self.get_serializer(event).data, status=201 if created else 200)
 
     @action(detail=True, methods=["post"], url_path="upload-pdf",
             parser_classes=[MultiPartParser, FormParser])

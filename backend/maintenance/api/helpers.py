@@ -84,3 +84,36 @@ def compute_next_due_date(
     return None
 
 
+
+
+def recalculate_plan_due_date(event) -> None:
+    """
+    Dopo la creazione di un rapportino, avanza next_due_date del piano
+    alla prossima scadenza FUTURA rispetto a performed_at.
+
+    Strategia: prova a calcolare la data partendo dall'anno di performed_at;
+    se il risultato è <= performed_at, prova l'anno successivo, e così via
+    fino a trovare una data strettamente futura (max 5 anni avanti per sicurezza).
+    Questo è corretto anche per intervalli sub-annuali (es. semestrale).
+    Usata dalla creazione dei rapportini e dal rapportino firmato.
+    """
+    plan = event.plan
+    ref_year = event.performed_at.year
+    next_date = None
+
+    for year_offset in range(6):  # prova anno+0, anno+1, … anno+5
+        candidate = compute_next_due_date(
+            plan.schedule_type,
+            plan.interval_value,
+            plan.interval_unit,
+            plan.fixed_month,
+            plan.fixed_day,
+            reference_year=ref_year + year_offset,
+        )
+        if candidate and candidate > event.performed_at:
+            next_date = candidate
+            break
+
+    if next_date and next_date > plan.next_due_date:
+        plan.next_due_date = next_date
+        plan.save(update_fields=["next_due_date", "updated_at"])

@@ -1,0 +1,241 @@
+"""maintenance/api/signed_report.py — rapportino firmato dal telefono (spec 2026-11-23).
+
+`SignedReportInputSerializer` valida il corpo di `POST /api/maintenance-events/signed-report/`
+(le regole dell'evento sono quelle di `MaintenanceEventSerializer`); `create_signed_report`
+crea in una sola transazione evento, numero, `MaintenanceReport` con l'istantanea, PDF,
+ricalcolo della scadenza e Audit. Se qualcosa fallisce non resta nulla: né righe né file.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+import io
+import logging
+import uuid
+
+from django.core.files.base import ContentFile
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from PIL import Image, UnidentifiedImageError
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException, PermissionDenied
+
+from audit.utils import log_event
+from device.visibility import device_label
+from maintenance.api.helpers import recalculate_plan_due_date
+from maintenance.models import MaintenanceEvent, MaintenanceReport
+from maintenance.report_pdf import build_report_pdf
+from maintenance.reports import InterventionPlace, InterventionType, ReportCompany, allocate_number
+from maintenance.visibility import can_edit_plan
+
+logger = logging.getLogger(__name__)
+
+SIGNATURE_MAX_BYTES = 300 * 1024
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+DATA_URL_PREFIX = "data:image/png;base64,"
+MAX_INSTRUMENTS = 30
+MAX_SPARE_PARTS = 60
+MAX_ROW_CHARS = 255
+MAX_TEXT_CHARS = 10_000
+EVENT_FIELDS = ("plan", "inventory", "device", "performed_at", "result", "tech")
+
+
+class Conflict(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Questo rapportino è già stato inviato da un altro utente."
+    default_code = "conflict"
+
+
+class ReportPdfError(APIException):
+    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    default_detail = "Impossibile generare il rapportino firmato: nulla è stato salvato, riprova."
+    default_code = "report_pdf_error"
+
+
+class PngSignatureField(serializers.Field):
+    """Firma come data URL `data:image/png;base64,...` → byte del PNG (max 300 KB)."""
+
+    default_error_messages = {
+        "invalid": "La firma deve essere un'immagine PNG (data:image/png;base64,…).",
+        "too_large": "La firma supera i 300 KB.",
+    }
+
+    def to_internal_value(self, data):
+        if not isinstance(data, str) or not data.startswith(DATA_URL_PREFIX):
+            self.fail("invalid")
+        try:
+            raw = base64.b64decode(data[len(DATA_URL_PREFIX):], validate=True)
+        except (binascii.Error, ValueError):
+            self.fail("invalid")
+        if len(raw) > SIGNATURE_MAX_BYTES:
+            self.fail("too_large")
+        if not raw.startswith(PNG_MAGIC):
+            self.fail("invalid")
+        try:
+            with Image.open(io.BytesIO(raw)) as img:
+                img.verify()
+        except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
+            self.fail("invalid")
+        return raw
+
+    def to_representation(self, value):  # pragma: no cover - solo in ingresso
+        return None
+
+
+class InstrumentRowSerializer(serializers.Serializer):
+    type = serializers.CharField(max_length=MAX_ROW_CHARS, allow_blank=True, required=False, default="")
+    model = serializers.CharField(max_length=MAX_ROW_CHARS, allow_blank=True, required=False, default="")
+    serial = serializers.CharField(max_length=MAX_ROW_CHARS, allow_blank=True, required=False, default="")
+
+
+class SignedReportInputSerializer(serializers.Serializer):
+    client_uuid = serializers.UUIDField()
+    # Evento: plan, inventory|device, performed_at, tech validati da MaintenanceEventSerializer.
+    result = serializers.ChoiceField(choices=[("ok", "OK"), ("ko", "KO"), ("partial", "Parziale")])
+
+    company = serializers.ChoiceField(choices=ReportCompany.choices)
+    intervention_type = serializers.ChoiceField(choices=InterventionType.choices)
+    request_text = serializers.CharField(max_length=MAX_TEXT_CHARS)
+    request_date = serializers.DateField(required=False, allow_null=True, default=None)
+    work_done = serializers.CharField(max_length=MAX_TEXT_CHARS)
+    instruments = InstrumentRowSerializer(many=True, required=False, default=list, max_length=MAX_INSTRUMENTS)
+    spare_parts = serializers.ListField(
+        child=serializers.CharField(max_length=MAX_ROW_CHARS, allow_blank=True),
+        required=False, default=list, max_length=MAX_SPARE_PARTS,
+    )
+    place = serializers.ChoiceField(choices=InterventionPlace.choices)
+    place_other = serializers.CharField(max_length=255, allow_blank=True, required=False, default="")
+    start_time = serializers.TimeField(required=False, allow_null=True, default=None)
+    end_time = serializers.TimeField(required=False, allow_null=True, default=None)
+    hours_text = serializers.CharField(max_length=64, allow_blank=True, required=False, default="")
+    km = serializers.IntegerField(min_value=0, max_value=100_000, required=False, allow_null=True, default=None)
+    customer_signer_name = serializers.CharField(max_length=255)
+    tech_signature = PngSignatureField()
+    customer_signature = PngSignatureField()
+
+    def validate(self, attrs):
+        from maintenance.api.events import MaintenanceEventSerializer
+
+        if attrs["place"] == InterventionPlace.OTHER and not attrs["place_other"].strip():
+            raise serializers.ValidationError({"place_other": "Indica il luogo dell'intervento."})
+        if attrs["place"] != InterventionPlace.OTHER:
+            attrs["place_other"] = ""
+        attrs["instruments"] = [dict(r) for r in attrs["instruments"] if any(v.strip() for v in r.values())]
+        attrs["spare_parts"] = [s for s in attrs["spare_parts"] if s.strip()]
+
+        raw = self.initial_data
+        event_data = {k: raw.get(k) for k in EVENT_FIELDS if raw.get(k) is not None}
+        event_data["result"] = attrs["result"]
+        event_data["notes"] = attrs["work_done"]
+        event_ser = MaintenanceEventSerializer(data=event_data)
+        event_ser.is_valid(raise_exception=True)
+        event_attrs = dict(event_ser.validated_data)
+        event_attrs.pop("pdf_file", None)
+        event_attrs.pop("created_by", None)
+        inventory = event_attrs.get("inventory")
+        if inventory is not None and inventory.customer_id != event_attrs["plan"].customer_id:
+            raise serializers.ValidationError({"inventory": "Inventario non trovato per il cliente del piano."})
+        attrs["event"] = event_attrs
+        return attrs
+
+
+def _customer_address(target) -> str:
+    site = getattr(target, "site", None) if getattr(target, "site_id", None) else None
+    if site is None:
+        return ""
+    street = ", ".join(p for p in (site.address_line1, site.city) if p)
+    return "\n".join(p for p in (site.name, street) if p)
+
+
+def _device_text(event: MaintenanceEvent) -> str:
+    if event.inventory_id:
+        inv = event.inventory
+        ident = " / ".join(p for p in (inv.hostname, inv.knumber) if p) or inv.name
+        parts = [inv.type.label if inv.type_id else "", ident or ""]
+        serial = inv.serial_number
+    else:
+        dev = event.device
+        maker_model = " ".join(p for p in (getattr(dev.manufacturer, "name", "") if dev.manufacturer_id else "", dev.model or "") if p)
+        parts = [getattr(dev.type, "name", "") if dev.type_id else "", maker_model]
+        serial = dev.serial_number
+    if serial:
+        parts.append(f"S/N {serial}")
+    return " · ".join(p for p in parts if p) or (device_label(event.device) if event.device_id else "")
+
+
+def _existing(client_uuid, user):
+    report = MaintenanceReport.objects.select_related("event").filter(client_uuid=client_uuid).first()
+    if report is None:
+        return None
+    if report.created_by_id != user.id:
+        raise Conflict()
+    return report.event
+
+
+def create_signed_report(user, data, request=None) -> tuple[MaintenanceEvent, bool]:
+    """Crea evento + rapportino firmato + PDF da `data` (validated_data di
+    `SignedReportInputSerializer`). Stesso `client_uuid` dello stesso utente →
+    `(evento esistente, False)`; di un altro utente → 409."""
+    existing = _existing(data["client_uuid"], user)
+    if existing is not None:
+        return existing, False
+
+    event_attrs = data["event"]
+    if not can_edit_plan(user, event_attrs["plan"]):
+        raise PermissionDenied("Puoi registrare rapportini solo sui piani della tua area.")
+
+    saved_files: list = []
+    try:
+        with transaction.atomic():
+            event = MaintenanceEvent.objects.create(**event_attrs, created_by=user)
+            company = data["company"]
+            number = allocate_number(company)
+            stem = uuid.uuid4().hex
+            report = MaintenanceReport(
+                event=event, company=company, number=number, client_uuid=data["client_uuid"],
+                intervention_type=data["intervention_type"], request_text=data["request_text"],
+                request_date=data["request_date"], work_done=data["work_done"],
+                instruments=data["instruments"], spare_parts=data["spare_parts"],
+                place=data["place"], place_other=data["place_other"],
+                start_time=data["start_time"], end_time=data["end_time"],
+                hours_text=data["hours_text"], km=data["km"],
+                customer_name=event.plan.customer.name,
+                customer_address=_customer_address(event.inventory if event.inventory_id else event.device),
+                device_text=_device_text(event), tech_name=str(event.tech) if event.tech_id else "",
+                customer_signer_name=data["customer_signer_name"].strip(),
+                signed_at=timezone.now(), created_by=user,
+            )
+            report.tech_signature.save(f"firma_tecnico_{stem}.png", ContentFile(data["tech_signature"]), save=False)
+            saved_files.append(report.tech_signature)
+            report.customer_signature.save(f"firma_cliente_{stem}.png", ContentFile(data["customer_signature"]), save=False)
+            saved_files.append(report.customer_signature)
+            report.save()
+
+            pdf = build_report_pdf(report)
+            event.pdf_file.save(f"rapportino_{company}_{number}.pdf", ContentFile(pdf), save=False)
+            saved_files.append(event.pdf_file)
+            event.save(update_fields=["pdf_file", "updated_at"])
+
+            recalculate_plan_due_date(event)
+            log_event(
+                actor=user, action="create", instance=event, request=request,
+                changes={"signed_report": {"company": company, "number": number}},
+                subject=f"rapportino firmato {ReportCompany(company).label} n. {number}",
+            )
+    except Exception as exc:
+        for f in saved_files:
+            try:
+                f.storage.delete(f.name)
+            except Exception:  # pragma: no cover - pulizia best effort
+                logger.warning("Rapportino firmato: file %s non rimosso", f.name)
+        if isinstance(exc, IntegrityError):
+            # Doppio invio concorrente con lo stesso client_uuid: vince il primo.
+            existing = _existing(data["client_uuid"], user)
+            if existing is not None:
+                return existing, False
+            raise
+        if isinstance(exc, APIException):
+            raise
+        logger.exception("Rapportino firmato: creazione fallita")
+        raise ReportPdfError() from exc
+    return event, True
