@@ -724,7 +724,9 @@ class GroupAdminViewSet(
             changed_fields.append("members")
 
         if "default_asset_side" in data:
-            GroupProfile.objects.update_or_create(group=instance, defaults={"default_asset_side": data["default_asset_side"]})
+            gp, _ = GroupProfile.objects.update_or_create(group=instance, defaults={"default_asset_side": data["default_asset_side"]})
+            # select_related ha già in cache il profilo vecchio: la risposta deve mostrare quello nuovo.
+            instance.profile = gp
             changed_fields.append("default_asset_side")
 
         log_event(

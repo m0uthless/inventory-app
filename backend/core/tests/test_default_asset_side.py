@@ -82,3 +82,11 @@ def test_admin_write_user_and_group():
     r = c.post("/api/admin-groups/", {"name": f"Nuovo_{_uid()}", "default_asset_side": "device"}, format="json")
     assert r.status_code == 201, r.data
     assert GroupProfile.objects.get(group_id=r.data["id"]).default_asset_side == "device"
+
+
+def test_group_patch_returns_new_side_when_profile_exists():
+    admin = get_user_model().objects.create_superuser(username=f"adm_{_uid()}", email="a@example.com", password="pw")
+    g = _group("inventory")
+    r = _client(admin).patch(f"/api/admin-groups/{g.id}/", {"default_asset_side": "device"}, format="json")
+    assert r.status_code == 200
+    assert r.data["default_asset_side"] == "device"
