@@ -175,7 +175,7 @@ export default function Rapportini() {
       { key: 'issue', label: 'Apri issue', icon: <ReportProblemOutlinedIcon fontSize="small" />, hidden: !bad || !canAddIssue || Boolean(r.device), onClick: () => void openIssue(r) },
       { key: 'np', label: 'Segna come non prevista', icon: <CloseIcon fontSize="small" />, hidden: np || !canChange || Boolean(r.report), onClick: () => void notPlanned(r.id) },
       { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}&${mtTargetQuery(r.device ? 'device' : 'inventory')}`) },
-      { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset, dividerBefore: true, tone: 'danger', onClick: () => setResetIds([r.id]) },
+      { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset || Boolean(r.report), dividerBefore: true, tone: 'danger', onClick: () => setResetIds([r.id]) },
     ]
   })()
 
@@ -306,7 +306,7 @@ export default function Rapportini() {
         {selected.size ? (
           <Box role="toolbar" aria-label="Rapportini selezionati" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', p: '8px 14px', bgcolor: 'archie.field', borderBottom: '1px solid', borderColor: 'archie.fieldLine' }}>
             <Typography component="b" sx={{ fontWeight: 600, mr: 0.5 }}>{selected.size} selezionat{selected.size === 1 ? 'o' : 'i'}</Typography>
-            {canChange ? <Button size="small" variant="contained" disabled={busy} startIcon={<CampoIcon name="upload" size={14} />} onClick={() => bulkPdfRef.current?.click()}>Carica un PDF per tutti</Button> : null}
+            {canChange ? <Button size="small" variant="contained" disabled={busy || !selUnsigned.length} startIcon={<CampoIcon name="upload" size={14} />} onClick={() => bulkPdfRef.current?.click()}>Carica un PDF per tutti</Button> : null}
             {canReset ? <Button size="small" variant="outlined" color="inherit" sx={{ bgcolor: 'background.paper' }} startIcon={<CampoIcon name="trash" size={14} />} onClick={() => setResetIds(sel)}>Elimina</Button> : null}
             <Box sx={{ flex: 1 }} />
             <Button size="small" color="inherit" onClick={() => setSelected(new Set())}>Annulla selezione</Button>

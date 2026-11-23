@@ -85,7 +85,7 @@ export default function EventDetailCard(p: Props) {
             ? <MenuItem onClick={() => { setMenu(null); go(`/devices${buildQuery({ open: e.device })}`) }}><ListItemIcon><CampoIcon name="activity" size={16} /></ListItemIcon>Apri la scheda del device</MenuItem>
             : <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>}
           <MenuItem onClick={() => { setMenu(null); go(`/maintenance/plans?apri=${e.plan}&${mtTargetQuery(e.device ? 'device' : 'inventory')}`) }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
-          <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem>
+          {!signed ? <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem> : null}
         </Menu>
       </>}>
 

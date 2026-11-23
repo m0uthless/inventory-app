@@ -32,6 +32,7 @@ describe('Rapportino firmato dal telefono', () => {
     expect(screen.queryByText('Carica il PDF')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
     expect(screen.queryByText('Segna come non prevista')).toBeNull()
+    expect(screen.queryByText('Elimina il rapportino')).toBeNull()
   })
 
   it('un rapportino normale conserva Sostituisci, Rimuovi e «Segna come non prevista»', () => {
@@ -41,5 +42,6 @@ describe('Rapportino firmato dal telefono', () => {
     expect(screen.getByLabelText('Rimuovi il PDF')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
     expect(screen.getByText('Segna come non prevista')).toBeTruthy()
+    expect(screen.getByText('Elimina il rapportino')).toBeTruthy()
   })
 })
