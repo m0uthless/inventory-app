@@ -24,6 +24,10 @@ il versionamento segue [Semantic Versioning](https://semver.org/lang/it/).
 
 **Dopo il deploy**: lanciare `migrate`; controllare l'elenco in «Impostazioni di Archie › Anagrafiche» (parte con Biotron, Philips, Medical Imaging; i contratti conservano la loro Società anche se non è nell'elenco); controllare le Società rimaste fuori dall'elenco (per esempio «Dismesso», ereditata dal vendor del cliente) con il filtro Società dei Contratti e correggerle a mano. Le migrazioni non si annullano: per tornare indietro serve il backup del database. Per i device: dall'admin di Django assegnare il vendor ai device del Portal seguiti da Biotron (finché non lo hanno, in Archie non se ne vede nessuno) e controllare che i gruppi dei tecnici abbiano i permessi su Device (vedere, creare, modificare). Per la manutenzione dei device nessun permesso nuovo: valgono quelli dei piani di manutenzione (aggiungere e togliere device da un piano = modificare il piano).
 
+### Fixed
+
+- Scadenze spostate («Modifica scadenza», override) che restavano tra le scadute anche dopo il rapportino: lo spostamento vale per una sola esecuzione e ora un rapportino fatto (OK, KO o «Non prevista», anche firmato dal telefono) lo chiude e l'asset torna a seguire la scadenza del piano; il parziale lo lascia com'è, un rapportino di un ciclo precedente allo spostamento non lo tocca. Vale per inventari e device. La migrazione `maintenance.0014` sistema gli spostamenti già superati da un rapportino.
+
 ### Security
 
 - Le firme dei rapportini stanno nel media privato `maintenance_reports/`, servito solo dall'API (nginx risponde 404); il login accetta come `next` solo percorsi interni.

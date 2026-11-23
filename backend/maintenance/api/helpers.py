@@ -117,3 +117,53 @@ def recalculate_plan_due_date(event) -> None:
     if next_date and next_date > plan.next_due_date:
         plan.next_due_date = next_date
         plan.save(update_fields=["next_due_date", "updated_at"])
+
+
+# ── Scadenze spostate (override) ──────────────────────────────────────────────
+
+DONE_RESULTS = ("ok", "ko", "not_planned")
+
+
+def cycle_start(due: date, plan) -> date:
+    """Inizio del ciclo che termina in `due` (una cadenza del piano prima). Fisso o
+    senza cadenza → un anno prima. Stdlib pura (usata anche dalle Scadenze)."""
+    if plan.schedule_type == "interval" and plan.interval_value and plan.interval_unit:
+        val, unit = plan.interval_value, plan.interval_unit
+        if unit == "days":
+            return due - timedelta(days=val)
+        if unit == "weeks":
+            return due - timedelta(weeks=val)
+        if unit == "months":
+            return _add_months(due, -val)
+        if unit == "years":
+            try:
+                return date(due.year - val, due.month, due.day)
+            except ValueError:
+                return date(due.year - val, due.month, 28)
+    try:
+        return date(due.year - 1, due.month, due.day)
+    except ValueError:
+        return date(due.year - 1, due.month, 28)
+
+
+def _override_membership(event):
+    from maintenance.models import MaintenancePlanDevice, MaintenancePlanInventory
+    if event.device_id:
+        return MaintenancePlanDevice.objects.filter(plan_id=event.plan_id, device_id=event.device_id, deleted_at__isnull=True).first()
+    return MaintenancePlanInventory.objects.filter(plan_id=event.plan_id, inventory_id=event.inventory_id, deleted_at__isnull=True).first()
+
+
+def consume_override(event) -> None:
+    """Un rapportino fatto (ok, ko, non prevista) chiude la scadenza spostata del suo asset:
+    l'override vale per una sola esecuzione, poi l'asset torna a seguire il piano.
+    Un rapportino di un ciclo precedente allo spostamento non lo tocca; il parziale nemmeno."""
+    if event.result not in DONE_RESULTS:
+        return
+    m = _override_membership(event)
+    if not m or not m.due_date_override:
+        return
+    if event.performed_at < cycle_start(m.due_date_override, event.plan):
+        return
+    m.due_date_override = None
+    m.save(update_fields=["due_date_override", "updated_at"])
+

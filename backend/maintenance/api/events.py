@@ -25,7 +25,7 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from maintenance.visibility import can_edit_plan, visible_plans_q
 from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, MaintenanceReport, PlanTarget, Tech
 from device.visibility import device_label, followed_devices, is_followed
-from maintenance.api.helpers import recalculate_plan_due_date
+from maintenance.api.helpers import consume_override, recalculate_plan_due_date
 from maintenance.api.signed_report import SignedReportInputSerializer, create_signed_report
 
 
@@ -283,6 +283,7 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         event = serializer.save(created_by=self.request.user)
         if event.result != "not_planned":
             self._recalculate_plan_due_date(event)
+        consume_override(event)
         log_event(actor=self.request.user, action="create", instance=event, request=self.request)
 
     def update(self, request, *args, **kwargs):
@@ -366,6 +367,7 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         event.tech = None
         event.pdf_file = None
         event.save(update_fields=["result", "tech", "pdf_file", "updated_at"])
+        consume_override(event)
         log_event(actor=request.user, action="update", instance=event, request=request,
                   changes={"result": "not_planned"})
         return Response(self.get_serializer(event).data)

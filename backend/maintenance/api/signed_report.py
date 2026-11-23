@@ -23,7 +23,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 
 from audit.utils import log_event
 from device.visibility import device_label
-from maintenance.api.helpers import recalculate_plan_due_date
+from maintenance.api.helpers import consume_override, recalculate_plan_due_date
 from maintenance.models import MaintenanceEvent, MaintenanceReport
 from maintenance.report_pdf import build_report_pdf
 from maintenance.reports import InterventionPlace, InterventionType, ReportCompany, allocate_number
@@ -230,6 +230,7 @@ def create_signed_report(user, data, request=None) -> tuple[MaintenanceEvent, bo
             event.save(update_fields=["pdf_file", "updated_at"])
 
             recalculate_plan_due_date(event)
+            consume_override(event)
             log_event(
                 actor=user, action="create", instance=event, request=request,
                 changes={"signed_report": {"company": company, "number": number}},
