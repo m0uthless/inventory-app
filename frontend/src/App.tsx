@@ -5,6 +5,7 @@ import { AppLayout } from './layout/AppLayout'
 import { RequirePerm } from './auth/RequirePerm'
 import { RequireAnyPerm } from './auth/RequireAnyPerm'
 import { RequireSuperuser } from './modules/RequireSuperuser'
+import { mobileRoutes } from './pages/m/mobileRoutes'
 
 // Route-level code splitting (reduces the large Vite chunk warning)
 const Login = lazy(() => import('./pages/Login'))
@@ -62,6 +63,8 @@ function lazyEl(el: ReactNode) {
 
 const router = createBrowserRouter([
   { path: '/login', element: lazyEl(<Login />) },
+  // Telefono (rapportino firmato): fuori da AppLayout, con login, modulo e permesso.
+  ...mobileRoutes,
   {
     path: '/',
     element: (

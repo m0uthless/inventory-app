@@ -1,0 +1,161 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { ThemeProvider } from '@mui/material/styles'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { THEME_REGISTRY } from '../../theme/themeRegistry'
+import { returnPathOf } from '../../auth/returnPath'
+import { mobileRoutes } from './mobileRoutes'
+
+const theme = THEME_REGISTRY.default.build('light')
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('@shared/api/client', () => ({ api }))
+
+type AuthMock = { me: unknown; loading: boolean; hasPerm: (p: string) => boolean }
+const auth = vi.hoisted(() => ({ value: {} as AuthMock }))
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => auth.value }))
+
+// La firma vera è un canvas: qui un pulsante che «firma» subito.
+vi.mock('../../features/maintenance/mobile/SignaturePad', () => ({
+  default: ({ title, onConfirm }: { title: string; onConfirm: (s: string) => void }) => (
+    <button type="button" onClick={() => onConfirm(`data:image/png;base64,${title.length}`)}>Firma qui: {title}</button>
+  ),
+}))
+
+const ROW = {
+  target: 'inventory', plan_id: 7, plan_title: 'Verifica semestrale', plan_alert_days_before: 15,
+  inventory_id: 12, inventory_name: 'PACS-01', customer_id: 3, customer_code: 'C3', customer_name: 'AUSL Bologna',
+  site_name: 'Maggiore', next_due_date: '2026-11-10', schedule_type: 'interval',
+}
+const TECHS = [{ id: 4, full_name: 'Luca Bianchi' }]
+const KEY = 'archie.mreport.7.inventory.12'
+
+const setAuth = (over: Partial<AuthMock> = {}) => {
+  auth.value = {
+    me: { id: 1, username: 'luca', is_superuser: false, disabled_modules: [] },
+    loading: false,
+    hasPerm: (p: string) => p === 'core.access_archie' || p === 'maintenance.add_maintenanceevent',
+    ...over,
+  }
+}
+
+function LoginProbe() {
+  const loc = useLocation()
+  return <div>Login, poi torna a {returnPathOf(loc.state)}</div>
+}
+
+const show = (url: string) => {
+  const router = createMemoryRouter([{ path: '/login', element: <LoginProbe /> }, ...mobileRoutes], { initialEntries: [url] })
+  render(<ThemeProvider theme={theme}><RouterProvider router={router} /></ThemeProvider>)
+  return router
+}
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
+async function toSummary() {
+  show('/m/rapportino/7/inventory/12')
+  fireEvent.click(await screen.findByRole('button', { name: /Biotron S\.p\.A\./ }))
+  await screen.findByRole('heading', { name: 'Intervento' })
+  click('Avanti')
+  fireEvent.change(screen.getByLabelText(/Lavoro eseguito/), { target: { value: 'Pulizia e verifica' } })
+  click('Avanti')
+  await screen.findByRole('heading', { name: 'Dove e quanto' })
+  click('Avanti')
+  await screen.findByRole('heading', { name: 'Riepilogo' })
+}
+
+async function signAll() {
+  click('Firma del tecnico')
+  click(/Firma qui: Firma del tecnico/)
+  click('Firma del cliente')
+  click(/Firma qui: Firma del cliente/)
+  fireEvent.change(screen.getByLabelText(/Nome e cognome di chi firma/), { target: { value: 'Mario Rossi' } })
+}
+
+describe('MaintenanceReportMobile', () => {
+  beforeEach(() => {
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo // jsdom non lo implementa
+    localStorage.clear()
+    api.get.mockReset(); api.post.mockReset()
+    api.get.mockImplementation((url: string, cfg?: { params?: { due?: string } }) =>
+      Promise.resolve({ data: url === '/techs/' ? TECHS : cfg?.params?.due === 'next30' ? [] : [ROW] }))
+    setAuth()
+  })
+
+  it('senza sessione porta al login e poi ritorna all\'URL completo', async () => {
+    setAuth({ me: null })
+    show('/m/rapportino/7/inventory/12?da=qr')
+    expect(await screen.findByText('Login, poi torna a /m/rapportino/7/inventory/12?da=qr')).toBeInTheDocument()
+  })
+
+  it('senza il permesso di registrare rapportini non si entra', async () => {
+    setAuth({ hasPerm: (p: string) => p === 'core.access_archie' })
+    show('/m/rapportino')
+    expect(await screen.findByText(/403/)).toBeInTheDocument()
+    expect(api.get).not.toHaveBeenCalled()
+  })
+
+  it('modulo Manutenzione spento: 404', async () => {
+    setAuth({ me: { id: 1, is_superuser: false, disabled_modules: ['maintenance'] } })
+    show('/m/rapportino')
+    expect(await screen.findByText('Questa pagina non esiste')).toBeInTheDocument()
+  })
+
+  it('dall\'elenco si sceglie la scadenza', async () => {
+    show('/m/rapportino')
+    fireEvent.click(await screen.findByRole('button', { name: /PACS-01/ }))
+    expect(await screen.findByRole('heading', { name: 'Intestazione' })).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith('/maintenance-plans/todo/', expect.objectContaining({ params: expect.objectContaining({ due: 'overdue', target: 'inventory' }) }))
+  })
+
+  it('da URL con la scadenza salta al passo 2', async () => {
+    show('/m/rapportino/7/inventory/12')
+    expect(await screen.findByRole('heading', { name: 'Intestazione' })).toBeInTheDocument()
+    expect(screen.getByText(/PACS-01/)).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith('/maintenance-plans/todo/', expect.objectContaining({ params: expect.objectContaining({ plan: '7', target: 'inventory' }) }))
+  })
+
+  it('KO senza lavoro eseguito blocca «Avanti»', async () => {
+    show('/m/rapportino/7/inventory/12')
+    fireEvent.click(await screen.findByRole('button', { name: /Biotron S\.p\.A\./ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /KO/ }))
+    click('Avanti')
+    await screen.findByRole('heading', { name: 'Lavoro' })
+    click('Avanti')
+    expect(screen.getByRole('heading', { name: 'Lavoro' })).toBeInTheDocument()
+    expect(screen.getByText(/Per KO e parziale scrivi/)).toBeInTheDocument()
+  })
+
+  it('invio: errore di rete, «Riprova» con lo stesso client_uuid, poi bozza cancellata', async () => {
+    api.post
+      .mockRejectedValueOnce({ isAxiosError: true, message: 'Network Error' })
+      .mockResolvedValueOnce({ status: 201, data: { id: 55, report: { company: 'biotron', company_label: 'Biotron S.p.A.', number: 31170 } } })
+    await toSummary()
+    expect(localStorage.getItem(KEY)).not.toBeNull()
+    await signAll()
+    click('Invia il rapportino')
+    expect(await screen.findByRole('button', { name: 'Riprova' })).toBeInTheDocument()
+    click('Riprova')
+    expect(await screen.findByText('Rapportino n. 31170 salvato')).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledTimes(2)
+    const [url, first] = api.post.mock.calls[0]
+    const second = api.post.mock.calls[1][1]
+    expect(url).toBe('/maintenance-events/signed-report/')
+    expect(second.client_uuid).toBe(first.client_uuid)
+    expect(second.tech_signature).toBe(first.tech_signature)
+    expect(first).toMatchObject({ plan: 7, inventory: 12, company: 'biotron', tech: 4, work_done: 'Pulizia e verifica', customer_signer_name: 'Mario Rossi' })
+    expect(screen.getByRole('link', { name: 'Apri il PDF' })).toHaveAttribute('href', '/api/maintenance-events/55/pdf/')
+    expect(localStorage.getItem(KEY)).toBeNull()
+    expect(localStorage.getItem('archie.mreport.company')).toBe('biotron')
+  })
+
+  it('errori di validazione del server mostrati sul riepilogo', async () => {
+    api.post.mockRejectedValueOnce({ isAxiosError: true, message: 'x', response: { status: 400, data: { place_other: ["Indica il luogo dell'intervento."] } } })
+    await toSummary()
+    await signAll()
+    click('Invia il rapportino')
+    expect(await screen.findByText(/Luogo: Indica il luogo dell'intervento\./)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Riepilogo' })).toBeInTheDocument()
+    expect(localStorage.getItem(KEY)).not.toBeNull()
+  })
+})

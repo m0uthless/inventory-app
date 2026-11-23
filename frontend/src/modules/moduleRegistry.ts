@@ -45,7 +45,7 @@ export const MODULES: ModuleDef[] = [
   {
     key: 'maintenance', label: 'Manutenzione', group: 'Operatività', icon: 'wrench',
     description: 'Piani, scadenze e rapportini.',
-    routes: ['/maintenance'],
+    routes: ['/maintenance', '/m/rapportino'],
     goes: ['Pagine Manutenzione, Piani e Rapportini', 'Widget delle scadenze e contatore in Dashboard', 'Notifiche ed email di scadenza', 'Piani nella ricerca'],
     stays: [],
   },
