@@ -69,6 +69,23 @@ describe('SignaturePad', () => {
     expect(onConfirm.mock.calls[0][0]).toMatch(/^data:image\/png/)
   })
 
+  it('esporta solo il riquadro attorno al tratto, non tutto il canvas', () => {
+    // jsdom non ha PointerEvent: senza, clientX/clientY non arrivano al componente.
+    class PE extends MouseEvent { pointerId: number; constructor(t: string, i?: PointerEventInit) { super(t, i); this.pointerId = i?.pointerId ?? 1 } }
+    vi.stubGlobal('PointerEvent', PE)
+    HTMLCanvasElement.prototype.getBoundingClientRect = vi.fn(() => ({ left: 0, top: 0, width: 400, height: 800, right: 400, bottom: 800, x: 0, y: 0, toJSON: () => ({}) }))
+    render(<SignaturePad title="Firma" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    stroke(20) // da (0,0) a (60,40)
+    ctx.drawImage.mockClear()
+    fireEvent.click(confirmBtn())
+    const [, sx, sy, sw, sh] = ctx.drawImage.mock.calls[0] as number[]
+    expect(sx).toBe(0)
+    expect(sy).toBe(0)
+    expect(sw).toBeLessThan(120)
+    expect(sh).toBeLessThan(120)
+  })
+
   it('Annulla chiama onCancel', () => {
     const onCancel = vi.fn()
     render(<SignaturePad title="Firma" subtitle="Cliente" onConfirm={vi.fn()} onCancel={onCancel} />)

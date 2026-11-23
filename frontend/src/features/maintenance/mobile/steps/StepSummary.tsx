@@ -32,7 +32,7 @@ function SignatureBox({ label, image, onSign, disabled }: { label: string; image
   return image ? (
     <Box sx={{ display: 'grid', gap: 0.75 }}>
       <Box sx={{ bgcolor: '#fff', border: '1px solid', borderColor: 'divider', borderRadius: '8px', height: 96, display: 'grid', placeItems: 'center', overflow: 'hidden' }}>
-        <Box component="img" src={image} alt={label} sx={{ maxWidth: '100%', maxHeight: '100%' }} />
+        <Box component="img" src={image} alt={label} sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
       </Box>
       <Button variant="text" onClick={onSign} sx={{ minHeight: 48 }}>Rifai: {label.toLowerCase()}</Button>
     </Box>

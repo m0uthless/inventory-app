@@ -130,14 +130,21 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
   const confirm = () => {
     const el = canvasRef.current
     if (!el) return
-    let out = el
-    if (el.width > MAX_EXPORT_WIDTH) {
-      const small = document.createElement('canvas')
-      small.width = MAX_EXPORT_WIDTH
-      small.height = Math.max(1, Math.round((el.height * MAX_EXPORT_WIDTH) / el.width))
-      small.getContext('2d')?.drawImage(el, 0, 0, small.width, small.height)
-      out = small
-    }
+    // Ritaglio attorno al tratto: senza, il bianco del riquadro (alto e stretto sul telefono)
+    // rimpicciolisce la firma nel PDF, che la adatta al proprio riquadro.
+    const pts = strokes.current.flat()
+    const pad = Math.ceil(LINE_WIDTH * (window.devicePixelRatio || 1) * 4)
+    const xs = pts.map((p) => p.x * el.width)
+    const ys = pts.map((p) => p.y * el.height)
+    const sx = Math.max(0, Math.floor(Math.min(...xs)) - pad)
+    const sy = Math.max(0, Math.floor(Math.min(...ys)) - pad)
+    const sw = Math.max(1, Math.min(el.width, Math.ceil(Math.max(...xs)) + pad) - sx)
+    const sh = Math.max(1, Math.min(el.height, Math.ceil(Math.max(...ys)) + pad) - sy)
+    const scale = Math.min(1, MAX_EXPORT_WIDTH / sw)
+    const out = document.createElement('canvas')
+    out.width = Math.max(1, Math.round(sw * scale))
+    out.height = Math.max(1, Math.round(sh * scale))
+    out.getContext('2d')?.drawImage(el, sx, sy, sw, sh, 0, 0, out.width, out.height)
     onConfirm(out.toDataURL('image/png'))
   }
 
