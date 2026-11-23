@@ -1,4 +1,4 @@
-import { useWaitingReasonMeta } from '../settings/publicSettings'
+import { giorni, reasonOptions, usePublicSettings, useWaitingReasonMeta } from '../settings/publicSettings'
 import * as React from 'react'
 import { Avatar, Box } from '@mui/material'
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded'
@@ -71,6 +71,7 @@ export default function IssueDialog({
 }: IssueDialogProps) {
   // Motivi dell'attesa dall'elenco delle Impostazioni di Archie (spec 2026-11-23).
   const WAITING_REASON_META = useWaitingReasonMeta()
+  const autocloseDays = usePublicSettings().issues_autoclose_days
   const isClosed = editIssue?.status === 'closed'
   // `users` sono tutti gli utenti: si propongono gli assegnabili dell'area, più l'assegnatario attuale.
   const assignable = assigneeChoices(users, form.area_id, form.assigned_to_id, editIssue?.assigned_to === form.assigned_to_id ? (editIssue?.assigned_to_full_name || editIssue?.assigned_to_username) : null)
@@ -96,7 +97,7 @@ export default function IssueDialog({
       open={open} onClose={onClose} mode={editIssue ? 'edit' : 'create'} saving={saving} onSubmit={onSave} readOnly={isClosed}
       crumb={{ icon: <ErrorOutlineRoundedIcon />, label: 'Issue', extra: editIssue ? `#${editIssue.id}` : undefined }}
       submitLabel={editIssue ? 'Salva modifiche' : 'Crea issue'}
-      notice={isClosed ? <>Questa issue è <b>chiusa</b> e non si può modificare. Lo stato «Chiusa» si imposta da solo 48 ore dopo la risoluzione.</>
+      notice={isClosed ? <>Questa issue è <b>chiusa</b> e non si può modificare. Lo stato «Chiusa» si imposta da solo {giorni(autocloseDays)} dopo la risoluzione.</>
         : areaNotice ? <>L'assegnatario non fa parte della nuova area: scegline un altro.</> : undefined}
       title={{ value: form.title, onChange: (v) => set('title', v), placeholder: 'Titolo della issue', label: 'Titolo', error: errors.title }}
       description={{ value: form.description, onChange: (v) => set('description', v), placeholder: 'Cosa succede, da quando, cosa è già stato provato…', label: 'Descrizione' }}
@@ -140,7 +141,7 @@ export default function IssueDialog({
             onChange={(v) => v && onFormChange((f) => ({ ...f, status: String(v), waiting_reason: v === 'waiting' ? f.waiting_reason : '' }))} />
           {form.status === 'waiting' ? (
             <SelectPill icon={<HourglassEmptyRoundedIcon />} placeholder="In attesa di" required value={form.waiting_reason} error={Boolean(errors.waiting_reason)}
-              options={Object.entries(WAITING_REASON_META).map(([k, v]) => ({ value: k, label: v.label }))} onChange={(v) => set('waiting_reason', String(v))} />
+              options={reasonOptions(WAITING_REASON_META, form.waiting_reason, editIssue?.waiting_reason_label)} onChange={(v) => set('waiting_reason', String(v))} />
           ) : null}
           <SelectPill icon={<GroupsOutlinedIcon />} placeholder="Area" title="Area" value={form.area_id} emptyLabel="Nessuna area" error={Boolean(errors.area)}
             options={areas.map((a) => ({ value: a.id, label: a.label }))} onChange={(v) => setArea(v === '' ? '' : Number(v))} />

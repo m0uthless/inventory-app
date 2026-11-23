@@ -1,3 +1,4 @@
+import { giorni, usePublicSettings } from '../settings/publicSettings'
 import * as React from 'react'
 import { api } from '@shared/api/client'
 import { KpiFlag, KpiStrip, KpiTile, SegmentBar } from '../../ui/campo'
@@ -43,6 +44,8 @@ export default function AreaTaskKpis({ s, view, onView, statusPick, onStatusPick
   onStatusPick: (status: string) => void
 }) {
   const dash = '—'
+  // Stesso intervallo del server (Impostazioni › Task di area).
+  const hideDays = usePublicSettings().area_tasks_hide_completed_days
   const parts = s ? [
     { key: 'da_fare', label: 'Da fare', value: s.da_fare, display: String(s.da_fare) },
     { key: 'in_corso', label: 'In corso', value: s.in_corso, display: String(s.in_corso) },
@@ -60,7 +63,7 @@ export default function AreaTaskKpis({ s, view, onView, statusPick, onStatusPick
       <KpiTile label="Assegnati a te" value={s ? s.mine : dash} active={view === 'mine'} onClick={() => onView('mine')}
         sub={s ? <><b>{s.mine_in_progress}</b>&nbsp;in corso · <b>{s.mine_waiting}</b>&nbsp;in attesa</> : null} />
       <KpiTile label="Da assegnare" value={s ? s.unassigned : dash} active={view === 'nobody'} onClick={() => onView('nobody')}
-        sub={s ? <><b>{s.done_recent}</b>&nbsp;completati negli ultimi 3 giorni{s.converted_recent ? <>, <b>{s.converted_recent}</b>&nbsp;diventati issue</> : null}</> : null} />
+        sub={s ? <><b>{s.done_recent}</b>&nbsp;completati negli ultimi {giorni(hideDays)}{s.converted_recent ? <>, <b>{s.converted_recent}</b>&nbsp;diventati issue</> : null}</> : null} />
       <KpiTile label="Aperti per stato" wide>
         {s ? <SegmentBar parts={parts} onPick={onStatusPick} dimmed={dimmed} /> : null}
       </KpiTile>

@@ -1,3 +1,4 @@
+import { giorni, usePublicSettings } from '../features/settings/publicSettings'
 import * as React from 'react'
 import { Box, Button, ButtonBase, Stack, Tooltip, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
@@ -75,6 +76,7 @@ const renderTaskCard: MobileCardRenderFn<AreaTaskRow> = ({ row, onOpen }) => (
 )
 
 export default function AreaTasks() {
+  const hideDays = usePublicSettings().area_tasks_hide_completed_days
   const { me, hasPerm } = useAuth()
   const toast = useToast()
   const undoToast = useUndoToast()
@@ -366,7 +368,7 @@ export default function AreaTasks() {
     if (view === 'late') return { title: 'Nessun task scaduto', subtitle: 'Tutti i task aperti sono nei tempi.' }
     if (view === 'mine') return { title: 'Nessun task assegnato a te', subtitle: 'Quando qualcuno ti assegna un task lo trovi qui.' }
     if (view === 'nobody') return { title: 'Nessun task da assegnare', subtitle: 'Ogni task aperto ha qualcuno che lo segue.' }
-    if (view === 'done') return { title: 'Nessun task completato di recente', subtitle: 'I completati restano in elenco per 3 giorni dalla chiusura.' }
+    if (view === 'done') return { title: 'Nessun task completato di recente', subtitle: `I completati restano in elenco per ${giorni(hideDays)} dalla chiusura.` }
     return { title: 'Nessun task', subtitle: area === '' ? 'Non ci sono task aperti.' : `Non ci sono task aperti nell'area ${areaLabel(area)}.` }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grid, colQActive, hasActiveFilters, resetFilters, view, area, areaOptions])

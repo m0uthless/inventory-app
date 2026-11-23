@@ -50,7 +50,8 @@ class Command(BaseCommand):
             self.stdout.write("[deadline_digest] Già eseguito oggi, nessuna azione.")
             return
 
-        in_3 = today + timedelta(days=int_setting("notifications.deadline_days"))
+        days = int_setting("notifications.deadline_days")
+        in_3 = today + timedelta(days=days)
         recipients = list(User.objects.filter(is_active=True, portal_profile__isnull=True))
 
         # Moduli spenti dalla pagina «Moduli»: niente scadenze nel digest.
@@ -97,8 +98,9 @@ class Command(BaseCommand):
                         [area_task_item(t) for t in area_items] + [issue_item(i) for i in issue_items]
                     ),
                     "totale": len(area_items) + len(issue_items),
+                    "giorni": days,
                 },
-                subject="ARCHIE — Scadenze nei prossimi 3 giorni",
+                subject=f"ARCHIE — Scadenze {'di domani' if days == 1 else f'nei prossimi {days} giorni'}",
                 recipient_list=[user.email],
             )
             if ok:

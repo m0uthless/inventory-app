@@ -64,6 +64,10 @@ def test_public_endpoint():
     assert r.data["waiting_reasons"][0] == {"key": "philips", "label": "Philips"}
     assert r.data["maintenance_default_alert_days"] == 14
     assert r.data["upload_max_mb"]["issue"] == 25
+    assert r.data["issues_autoclose_days"] == 2
+    assert r.data["area_tasks_hide_completed_days"] == 3
+    assert r.data["maintenance_notify_window_days"] == 30
+    assert r.data["notifications_digest_hour"] == 8
 
 
 def test_public_endpoint_refuses_portal_users():

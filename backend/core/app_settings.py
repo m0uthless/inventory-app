@@ -49,7 +49,7 @@ SETTINGS: dict[str, SettingDef] = {
         SettingDef("maintenance.office_emails", "maintenance", "Indirizzi dell'ufficio", "emails", ""),
         # Spec 2026-11-23: valori prima fissi nel codice (i predefiniti sono quelli di prima).
         SettingDef("maintenance.office_window_days", "maintenance", "Finestra dell'email all'ufficio", "int", 30, 1, 365, "giorni",
-                   "Quanti giorni avanti guarda l'email delle 8:00 (le scadute ci sono sempre)."),
+                   "Quanti giorni avanti guarda l'email del riepilogo giornaliero (le scadute ci sono sempre)."),
         SettingDef("maintenance.notify_window_days", "maintenance", "Notifiche «in scadenza»", "int", 30, 1, 365, "giorni",
                    "Una manutenzione compare nelle notifiche quando mancano al massimo questi giorni."),
         SettingDef("maintenance.default_alert_days", "maintenance", "Avviso predefinito per i piani nuovi", "int", 14, 0, 365, "giorni",

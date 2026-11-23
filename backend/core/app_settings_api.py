@@ -83,4 +83,9 @@ class PublicAppSettingsView(APIView):
             "waiting_reasons": [{"key": k, "label": label} for k, label in waiting_reasons()],
             "maintenance_default_alert_days": int_setting("maintenance.default_alert_days"),
             "upload_max_mb": {kind: int_setting(f"uploads.{kind}_max_mb") for kind in UPLOAD_KINDS},
+            # Per i testi dell'interfaccia che citano questi valori.
+            "issues_autoclose_days": int_setting("issues.autoclose_days"),
+            "area_tasks_hide_completed_days": int_setting("area_tasks.hide_completed_days"),
+            "maintenance_notify_window_days": int_setting("maintenance.notify_window_days"),
+            "notifications_digest_hour": int_setting("notifications.digest_hour"),
         })

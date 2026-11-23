@@ -118,3 +118,17 @@ def test_deadlines_outside_3_day_window_are_excluded():
     _run_at(8)
 
     assert len(mail.outbox) == 0
+
+
+def test_email_text_follows_deadline_days_setting():
+    from core.app_settings import set_settings
+
+    set_settings({"notifications.deadline_days": 7})
+    area = _area()
+    user = _user_in_area(area)
+    AreaTask.objects.create(area=area, title="Fra sei giorni", due_date=timezone.localdate() + timedelta(days=6))
+    _run_at(8)
+    msg = [m for m in mail.outbox if m.to == [user.email]][0]
+    assert "7 giorni" in msg.subject and "3 giorni" not in msg.subject
+    html = msg.alternatives[0][0]
+    assert "nei prossimi 7 giorni" in html and "3 giorni" not in html

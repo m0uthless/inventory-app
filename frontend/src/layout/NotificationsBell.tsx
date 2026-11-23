@@ -1,3 +1,4 @@
+import { giorni, usePublicSettings } from '../features/settings/publicSettings'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -58,6 +59,7 @@ function daysLeft(dateStr: string, today: Date): number {
 }
 
 export default function NotificationsBell({ enabled }: Props) {
+  const notifyDays = usePublicSettings().maintenance_notify_window_days
   const nav = useNavigate()
   const [items, setItems] = React.useState<NotifItem[]>([])
   const [unreadCount, setUnreadCount] = React.useState(0)
@@ -176,7 +178,7 @@ export default function NotificationsBell({ enabled }: Props) {
               Notifiche
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-              Manutenzione (30 giorni) e task di area (domani/scaduti)
+              Manutenzione ({giorni(notifyDays)}) e task di area (domani/scaduti)
             </Typography>
           </Box>
           {unreadCount > 0 && (

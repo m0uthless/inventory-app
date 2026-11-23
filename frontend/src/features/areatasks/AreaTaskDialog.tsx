@@ -1,4 +1,4 @@
-import { useWaitingReasonMeta } from '../settings/publicSettings'
+import { reasonOptions, useWaitingReasonMeta } from '../settings/publicSettings'
 import * as React from 'react'
 import { Avatar, Box } from '@mui/material'
 import HourglassEmptyRoundedIcon from '@mui/icons-material/HourglassEmptyRounded'
@@ -52,7 +52,7 @@ export default function AreaTaskDialog({
             render={(o) => <TaskStatusBadge status={o.value as TaskStatus} />} />
           {form.status === 'in_attesa' ? (
             <SelectPill icon={<HourglassEmptyRoundedIcon />} placeholder="In attesa di" required value={form.waiting_reason} error={Boolean(errors.waiting_reason)}
-              options={Object.entries(WAITING_REASON_META).map(([k, m]) => ({ value: k, label: m.label }))} onChange={(v) => set('waiting_reason', String(v))} />
+              options={reasonOptions(WAITING_REASON_META, form.waiting_reason, task?.waiting_reason_label)} onChange={(v) => set('waiting_reason', String(v))} />
           ) : null}
           <SelectPill placeholder="Priorità" value={form.priority} onChange={(v) => v && set('priority', v as TaskPriority)}
             options={[...PRIORITY_ORDER].reverse().map((p) => ({ value: p, label: PRIORITY_META[p].label, node: <IssuePriorityMark priority={p} /> }))}
