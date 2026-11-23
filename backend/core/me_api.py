@@ -93,6 +93,9 @@ def _validate_avatar_upload(uploaded_file):
 User = get_user_model()
 
 
+from core.asset_side import resolve_default_asset_side
+
+
 class MeAPIView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
@@ -155,6 +158,8 @@ class MeAPIView(APIView):
             "disabled_modules": sorted(disabled_modules()),
             # Modalità manutenzione attiva: il superuser vede la fascia in alto.
             "maintenance_active": maintenance_state()["active"],
+            # Lato predefinito di Site Repository e Manutenzione (spec 2026-11-23).
+            "default_asset_side": resolve_default_asset_side(user),
             "profile": {
                 "avatar": avatar_url,
                 "preferred_customer": preferred_customer_id,

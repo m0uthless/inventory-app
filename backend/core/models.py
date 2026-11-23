@@ -80,6 +80,23 @@ class InventoryType(LookupBase):
             )
         ]
 
+class GroupProfile(models.Model):
+    """Impostazioni di un gruppo di utenti (spec 2026-11-23): per ora solo il lato predefinito."""
+    group = models.OneToOneField("auth.Group", on_delete=models.CASCADE, related_name="profile")
+    default_asset_side = models.CharField(
+        max_length=16, blank=True, default="",
+        choices=[("", "Nessuno"), ("inventory", "IT Asset"), ("device", "Device")],
+        verbose_name="Lato predefinito",
+    )
+
+    class Meta:
+        verbose_name = "Impostazioni del gruppo"
+        verbose_name_plural = "Impostazioni dei gruppi"
+
+    def __str__(self):
+        return f"Gruppo {self.group_id}"
+
+
 class AppSetting(TimeStampedModel):
     key = models.CharField(max_length=128, unique=True)
     value = models.TextField()
@@ -135,6 +152,13 @@ class UserProfile(models.Model):
         default=False, verbose_name="Segreteria rimborsi spese",
         help_text="Se attivo, l'utente può vedere tutte le note spese dei dipendenti e "
                    "validarle/rifiutarle. Impostabile solo da admin.",
+    )
+    # Lato predefinito di Site Repository e Manutenzione (spec 2026-11-23):
+    # "" = come il gruppo, "inventory" = IT Asset, "device" = Device. Impostabile solo da admin.
+    default_asset_side = models.CharField(
+        max_length=16, blank=True, default="",
+        choices=[("", "Come il gruppo"), ("inventory", "IT Asset"), ("device", "Device")],
+        verbose_name="Lato predefinito",
     )
     birth_date = models.DateField(
         null=True, blank=True, verbose_name="Data di nascita",
