@@ -82,6 +82,11 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
   const [first, setFirst] = React.useState('')
   const [last, setLast] = React.useState('')
   const [email, setEmail] = React.useState('')
+  // Tariffa €/km: scritta all'italiana (virgola), inviata col punto.
+  const kmText = (v?: string | null) => (v ? String(Number(v)).replace('.', ',') : '')
+  const [km, setKm] = React.useState('')
+  const kmNorm = km.trim().replace(',', '.')
+  const kmBad = kmNorm !== '' && !/^\d(\.\d{1,3})?$/.test(kmNorm)
   const [groupIds, setGroupIds] = React.useState<number[]>([])
   const [prof, setProf] = React.useState<Profile>(user.profile)
   const [direct, setDirect] = React.useState<Record<string, ModuleRwd>>({})
@@ -99,7 +104,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
   }, [user])
 
   const reset = React.useCallback(() => {
-    setFirst(user.first_name || ''); setLast(user.last_name || ''); setEmail(user.email || '')
+    setFirst(user.first_name || ''); setLast(user.last_name || ''); setEmail(user.email || ''); setKm(kmText(user.km_rate))
     setGroupIds(user.groups.map((g) => g.id)); setProf(user.profile)
     setDirect(user.direct_permissions.modules); setExtra(new Set(user.direct_permissions.extra_permissions))
     setPortalLevel(initialPortal.level); setPortalCustomers(initialPortal.customers); setPortalDefault(initialPortal.def)
@@ -134,6 +139,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     if (first !== (user.first_name || '')) c.push('nome')
     if (last !== (user.last_name || '')) c.push('cognome')
     if (email !== (user.email || '')) c.push('email')
+    if (km.trim() !== kmText(user.km_rate)) c.push('km')
     if ([...groupIds].sort().join() !== user.groups.map((g) => g.id).sort().join()) c.push('gruppi')
     for (const k of ['is_philips', 'is_functional_account', 'is_leave_coordinator', 'is_expense_secretary', 'leave_area', 'birth_date', 'gender'] as const) {
       if ((prof[k] ?? null) !== (user.profile[k] ?? null)) c.push(k)
@@ -146,7 +152,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     if (extra.size !== before.size || [...extra].some((x) => !before.has(x))) c.push('speciali')
     if (portalLevel !== initialPortal.level || portalDefault !== initialPortal.def || portalCustomers.map((x) => x.id).join() !== initialPortal.customers.map((x) => x.id).join()) c.push('portal')
     return c
-  }, [first, last, email, groupIds, prof, direct, extra, portalLevel, portalCustomers, portalDefault, user, initialPortal])
+  }, [first, last, email, km, groupIds, prof, direct, extra, portalLevel, portalCustomers, portalDefault, user, initialPortal])
 
   const extraIds = () => {
     const map = new Map<string, number>()
@@ -159,12 +165,14 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     catch (e) { toast.error(apiErrorToMessage(e)); return false } finally { setBusy(false) }
   }
   const saveAll = () => {
+    if (kmBad) { toast.error('Tariffa €/km non valida.'); return }
     if (portalLevel !== 'none' && (!portalCustomers.length || !portalDefault)) { toast.error('Per il Portal scegli almeno un cliente e quello predefinito.'); return }
     void patch({
       first_name: first, last_name: last, email, group_ids: groupIds,
       profile: { is_philips: prof.is_philips, is_functional_account: prof.is_functional_account, is_leave_coordinator: prof.is_leave_coordinator, is_expense_secretary: prof.is_expense_secretary, leave_area: prof.leave_area, birth_date: prof.birth_date || null, gender: prof.gender || null, default_asset_side: prof.default_asset_side ?? '' },
       module_permissions: direct, extra_permission_ids: extraIds(),
       portal_access: { level: portalLevel, customer_id: portalDefault, customer_ids: portalCustomers.map((c) => c.id) },
+      ...(kmNorm !== '' && km.trim() !== kmText(user.km_rate) ? { km_rate: kmNorm } : {}),
     }, 'Modifiche salvate.')
   }
   const resetPassword = async () => {
@@ -282,6 +290,12 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
                 <TextField fullWidth type="email" value={email} disabled={locked} onChange={(e) => setEmail(e.target.value)} sx={fieldSx} slotProps={{ htmlInput: { 'aria-label': 'Email' }, input: { endAdornment: (
                   <Tooltip title={copied ? 'Copiata' : 'Copia'}><IconButton size="small" aria-label="Copia l'email" onClick={copyEmail} disabled={!email} sx={{ mr: -0.75, color: copied ? 'success.main' : undefined }}><CampoIcon name={copied ? 'check' : 'copy'} size={14} /></IconButton></Tooltip>
                 ) } }} />
+              </Box>
+              <Box>
+                <Typography sx={label}>Tariffa €/km</Typography>
+                <TextField fullWidth value={km} disabled={locked} onChange={(e) => setKm(e.target.value)} sx={fieldSx} error={kmBad} placeholder="es. 0,35"
+                  slotProps={{ htmlInput: { 'aria-label': 'Tariffa €/km', inputMode: 'decimal' } }} />
+                <Typography sx={{ fontSize: 11.5, mt: 0.6, color: kmBad ? 'error.main' : 'text.secondary' }}>{kmBad ? 'Un numero da 0 a 9,999 con al massimo 3 decimali.' : 'Per il rimborso chilometrico dei rimborsi spese.'}</Typography>
               </Box>
               <Box>
                 <Typography sx={label}>Data di nascita</Typography>

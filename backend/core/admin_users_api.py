@@ -137,6 +137,12 @@ class UserAdminSerializer(serializers.ModelSerializer):
     direct_permissions = serializers.SerializerMethodField()
     has_portal_access = serializers.BooleanField(read_only=True)
     portal_profile = serializers.SerializerMethodField()
+    # Tariffa €/km dei rimborsi (spec 2026-11-23): stessa riga di /api/expense-km-rates/.
+    km_rate = serializers.SerializerMethodField()
+
+    def get_km_rate(self, obj) -> str | None:
+        rate = getattr(obj, "expense_km_rate", None) if hasattr(obj, "expense_km_rate") else None
+        return f"{rate.rate_per_km:.3f}" if rate is not None and rate.deleted_at is None else None
 
     class Meta:
         model = User
@@ -157,6 +163,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
             "has_portal_access",
             "portal_profile",
             "profile",
+            "km_rate",
         ]
         read_only_fields = ["username", "date_joined", "last_login"]
 
@@ -206,6 +213,8 @@ class UserAdminWriteSerializer(serializers.Serializer):
     profile = serializers.DictField(required=False)
     # {"level": "none"|"read"|"read_write"|"full", "customer_id": int|null}
     portal_access = serializers.DictField(required=False)
+    # Tariffa €/km dei rimborsi: 0–9,999 con al massimo 3 decimali.
+    km_rate = serializers.DecimalField(max_digits=4, decimal_places=3, min_value=0, required=False)
 
 
 class UserAdminCreateSerializer(serializers.Serializer):
@@ -262,7 +271,7 @@ class UserAdminViewSet(
     def get_queryset(self):
         return (
             User.objects.all()
-            .select_related("profile", "profile__leave_area", "portal_profile", "portal_profile__customer")
+            .select_related("profile", "profile__leave_area", "portal_profile", "portal_profile__customer", "expense_km_rate")
             .prefetch_related("groups", "user_permissions", "portal_profile__customers")
             .annotate(has_portal_access=Exists(_portal_profile_qs()))
             .order_by("username")
@@ -458,6 +467,14 @@ class UserAdminViewSet(
 
             profile.save()
             changed_fields.append("profile")
+
+        if "km_rate" in data:
+            from expenses.models import TechnicianKmRate
+
+            TechnicianKmRate.objects.update_or_create(
+                user=user, defaults={"rate_per_km": data["km_rate"], "deleted_at": None, "updated_by": requester},
+            )
+            changed_fields.append("km_rate")
 
         return changed_fields
 

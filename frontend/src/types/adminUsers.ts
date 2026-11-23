@@ -77,6 +77,8 @@ export type AdminUserRow = {
   has_portal_access: boolean
   portal_profile: PortalProfileRef | null
   profile: AdminUserProfile
+  /** Tariffa €/km dei rimborsi («0.350»), null se non impostata. */
+  km_rate?: string | null
 }
 
 /** Livello del menu a tendina permessi/accesso AUSL BO. */
