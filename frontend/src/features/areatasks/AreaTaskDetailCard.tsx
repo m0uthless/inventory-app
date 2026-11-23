@@ -1,3 +1,4 @@
+import { useWaitingReasonMeta } from '../settings/publicSettings'
 import * as React from 'react'
 import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
@@ -9,7 +10,6 @@ import {
   BandChip, BandEditing, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLoader, RecordModal, RecordNotes, RecordSection,
   RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft,
 } from '../../ui/campo'
-import { WAITING_REASON_META } from '../issues/types'
 import { IssuePriorityMark } from '../issues/IssueBadges'
 import { TaskStatusBadge, daysTo, ddmmyyyy, isOpenTask } from './taskUi'
 import {
@@ -146,6 +146,8 @@ type Draft = { title: string; description: string; due_date: string }
 const toDraft = (t: AreaTaskRow): Draft => ({ title: t.title ?? '', description: t.description ?? '', due_date: t.due_date ?? '' })
 
 export default function AreaTaskDetailCard(p: Props) {
+  // Motivi dell'attesa dall'elenco delle Impostazioni di Archie (spec 2026-11-23).
+  const WAITING_REASON_META = useWaitingReasonMeta()
   const t = p.task
   const toast = useToast()
   const edit = t.can_edit

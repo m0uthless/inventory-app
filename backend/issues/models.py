@@ -141,8 +141,10 @@ class Issue(TimeStampedModel):
         max_length=20, choices=IssueStatus.choices,
         default=IssueStatus.OPEN, verbose_name="Stato",
     )
+    # Motivi dall'elenco «Motivi dell'attesa» delle Impostazioni di Archie (spec 2026-11-23):
+    # chiave = nome in minuscolo; IssueWaitingReason resta solo come elenco di partenza.
     waiting_reason  = models.CharField(
-        max_length=20, choices=IssueWaitingReason.choices,
+        max_length=64,
         blank=True, verbose_name="In attesa di",
         help_text="Obbligatorio quando lo stato è «In attesa».",
     )

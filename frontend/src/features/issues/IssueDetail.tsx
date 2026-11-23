@@ -1,3 +1,4 @@
+import { useWaitingReasonMeta } from '../settings/publicSettings'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Popover, Tooltip, Typography } from '@mui/material'
@@ -197,6 +198,8 @@ export default function IssueDetail(p: Props) {
 }
 
 function IssueWindow(p: Props & { issue: IssueRow }) {
+  // Motivi dell'attesa dall'elenco delle Impostazioni di Archie (spec 2026-11-23).
+  const WAITING_REASON_META = useWaitingReasonMeta()
   const { issue } = p
   const navigate = useNavigate()
   const toast = useToast()

@@ -178,6 +178,14 @@ def waiting_reason_label(key: str) -> str:
     return key[:1].upper() + key[1:]
 
 
+def check_waiting_reason(value: str, current: str = "") -> None:
+    """Un motivo nuovo dev'essere nell'elenco; quello già salvato resta valido anche se tolto."""
+    from rest_framework import serializers
+
+    if value and value != current and value not in {k for k, _ in waiting_reasons()}:
+        raise serializers.ValidationError({"waiting_reason": "Motivo non presente nell'elenco delle Impostazioni di Archie."})
+
+
 def upload_max_bytes(kind: str) -> int:
     """Dimensione massima di un allegato per tipo (Impostazioni › Allegati)."""
     return int_setting(f"uploads.{kind}_max_mb") * 1024 * 1024

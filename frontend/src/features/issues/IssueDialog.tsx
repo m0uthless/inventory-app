@@ -1,3 +1,4 @@
+import { useWaitingReasonMeta } from '../settings/publicSettings'
 import * as React from 'react'
 import { Avatar, Box } from '@mui/material'
 import ErrorOutlineRoundedIcon from '@mui/icons-material/ErrorOutlineRounded'
@@ -19,7 +20,6 @@ import { assigneeChoices, keepsAssignee } from './issueUsers'
 import {
   PRIORITY_META,
   STATUS_META,
-  WAITING_REASON_META,
   issueInventoryLabel,
   type AreaOption,
   type CategoryOption,
@@ -69,6 +69,8 @@ export default function IssueDialog({
   open, editIssue, form, saving, errors, customerOptions, customerLoading, siteOptions, categories, users, areas, pendingInventory,
   onClose, onSave, onOpenLinkInventory, onCustomerInputChange, onFormChange,
 }: IssueDialogProps) {
+  // Motivi dell'attesa dall'elenco delle Impostazioni di Archie (spec 2026-11-23).
+  const WAITING_REASON_META = useWaitingReasonMeta()
   const isClosed = editIssue?.status === 'closed'
   // `users` sono tutti gli utenti: si propongono gli assegnabili dell'area, più l'assegnatario attuale.
   const assignable = assigneeChoices(users, form.area_id, form.assigned_to_id, editIssue?.assigned_to === form.assigned_to_id ? (editIssue?.assigned_to_full_name || editIssue?.assigned_to_username) : null)

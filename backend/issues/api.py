@@ -1,4 +1,4 @@
-from core.app_settings import upload_max_bytes
+from core.app_settings import check_waiting_reason, upload_max_bytes, waiting_reason_label
 from django.db.models import Q
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -124,7 +124,10 @@ class IssueSerializer(serializers.ModelSerializer):
     created_by_full_name    = serializers.SerializerMethodField()
     priority_label          = serializers.CharField(source="get_priority_display",       read_only=True)
     status_label            = serializers.CharField(source="get_status_display",         read_only=True)
-    waiting_reason_label    = serializers.CharField(source="get_waiting_reason_display", read_only=True)
+    waiting_reason_label    = serializers.SerializerMethodField()
+
+    def get_waiting_reason_label(self, obj) -> str:
+        return waiting_reason_label(obj.waiting_reason)
     comments_count          = serializers.SerializerMethodField()
     attachments_count       = serializers.SerializerMethodField()
     days_open               = serializers.SerializerMethodField()
@@ -230,6 +233,7 @@ class IssueSerializer(serializers.ModelSerializer):
         status_value = attrs.get("status", getattr(self.instance, "status", None))
         if "waiting_reason" in attrs:
             waiting_reason = attrs["waiting_reason"]
+            check_waiting_reason(waiting_reason, getattr(self.instance, "waiting_reason", ""))
         else:
             waiting_reason = getattr(self.instance, "waiting_reason", "")
         if status_value == IssueStatus.WAITING:

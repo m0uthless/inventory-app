@@ -378,8 +378,9 @@ class AreaTask(TimeStampedModel):
         max_length=16, choices=STATUS_CHOICES, default=STATUS_DA_FARE, verbose_name='Stato',
     )
     # Stesse causali delle Issue (Philips, Elco, Cliente, Exprivia, Altro).
+    # Dall'elenco «Motivi dell'attesa» delle Impostazioni di Archie (spec 2026-11-23).
     waiting_reason = models.CharField(
-        max_length=20, choices=[('philips', 'Philips'), ('elco', 'Elco'), ('cliente', 'Cliente'), ('exprivia', 'Exprivia'), ('altro', 'Altro')],
+        max_length=64,
         blank=True, default='', verbose_name='In attesa di',
     )
     due_date = models.DateField(null=True, blank=True, verbose_name='Scadenza')

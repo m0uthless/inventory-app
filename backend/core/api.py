@@ -1,4 +1,4 @@
-from core.app_settings import int_setting
+from core.app_settings import check_waiting_reason, int_setting, waiting_reason_label
 import logging
 import datetime
 from datetime import timedelta
@@ -355,7 +355,10 @@ class AreaTaskSerializer(serializers.ModelSerializer):
     converted_to_issue = serializers.PrimaryKeyRelatedField(read_only=True)
     converted_to_issue_title = serializers.SerializerMethodField()
     converted_to_issue_deleted = serializers.SerializerMethodField()
-    waiting_reason_label = serializers.CharField(source='get_waiting_reason_display', read_only=True)
+    waiting_reason_label = serializers.SerializerMethodField()
+
+    def get_waiting_reason_label(self, obj) -> str:
+        return waiting_reason_label(obj.waiting_reason)
 
     class Meta:
         model  = AreaTask
@@ -471,6 +474,8 @@ class AreaTaskSerializer(serializers.ModelSerializer):
         # «In attesa»: il motivo serve quando si mette in attesa (non blocca i task già in attesa
         # senza motivo, che restano modificabili); fuori dall'attesa si svuota.
         status_value = attrs.get('status', getattr(self.instance, 'status', AreaTask.STATUS_DA_FARE))
+        if 'waiting_reason' in attrs:
+            check_waiting_reason(attrs['waiting_reason'], getattr(self.instance, 'waiting_reason', ''))
         if status_value == AreaTask.STATUS_IN_ATTESA:
             reason = attrs.get('waiting_reason', getattr(self.instance, 'waiting_reason', ''))
             entering = 'status' in attrs and getattr(self.instance, 'status', None) != AreaTask.STATUS_IN_ATTESA

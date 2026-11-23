@@ -1,10 +1,10 @@
+import { useWaitingReasonMeta } from '../settings/publicSettings'
 import * as React from 'react'
 import { Avatar, Box } from '@mui/material'
 import HourglassEmptyRoundedIcon from '@mui/icons-material/HourglassEmptyRounded'
 import TaskAltOutlinedIcon from '@mui/icons-material/TaskAltOutlined'
 import PersonOutlineRoundedIcon from '@mui/icons-material/PersonOutlineRounded'
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined'
-import { WAITING_REASON_META } from '../issues/types'
 import { DatePill, QuickForm, SelectPill } from '../../ui/campo'
 import { IssuePriorityMark } from '../issues/IssueBadges'
 import { TaskStatusBadge } from './taskUi'
@@ -32,6 +32,8 @@ const initials = (s: string) => s.replace(/[^\p{L}\s]/gu, '').split(/\s+/).filte
 export default function AreaTaskDialog({
   open, task, areaLabel, form, users, saving, errors, onFormChange, onSave, onClose,
 }: AreaTaskDialogProps) {
+  // Motivi dell'attesa dall'elenco delle Impostazioni di Archie (spec 2026-11-23).
+  const WAITING_REASON_META = useWaitingReasonMeta()
   const set = <K extends keyof TaskFormData>(k: K, v: TaskFormData[K]) => onFormChange((f) => ({ ...f, [k]: v }))
   const errs = [errors.title, errors.assigned_to, errors.due_date, errors.non_field_errors || errors.detail].filter(Boolean) as string[]
   return (
