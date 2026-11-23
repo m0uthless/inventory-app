@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material/styles'
 import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -68,5 +68,25 @@ describe('SignaturePad', () => {
     expect(screen.getByText('Cliente')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Annulla' }))
     expect(onCancel).toHaveBeenCalled()
+  })
+
+  it('dopo un resize mantiene la firma, ridimensiona il canvas e aggiorna la scala', () => {
+    let notify: () => void = () => {}
+    class RO { constructor(cb: () => void) { notify = cb } observe() {} disconnect() {} }
+    vi.stubGlobal('ResizeObserver', RO)
+    let rect = { width: 400, height: 200, left: 0, top: 0 }
+    HTMLCanvasElement.prototype.getBoundingClientRect = vi.fn(() => rect as DOMRect)
+    render(<SignaturePad title="Firma" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+    stroke(20)
+    expect(confirmBtn().disabled).toBe(false)
+    const before = canvas().width
+    ctx.setTransform.mockClear()
+    rect = { width: 200, height: 400, left: 0, top: 0 }
+    act(() => notify())
+    expect(canvas().width).toBe(Math.round(200 * (window.devicePixelRatio || 1)))
+    expect(canvas().width).not.toBe(before)
+    expect(ctx.setTransform).toHaveBeenCalled()
+    expect(confirmBtn().disabled).toBe(false)
+    vi.unstubAllGlobals()
   })
 })

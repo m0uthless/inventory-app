@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Box, Button, Dialog, Stack, Typography, useTheme } from '@mui/material'
 
@@ -18,27 +18,12 @@ type Props = {
 export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: Props) {
   const theme = useTheme()
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const observer = useRef<ResizeObserver | null>(null)
+  const size = useRef({ w: 1, h: 1 })
+  // Tratti normalizzati (0..1 del riquadro): rotazione e resize li ridisegnano in scala.
+  const strokes = useRef<Array<Array<{ x: number; y: number }>>>([])
   const drawing = useRef(false)
-  const last = useRef<{ x: number; y: number } | null>(null)
-  const points = useRef(0)
   const [ready, setReady] = useState(false)
-
-  // Il canvas vive nel portale del Dialog: dimensioniamo con una ref a callback, non con un effect.
-  const setCanvas = useCallback((el: HTMLCanvasElement | null) => {
-    canvasRef.current = el
-    if (!el) return
-    const dpr = window.devicePixelRatio || 1
-    const rect = el.getBoundingClientRect()
-    el.width = Math.max(1, Math.round(rect.width * dpr))
-    el.height = Math.max(1, Math.round(rect.height * dpr))
-    const ctx = el.getContext('2d')
-    ctx?.scale(dpr, dpr)
-  }, [])
-
-  const pos = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return { x: e.clientX - r.left, y: e.clientY - r.top }
-  }
 
   const style = (ctx: CanvasRenderingContext2D) => {
     ctx.lineWidth = LINE_WIDTH
@@ -48,46 +33,97 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
     ctx.fillStyle = '#000'
   }
 
+  const redraw = useCallback(() => {
+    const el = canvasRef.current
+    const ctx = el?.getContext('2d')
+    if (!el || !ctx) return
+    const { w, h } = size.current
+    ctx.clearRect(0, 0, w, h)
+    style(ctx)
+    for (const st of strokes.current) {
+      if (st.length === 1) {
+        ctx.beginPath()
+        ctx.arc(st[0].x * w, st[0].y * h, LINE_WIDTH / 2, 0, Math.PI * 2)
+        ctx.fill()
+        continue
+      }
+      ctx.beginPath()
+      ctx.moveTo(st[0].x * w, st[0].y * h)
+      for (const p of st.slice(1)) ctx.lineTo(p.x * w, p.y * h)
+      ctx.stroke()
+    }
+  }, [])
+
+  const measure = useCallback(() => {
+    const el = canvasRef.current
+    if (!el) return
+    const dpr = window.devicePixelRatio || 1
+    const rect = el.getBoundingClientRect()
+    size.current = { w: Math.max(1, rect.width), h: Math.max(1, rect.height) }
+    el.width = Math.max(1, Math.round(rect.width * dpr))
+    el.height = Math.max(1, Math.round(rect.height * dpr))
+    el.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0)
+    redraw()
+  }, [redraw])
+
+  // Il canvas vive nel portale del Dialog: ref a callback, non effect.
+  const setCanvas = useCallback((el: HTMLCanvasElement | null) => {
+    observer.current?.disconnect()
+    observer.current = null
+    canvasRef.current = el
+    if (!el) return
+    measure()
+    if (typeof ResizeObserver !== 'undefined') {
+      observer.current = new ResizeObserver(measure)
+      observer.current.observe(el)
+    }
+  }, [measure])
+
+  useEffect(() => {
+    if (typeof ResizeObserver !== 'undefined') return
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure])
+
+  const pos = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return { x: (e.clientX - r.left) / size.current.w, y: (e.clientY - r.top) / size.current.h }
+  }
+
   const onDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    const ctx = e.currentTarget.getContext('2d')
-    if (!ctx) return
     e.currentTarget.setPointerCapture?.(e.pointerId)
     drawing.current = true
-    const p = pos(e)
-    last.current = p
-    points.current += 1
-    style(ctx)
-    ctx.beginPath()
-    ctx.arc(p.x, p.y, LINE_WIDTH / 2, 0, Math.PI * 2)
-    ctx.fill()
+    strokes.current.push([pos(e)])
+    redraw()
   }
 
   const onMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!drawing.current || !last.current) return
+    if (!drawing.current) return
+    const st = strokes.current[strokes.current.length - 1]
     const ctx = e.currentTarget.getContext('2d')
-    if (!ctx) return
+    const prev = st[st.length - 1]
     const p = pos(e)
+    st.push(p)
+    if (!ctx) return
+    const { w, h } = size.current
     style(ctx)
     ctx.beginPath()
-    ctx.moveTo(last.current.x, last.current.y)
-    ctx.lineTo(p.x, p.y)
+    ctx.moveTo(prev.x * w, prev.y * h)
+    ctx.lineTo(p.x * w, p.y * h)
     ctx.stroke()
-    last.current = p
-    points.current += 1
   }
 
   const onUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return
     drawing.current = false
-    last.current = null
     e.currentTarget.releasePointerCapture?.(e.pointerId)
-    if (points.current >= MIN_STROKE_POINTS) setReady(true)
+    const total = strokes.current.reduce((n, st) => n + st.length, 0)
+    if (total >= MIN_STROKE_POINTS) setReady(true)
   }
 
   const clear = () => {
-    const el = canvasRef.current
-    el?.getContext('2d')?.clearRect(0, 0, el.width, el.height)
-    points.current = 0
+    strokes.current = []
+    redraw()
     setReady(false)
   }
 
