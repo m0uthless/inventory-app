@@ -47,6 +47,7 @@ export default function EventDetailCard(p: Props) {
   const r = (e.result as Result) ?? 'ok'
   const o = OUT[r] ?? OUT.ok
   const np = r === 'not_planned'
+  const signed = e.report ?? null
   const bad = r === 'ko' || r === 'partial'
   const fileRef = React.useRef<HTMLInputElement | null>(null)
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
@@ -59,7 +60,7 @@ export default function EventDetailCard(p: Props) {
   )
   const primary = bad && p.canAddIssue
     ? <Button variant="outlined" startIcon={<CampoIcon name="alert" size={15} />} onClick={p.onOpenIssue} sx={{ ...bandButtonSx, ...bandSolidSx }}>Apri issue</Button>
-    : !np && !e.pdf_url && p.canChange
+    : !np && !signed && !e.pdf_url && p.canChange
       ? <Button variant="outlined" startIcon={<CampoIcon name="upload" size={15} />} disabled={p.pdfBusy} onClick={() => fileRef.current?.click()} sx={{ ...bandButtonSx, ...bandSolidSx }}>Carica il PDF</Button>
       : null
 
@@ -71,14 +72,15 @@ export default function EventDetailCard(p: Props) {
       tags={<>
         {chip(<>del <b>{dIt(e.performed_at)}</b></>)}
         {e.tech_name && !np ? chip(<>tecnico <b>{e.tech_name}</b></>) : null}
-        {np ? null : chip(e.pdf_url ? 'PDF firmato' : 'PDF mancante', !e.pdf_url)}
+        {signed ? chip(`Firmato · ${signed.company_label} n. ${signed.number}`) : null}
+        {np || signed ? null : chip(e.pdf_url ? 'PDF firmato' : 'PDF mancante', !e.pdf_url)}
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>
         {primary}
         <Tooltip title="Altre azioni"><IconButton aria-label="Altre azioni" onClick={(x) => setMenu(x.currentTarget)} sx={{ color: 'rgb(255 255 255 / .85)', '&:hover': { bgcolor: 'rgb(255 255 255 / .14)' } }}><CampoIcon name="more" /></IconButton></Tooltip>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-          {!np ? <MenuItem disabled={!p.canChange} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Segna come non prevista</MenuItem> : null}
+          {!np && !signed ? <MenuItem disabled={!p.canChange} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Segna come non prevista</MenuItem> : null}
           {e.device
             ? <MenuItem onClick={() => { setMenu(null); go(`/devices${buildQuery({ open: e.device })}`) }}><ListItemIcon><CampoIcon name="activity" size={16} /></ListItemIcon>Apri la scheda del device</MenuItem>
             : <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>}
@@ -103,13 +105,16 @@ export default function EventDetailCard(p: Props) {
                   </Box>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
                     <FileIcon kind="pdf" size={24} />
-                    <Typography sx={{ flex: 1, fontSize: 12.5, fontWeight: 550 }}>PDF del rapportino</Typography>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontSize: 12.5, fontWeight: 550 }}>PDF del rapportino</Typography>
+                      {signed ? <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>firmato da {signed.customer_signer_name}</Typography> : null}
+                    </Box>
                     <Tooltip title="Apri in una nuova scheda"><IconButton size="small" aria-label="Apri il PDF" onClick={() => window.open(e.pdf_url ?? '', '_blank', 'noopener')}><CampoIcon name="eye" size={16} /></IconButton></Tooltip>
-                    {p.canChange ? <Tooltip title="Sostituisci"><IconButton size="small" aria-label="Sostituisci il PDF" disabled={p.pdfBusy} onClick={() => fileRef.current?.click()}><CampoIcon name="upload" size={16} /></IconButton></Tooltip> : null}
-                    {p.canChange ? <Tooltip title="Rimuovi"><IconButton size="small" aria-label="Rimuovi il PDF" disabled={p.pdfBusy} onClick={p.onDeletePdf}>{p.pdfBusy ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={16} />}</IconButton></Tooltip> : null}
+                    {p.canChange && !signed ? <Tooltip title="Sostituisci"><IconButton size="small" aria-label="Sostituisci il PDF" disabled={p.pdfBusy} onClick={() => fileRef.current?.click()}><CampoIcon name="upload" size={16} /></IconButton></Tooltip> : null}
+                    {p.canChange && !signed ? <Tooltip title="Rimuovi"><IconButton size="small" aria-label="Rimuovi il PDF" disabled={p.pdfBusy} onClick={p.onDeletePdf}>{p.pdfBusy ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={16} />}</IconButton></Tooltip> : null}
                   </Box>
                 </>
-              ) : p.canChange ? (
+              ) : p.canChange && !signed ? (
                 <Box component="button" type="button" disabled={p.pdfBusy} onClick={() => fileRef.current?.click()}
                   onDragOver={(x: React.DragEvent) => x.preventDefault()} onDrop={(x: React.DragEvent) => { x.preventDefault(); const f = x.dataTransfer.files?.[0]; if (f) p.onUploadPdf(f) }}
                   sx={{

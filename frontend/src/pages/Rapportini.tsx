@@ -43,9 +43,9 @@ import type { EventRow } from './maintenanceTypes'
 // Elenco vuoto stabile mentre si caricano le scelte (stesso riferimento a ogni render).
 const NO_ROWS: never[] = []
 
-type View = 'all' | 'follow' | 'nopdf' | 'np'
-const VIEWS: View[] = ['all', 'follow', 'nopdf', 'np']
-const VIEW_PARAMS: Record<View, Record<string, string>> = { all: {}, follow: { results: 'ko,partial' }, nopdf: { has_pdf: 'false' }, np: { result: 'not_planned' } }
+type View = 'all' | 'follow' | 'nopdf' | 'signed' | 'np'
+const VIEWS: View[] = ['all', 'follow', 'nopdf', 'signed', 'np']
+const VIEW_PARAMS: Record<View, Record<string, string>> = { all: {}, follow: { results: 'ko,partial' }, nopdf: { has_pdf: 'false' }, signed: { signed: 'true' }, np: { result: 'not_planned' } }
 type EvStats = { total: number; month: number; month_ok: number; follow_up: number; no_pdf: number; not_planned: number; by_tech: { id: number; name: string; count: number }[] }
 type Lookup = { id: number; name: string }
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
@@ -170,10 +170,10 @@ export default function Rapportini() {
     return [
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => { setFocusId(r.id); setOpenId(r.id) } },
       { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon fontSize="small" />, onClick: () => toggle(r.id) },
-      { key: 'pdf-up', label: r.pdf_url ? 'Sostituisci il PDF' : 'Carica il PDF', icon: <UploadFileOutlinedIcon fontSize="small" />, hidden: np || !canChange, disabled: busy, dividerBefore: true, onClick: () => { setPdfTarget(r.id); rowPdfRef.current?.click() } },
+      { key: 'pdf-up', label: r.pdf_url ? 'Sostituisci il PDF' : 'Carica il PDF', icon: <UploadFileOutlinedIcon fontSize="small" />, hidden: np || !canChange || Boolean(r.report), disabled: busy, dividerBefore: true, onClick: () => { setPdfTarget(r.id); rowPdfRef.current?.click() } },
       { key: 'pdf-open', label: 'Apri il PDF', icon: <PictureAsPdfOutlinedIcon fontSize="small" />, hidden: !r.pdf_url, onClick: () => { window.open(r.pdf_url ?? '', '_blank', 'noopener') } },
       { key: 'issue', label: 'Apri issue', icon: <ReportProblemOutlinedIcon fontSize="small" />, hidden: !bad || !canAddIssue || Boolean(r.device), onClick: () => void openIssue(r) },
-      { key: 'np', label: 'Segna come non prevista', icon: <CloseIcon fontSize="small" />, hidden: np || !canChange, onClick: () => void notPlanned(r.id) },
+      { key: 'np', label: 'Segna come non prevista', icon: <CloseIcon fontSize="small" />, hidden: np || !canChange || Boolean(r.report), onClick: () => void notPlanned(r.id) },
       { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}&${mtTargetQuery(r.device ? 'device' : 'inventory')}`) },
       { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset, dividerBefore: true, tone: 'danger', onClick: () => setResetIds([r.id]) },
     ]
@@ -194,7 +194,9 @@ export default function Rapportini() {
     { field: 'tech_name', headerName: 'Tecnico', width: 160, sortable: false, renderCell: (p) => (p.row.result === 'not_planned' || !p.row.tech_name ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <Box component="span" sx={ellipsis}>{p.row.tech_name}</Box>) },
     {
       field: 'pdf_url', headerName: 'PDF', width: 76, sortable: false,
-      renderCell: (p) => (p.row.result === 'not_planned' ? null : p.row.pdf_url
+      renderCell: (p) => (p.row.result === 'not_planned' ? null : p.row.report
+        ? <Box component="span" title={`${p.row.report.company_label} n. ${p.row.report.number}`} sx={{ fontSize: 11, fontWeight: 700, color: 'success.main' }}>Firmato</Box>
+        : p.row.pdf_url
         ? <Box component="span" sx={{ fontSize: 11, fontWeight: 700, color: '#d93a2e' }}>PDF</Box>
         : <Box component="span" sx={{ fontSize: 11.5, color: 'text.disabled' }}>manca</Box>),
     },
@@ -262,6 +264,8 @@ export default function Rapportini() {
   const maxTech = Math.max(1, ...(stats?.by_tech ?? []).map((t) => t.count))
   const idx = openId != null ? rows.findIndex((r) => r.id === openId) : -1
   const sel = [...selected]
+  // I rapportini firmati dal telefono sono bloccati: il PDF non si tocca.
+  const selUnsigned = sel.filter((id) => !rows.find((r) => r.id === id)?.report)
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
@@ -296,6 +300,7 @@ export default function Rapportini() {
           { key: 'all', label: 'Tutti', count: stats?.total },
           { key: 'follow', label: 'KO e parziali', count: stats?.follow_up },
           { key: 'nopdf', label: 'Senza PDF', count: stats?.no_pdf },
+          { key: 'signed', label: 'Firmati' },
           { key: 'np', label: 'Non previste', count: stats?.not_planned },
         ]} />
         {selected.size ? (
@@ -305,7 +310,7 @@ export default function Rapportini() {
             {canReset ? <Button size="small" variant="outlined" color="inherit" sx={{ bgcolor: 'background.paper' }} startIcon={<CampoIcon name="trash" size={14} />} onClick={() => setResetIds(sel)}>Elimina</Button> : null}
             <Box sx={{ flex: 1 }} />
             <Button size="small" color="inherit" onClick={() => setSelected(new Set())}>Annulla selezione</Button>
-            <input ref={bulkPdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadPdf(sel, f).then(() => setSelected(new Set())) }} />
+            <input ref={bulkPdfRef} type="file" accept="application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f && selUnsigned.length) void uploadPdf(selUnsigned, f).then(() => setSelected(new Set())) }} />
           </Box>
         ) : null}
         <EntityListCard

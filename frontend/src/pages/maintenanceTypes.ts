@@ -59,8 +59,18 @@ export type EventRow = {
   created_by_username?: string | null
   notes?: string | null
   pdf_url?: string | null
+  /** Rapportino firmato dal telefono (bloccato); null per i rapportini normali. */
+  report?: SignedReport | null
   deleted_at?: string | null
   created_at?: string | null
+}
+
+export type SignedReport = {
+  company: string
+  company_label: string
+  number: number
+  signed_at: string
+  customer_signer_name: string
 }
 
 export type RapportinoContext = {

@@ -43,4 +43,21 @@ describe('Scadenza di un device', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salva' }))
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/maintenance-plan-devices/9/', { due_date_override: '2027-02-20' }))
   })
+
+  it('«Compila sul telefono» mostra il link assoluto della pagina del rapportino', async () => {
+    const inv = { ...row, target: 'inventory', plan_id: 5, inventory_id: 12, inventory_name: 'PACS' } as unknown as TodoRow
+    wrap(<TodoDetailCard row={inv} onClose={vi.fn()} canRegister canEditDue onRegister={vi.fn()} onNotPlanned={vi.fn()} onEditDue={vi.fn()} onOpenPlan={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    fireEvent.click(screen.getByText('Compila sul telefono'))
+    const link = await screen.findByLabelText('Link')
+    expect((link as HTMLInputElement).value).toBe(`${window.location.origin}/m/rapportino/5/inventory/12`)
+    await waitFor(() => expect(screen.getByAltText('Codice QR del link')).toBeTruthy())
+  })
+
+  it('senza il permesso di registrare non c\'è «Compila sul telefono»', async () => {
+    wrap(<TodoDetailCard row={row} onClose={vi.fn()} canRegister={false} canEditDue onRegister={vi.fn()} onNotPlanned={vi.fn()} onEditDue={vi.fn()} onOpenPlan={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    expect(screen.queryByText('Compila sul telefono')).toBeNull()
+    await screen.findByText('Nessun rapportino per questo device.')
+  })
 })
