@@ -113,4 +113,17 @@ describe('DeviceDetailModal', () => {
     </MemoryRouter></ThemeProvider>)
     expect(await screen.findByText('Nessun piano di manutenzione.')).toBeInTheDocument()
   })
+
+  it('card Manutenzione: piano non attivo non risulta «fatta»', async () => {
+    const MT: Record<string, unknown> = {
+      '/maintenance-plan-devices/': [{ id: 9, plan: 78, device: 4, plan_title: 'Vecchio piano', plan_is_active: false, schedule_type: 'interval', interval_value: 1, interval_unit: 'years' }],
+    }
+    api.get.mockImplementation((url: string) => Promise.resolve({ data: MT[url] ?? LISTS[url] ?? [] }))
+    render(<ThemeProvider theme={theme}><MemoryRouter>
+      <DeviceDetailModal detail={detail} canChange canDelete canViewContracts canViewMaintenance onClose={vi.fn()} onSaved={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByText('Vecchio piano')).toBeInTheDocument()
+    expect(screen.getByText(/piano non attivo/)).toBeInTheDocument()
+    expect(screen.queryByText(/fatta in questo ciclo/)).toBeNull()
+  })
 })

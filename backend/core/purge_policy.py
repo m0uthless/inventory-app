@@ -118,7 +118,8 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
     from device.models import Device
 
     if isinstance(obj, Device):
-        _append_blocker(blockers, "rapportini manutenzione", obj.maintenance_events)
+        # Etichetta neutra: il cestino dei device si usa anche dal Portal, che non vede la manutenzione.
+        _append_blocker(blockers, "dati collegati", obj.maintenance_events)
         return blockers
 
     return blockers

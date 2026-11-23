@@ -1,3 +1,4 @@
+import { mtTargetQuery } from './mtTarget'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, Button, CircularProgress, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
@@ -81,7 +82,7 @@ export default function EventDetailCard(p: Props) {
           {e.device
             ? <MenuItem onClick={() => { setMenu(null); go(`/devices${buildQuery({ open: e.device })}`) }}><ListItemIcon><CampoIcon name="activity" size={16} /></ListItemIcon>Apri la scheda del device</MenuItem>
             : <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>}
-          <MenuItem onClick={() => { setMenu(null); go(`/maintenance/plans?apri=${e.plan}`) }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
+          <MenuItem onClick={() => { setMenu(null); go(`/maintenance/plans?apri=${e.plan}&${mtTargetQuery(e.device ? 'device' : 'inventory')}`) }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
           <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem>
         </Menu>
       </>}>
@@ -146,7 +147,7 @@ export default function EventDetailCard(p: Props) {
                 <RecordValue label="Device" wide><RecordLink onClick={() => go(`/devices${buildQuery({ open: e.device })}`)}>{e.device_label || 'Device'}</RecordLink></RecordValue>
                 <RecordValue label="Seriale" mono>{e.device_serial || null}</RecordValue>
               </> : <RecordValue label="Inventario" wide><RecordLink onClick={() => go(`/inventory${buildQuery({ open: e.inventory })}`)}>{e.inventory_name || e.inventory_knumber || 'Inventario'}</RecordLink></RecordValue>}
-              <RecordValue label="Piano" wide><RecordLink onClick={() => go(`/maintenance/plans?apri=${e.plan}`)}>{e.plan_title || 'Piano'}</RecordLink></RecordValue>
+              <RecordValue label="Piano" wide><RecordLink onClick={() => go(`/maintenance/plans?apri=${e.plan}&${mtTargetQuery(e.device ? 'device' : 'inventory')}`)}>{e.plan_title || 'Piano'}</RecordLink></RecordValue>
               <RecordValue label="Registrato da">{e.created_by_username || null}</RecordValue>
             </RecordGrid>
           </RecordSection>

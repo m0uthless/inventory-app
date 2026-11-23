@@ -32,7 +32,7 @@ import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, PageHead, TableBar, Vie
 import { daysLabel, dShort } from '../features/contracts/contractModel'
 import SectionNav from '../features/maintenance/MaintenanceNav'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
-import { useMtTarget } from '../features/maintenance/mtTarget'
+import { mtTargetQuery, useMtTarget } from '../features/maintenance/mtTarget'
 import { useTodoStats } from '../features/maintenance/MaintenanceKpis'
 import type { MtTarget } from './maintenanceTypes'
 import EventDetailCard from '../features/maintenance/EventDetailCard'
@@ -175,7 +175,7 @@ export default function Rapportini() {
       { key: 'pdf-open', label: 'Apri il PDF', icon: <PictureAsPdfOutlinedIcon fontSize="small" />, hidden: !r.pdf_url, onClick: () => { window.open(r.pdf_url ?? '', '_blank', 'noopener') } },
       { key: 'issue', label: 'Apri issue', icon: <ReportProblemOutlinedIcon fontSize="small" />, hidden: !bad || !canAddIssue || Boolean(r.device), onClick: () => void openIssue(r) },
       { key: 'np', label: 'Segna come non prevista', icon: <CloseIcon fontSize="small" />, hidden: np || !canChange, onClick: () => void notPlanned(r.id) },
-      { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}`) },
+      { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}&${mtTargetQuery(r.device ? 'device' : 'inventory')}`) },
       { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset, dividerBefore: true, tone: 'danger', onClick: () => setResetIds([r.id]) },
     ]
   })()

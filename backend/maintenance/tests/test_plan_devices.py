@@ -152,3 +152,22 @@ def test_member_has_plan_info_and_device_filter(admin, world):
     assert len(rows) == 1
     assert rows[0]["plan_title"] == p.title
     assert rows[0]["schedule_type"] == "interval" and rows[0]["interval_unit"] == "years" and rows[0]["interval_value"] == 1
+
+
+def test_trashed_plan_members_hidden_and_rejected(admin, world):
+    from django.utils import timezone as tz
+
+    p, d = world["plan"](), world["dev"]()
+    MaintenancePlanDevice.objects.create(plan=p, device=d)
+    MaintenancePlan.objects.filter(pk=p.pk).update(deleted_at=tz.now())
+    assert admin.get(URL, {"device": d.id}).data["results"] == []
+    r = admin.post(URL, {"plan": p.id, "device": world["dev"]().id}, format="json")
+    assert r.status_code == 400 and "plan" in r.data
+
+
+def test_member_reports_plan_active(admin, world):
+    p, d = world["plan"](), world["dev"]()
+    MaintenancePlanDevice.objects.create(plan=p, device=d)
+    MaintenancePlan.objects.filter(pk=p.pk).update(is_active=False)
+    rows = admin.get(URL, {"device": d.id}).data["results"]
+    assert rows[0]["plan_is_active"] is False

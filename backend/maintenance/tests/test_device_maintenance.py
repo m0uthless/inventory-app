@@ -143,7 +143,8 @@ def test_device_with_events_not_purgeable(world):
     dev = world["followed"]
     dev.deleted_at = timezone.now()
     dev.save()
-    assert any(b["label"] == "rapportini manutenzione" for b in get_purge_blockers(dev))
+    # Etichetta neutra: la vede anche il Portal, che non deve sapere dei rapportini di Archie.
+    assert any(b["label"] == "dati collegati" for b in get_purge_blockers(dev))
     ok, _, _ = try_purge_instance(dev)
     assert ok is False
     ev.deleted_at = timezone.now()

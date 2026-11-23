@@ -30,7 +30,7 @@ import { PERMS } from '../auth/perms'
 import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, Meter, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import SectionNav from '../features/maintenance/MaintenanceNav'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
-import { useMtTarget } from '../features/maintenance/mtTarget'
+import { mtTargetQuery, useMtTarget } from '../features/maintenance/mtTarget'
 import { useTodoStats } from '../features/maintenance/MaintenanceKpis'
 import type { MtTarget } from './maintenanceTypes'
 import PlanDialog from '../features/maintenance/PlanDialog'
@@ -169,7 +169,7 @@ export default function MaintenancePlans() {
     return [
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => openPlan(r.id) },
       { key: 'edit', label: 'Modifica…', icon: <EditIcon fontSize="small" />, hidden: !canChange, onClick: () => setDlg({ plan: r }) },
-      { key: 'todo', label: 'Vedi le scadenze', icon: <EventOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance?m_plan=${r.id}`) },
+      { key: 'todo', label: 'Vedi le scadenze', icon: <EventOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance?m_plan=${r.id}&${mtTargetQuery(r.target)}`) },
       { key: 'pdf', label: 'Report PDF', icon: <PictureAsPdfOutlinedIcon fontSize="small" />, onClick: () => pdf(r) },
       { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, dividerBefore: true, tone: 'danger', onClick: () => setDelPlan(r) },
     ]
@@ -306,7 +306,7 @@ export default function MaintenancePlans() {
           onDelete={() => setDelPlan(detail)}
           onRestore={() => void doRestore(detail)}
           onPdf={() => pdf(detail)}
-          onTodo={() => navigate(`/maintenance?m_plan=${detail.id}`)}
+          onTodo={() => navigate(`/maintenance?m_plan=${detail.id}&${mtTargetQuery(detail.target)}`)}
           onChanged={() => { reloadAll(); api.get<PlanRow>(`/maintenance-plans/${detail.id}/`).then((r) => setDetail(r.data)).catch(() => {}) }}
         />
       ) : null}

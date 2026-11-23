@@ -36,7 +36,7 @@ import { DueDateOverrideDialog } from '../features/maintenance/MaintenanceLegacy
 import { useNavigate } from 'react-router-dom'
 import { overrideTipOf, rowGridId, rowKey, rowName, rowSub, rowTarget, todayIso, type Result } from '../features/maintenance/mtModel'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
-import { useMtTarget } from '../features/maintenance/mtTarget'
+import { mtTargetQuery, useMtTarget } from '../features/maintenance/mtTarget'
 import { ObjCell } from '../features/maintenance/mtUi'
 import { DueCell, PlanCell, ResultBadge } from '../features/maintenance/mtUi'
 import type { TodoRow } from './maintenanceTypes'
@@ -283,7 +283,7 @@ export default function Maintenance() {
       { key: 'rp', label: many ? `Registra rapportino per le ${selected.size} selezionate` : 'Registra rapportino', icon: <CheckIcon />, hidden: !canRegister, dividerBefore: true, strong: many, onClick: () => setRpRows(many ? selectedList : [r]) },
       { key: 'np', label: many ? `Non prevista per le ${selected.size} selezionate` : 'Non prevista', icon: <CloseIcon />, hidden: !canRegister, onClick: () => void markNotPlanned(many ? selectedList : [r]) },
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon />, dividerBefore: true, onClick: () => openRow(r) },
-      { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon />, onClick: () => navigate(`/maintenance/plans?apri=${r.plan_id}`) },
+      { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon />, onClick: () => navigate(`/maintenance/plans?apri=${r.plan_id}&${mtTargetQuery(r.target)}`) },
     ]
   })()
   // Esc esce dalla selezione (se non c'è una scheda o un dialogo aperto).
@@ -394,7 +394,7 @@ export default function Maintenance() {
           onRegister={() => setRpRows([open])}
           onNotPlanned={() => void markNotPlanned([open])}
           onEditDue={() => setOverrideRow(open)}
-          onOpenPlan={() => navigate(`/maintenance/plans?apri=${open.plan_id}`)}
+          onOpenPlan={() => navigate(`/maintenance/plans?apri=${open.plan_id}&${mtTargetQuery(open.target)}`)}
         />
       ) : null}
 

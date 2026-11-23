@@ -1,7 +1,8 @@
 import { fireEvent, render as rtlRender, renderHook, act, screen } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material/styles'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { createArchieTheme } from '../../theme'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MtTargetSwitch from './MtTargetSwitch'
 import { MT_TARGET_KEY, useMtTarget } from './mtTarget'
@@ -12,6 +13,8 @@ let granted = new Set<string>(['device.view_device'])
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ hasPerm: (p: string) => granted.has(p) }) }))
 
 const theme = createArchieTheme('default', 'light')
+const Router = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
+const RouterAt = (url: string) => ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[url]}>{children}</MemoryRouter>
 const render = (ui: ReactElement) => { const r = rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>); return { ...r, rerender: (u: ReactElement) => r.rerender(<ThemeProvider theme={theme}>{u}</ThemeProvider>) } }
 
 beforeEach(() => { localStorage.clear(); granted = new Set(['device.view_device']) })
@@ -33,18 +36,24 @@ describe('MtTargetSwitch', () => {
   })
 
   it('useMtTarget ricorda la scelta nel browser', () => {
-    const { result } = renderHook(() => useMtTarget())
+    const { result } = renderHook(() => useMtTarget(), { wrapper: Router })
     expect(result.current[0]).toBe('inventory')
     act(() => result.current[1]('device'))
     expect(result.current[0]).toBe('device')
     expect(localStorage.getItem(MT_TARGET_KEY)).toBe('device')
-    expect(renderHook(() => useMtTarget()).result.current[0]).toBe('device')
+    expect(renderHook(() => useMtTarget(), { wrapper: Router }).result.current[0]).toBe('device')
+  })
+
+  it('?lato= nell\'indirizzo vince sulla scelta ricordata e la ricorda', () => {
+    localStorage.setItem(MT_TARGET_KEY, 'inventory')
+    expect(renderHook(() => useMtTarget(), { wrapper: RouterAt('/maintenance?lato=device') }).result.current[0]).toBe('device')
+    expect(localStorage.getItem(MT_TARGET_KEY)).toBe('device')
   })
 
   it('senza il permesso sui device resta sugli inventari', () => {
     localStorage.setItem(MT_TARGET_KEY, 'device')
     granted = new Set()
-    expect(renderHook(() => useMtTarget()).result.current[0]).toBe('inventory')
+    expect(renderHook(() => useMtTarget(), { wrapper: Router }).result.current[0]).toBe('inventory')
   })
 })
 

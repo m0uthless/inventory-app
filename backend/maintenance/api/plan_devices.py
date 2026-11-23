@@ -49,6 +49,7 @@ class MaintenancePlanDeviceSerializer(serializers.ModelSerializer):
     customer_id = serializers.IntegerField(source="plan.customer_id", read_only=True)
     plan_next_due_date = serializers.DateField(source="plan.next_due_date", read_only=True)
     plan_title = serializers.CharField(source="plan.title", read_only=True)
+    plan_is_active = serializers.BooleanField(source="plan.is_active", read_only=True)
     schedule_type = serializers.CharField(source="plan.schedule_type", read_only=True)
     interval_value = serializers.IntegerField(source="plan.interval_value", read_only=True, allow_null=True)
     interval_unit = serializers.CharField(source="plan.interval_unit", read_only=True, allow_null=True)
@@ -73,7 +74,7 @@ class MaintenancePlanDeviceSerializer(serializers.ModelSerializer):
             "id", "plan", "device",
             "device_label", "device_serial", "device_type_label", "reparto", "room",
             "site_id", "site_name", "customer_id", "plan_next_due_date",
-            "plan_title", "schedule_type", "interval_value", "interval_unit", "fixed_month", "fixed_day",
+            "plan_title", "plan_is_active", "schedule_type", "interval_value", "interval_unit", "fixed_month", "fixed_day",
             "due_date_override", "effective_due_date", "notes",
             "created_at", "updated_at", "deleted_at",
         ]
@@ -87,6 +88,8 @@ class MaintenancePlanDeviceSerializer(serializers.ModelSerializer):
             ("plan" in data and data["plan"] != self.instance.plan) or ("device" in data and data["device"] != self.instance.device)
         ):
             raise serializers.ValidationError({"device": "Per cambiare device toglilo dal piano e aggiungi l'altro."})
+        if plan is not None and plan.deleted_at is not None:
+            raise serializers.ValidationError({"plan": "Il piano è nel cestino."})
         if plan is not None and plan.target != PlanTarget.DEVICE:
             raise serializers.ValidationError({"plan": "Il piano copre inventari, non device."})
         if plan is not None and device is not None:
@@ -114,6 +117,8 @@ class MaintenancePlanDeviceViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             MaintenancePlanDevice.objects
             .filter(visible_plans_q(self.request.user, prefix="plan__"))
             .filter(device__in=followed_devices(), device__customer_id=F("plan__customer_id"))
+            # I membri dei piani nel cestino non contano (scheda del device, «già in un piano»).
+            .filter(plan__deleted_at__isnull=True)
             .select_related("plan", "plan__customer", "device", "device__site", "device__type", "device__manufacturer")
         )
         customer = self.request.query_params.get("customer")

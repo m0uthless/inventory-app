@@ -125,7 +125,7 @@ class Command(BaseCommand):
                     defaults={
                         "title": title,
                         "subtitle": subtitle,
-                        "link": "/maintenance",
+                        "link": "/maintenance?lato=device" if row.get("target") == "device" else "/maintenance",
                         "event_date": event_date,
                     },
                 )

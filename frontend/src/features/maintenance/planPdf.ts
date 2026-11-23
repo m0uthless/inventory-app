@@ -13,9 +13,16 @@ export async function generatePlanPdf(plan: PlanRow, theme: Theme, onPopupBlocke
     events = await fetchAll('/maintenance-events/', { plan: plan.id, ordering: '-performed_at' })
   } catch { /* non bloccante */ }
 
-  // 2. Inventory filtrati per i tipi previsti dal piano (campo `type` del filterset)
+  // 2. Inventory filtrati per i tipi previsti dal piano (campo `type` del filterset);
+  //    per i piani Device i device del piano, con le stesse colonne (spec 2026-11-22).
+  const isDev = plan.target === 'device'
   let inventories: any[] = []
-  try {
+  if (isDev) {
+    try {
+      const members = await fetchAll<any>('/maintenance-plan-devices/', { plan: plan.id })
+      inventories = members.map((m) => ({ id: m.device, knumber: m.device_serial, name: m.device_label, site_name: m.site_name, type_label: m.device_type_label }))
+    } catch { /* non bloccante */ }
+  } else try {
     const typeIds: number[] = plan.inventory_types ?? []
     if (typeIds.length > 0) {
       // Una chiamata per tipo (il filterset accetta un solo `type` per chiamata)
@@ -40,8 +47,10 @@ export async function generatePlanPdf(plan: PlanRow, theme: Theme, onPopupBlocke
   // Mappa inventory_id → rapportino più recente
   const eventByInv: Record<number, any> = {}
   for (const ev of events) {
-    if (!eventByInv[ev.inventory] || ev.performed_at > eventByInv[ev.inventory].performed_at)
-      eventByInv[ev.inventory] = ev
+    const key = isDev ? ev.device : ev.inventory
+    if (key == null) continue
+    if (!eventByInv[key] || ev.performed_at > eventByInv[key].performed_at)
+      eventByInv[key] = ev
   }
 
   // Ordina per KNumber (numerico poi alfa)
@@ -180,7 +189,7 @@ td.small{font-size:9.5px}
       <span class="tag">${escapeHtml(scheduleLabel)}</span>
       <span class="tag">Scad. ${escapeHtml(plan.next_due_date) || '—'}</span>
       ${plan.last_done_date ? `<span class="tag">Ultima eseg. ${escapeHtml(plan.last_done_date)}</span>` : ''}
-      <span class="tag">${escapeHtml((plan.inventory_type_labels ?? []).join(', ')) || '—'}</span>
+      <span class="tag">${isDev ? `${inventories.length} device` : escapeHtml((plan.inventory_type_labels ?? []).join(', ')) || '—'}</span>
     </div>
   </div>
   <div class="hdr-right"><b>ARCHIE</b>Report piano #${plan.id}<br/>${now}</div>
@@ -219,12 +228,12 @@ td.small{font-size:9.5px}
 
 ${plan.notes ? `<div class="notes">${escapeHtml(plan.notes)}</div>` : ''}
 
-<div class="sec">Inventory — ${sortedInv.length} dispositivi ordinati per KNumber</div>
+<div class="sec">${isDev ? `Device — ${sortedInv.length} dispositivi ordinati per seriale` : `Inventory — ${sortedInv.length} dispositivi ordinati per KNumber`}</div>
 ${sortedInv.length === 0
   ? '<p style="color:#94a3b8;font-style:italic;font-size:10px;margin-bottom:10px">Nessun inventory trovato per i tipi previsti da questo piano.</p>'
   : `<table>
       <thead><tr>
-        <th>KNumber</th><th>Nome</th><th>Sito</th><th>Tipo</th>
+        <th>${isDev ? 'Seriale' : 'KNumber'}</th><th>Nome</th><th>Sito</th><th>Tipo</th>
         <th style="text-align:center">Data</th><th>Tecnico</th>
         <th style="text-align:center">Risultato</th><th>Note</th>
       </tr></thead>

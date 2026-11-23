@@ -63,6 +63,8 @@ def test_refresh_creates_device_notification(w):
     dkey = f"{w['dplan'].id}:d{w['dev'].id}"
     assert dkey in notes and f"{w['iplan'].id}:{w['inv'].id}" in notes
     assert notes[dkey].title == "TC Aquilion · SN SN-777"
+    assert notes[dkey].link == "/maintenance?lato=device"
+    assert notes[f"{w['iplan'].id}:{w['inv'].id}"].link == "/maintenance"
 
 
 def test_office_digest_includes_devices(w):
