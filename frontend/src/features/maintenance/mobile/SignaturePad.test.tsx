@@ -1,0 +1,72 @@
+import { fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { ThemeProvider } from '@mui/material/styles'
+import type { ReactElement } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createArchieTheme } from '../../../theme'
+import SignaturePad from './SignaturePad'
+
+const theme = createArchieTheme('default', 'light')
+const render = (ui: ReactElement) => rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>)
+
+const ctx = {
+  clearRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+  arc: vi.fn(), fill: vi.fn(), drawImage: vi.fn(), setTransform: vi.fn(), scale: vi.fn(),
+  lineWidth: 0, lineCap: '', lineJoin: '', strokeStyle: '', fillStyle: '',
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  HTMLCanvasElement.prototype.getContext = vi.fn(() => ctx) as never
+  HTMLCanvasElement.prototype.toDataURL = vi.fn(() => 'data:image/png;base64,AAAA')
+  HTMLCanvasElement.prototype.setPointerCapture = vi.fn()
+  HTMLCanvasElement.prototype.releasePointerCapture = vi.fn()
+})
+
+const canvas = () => document.querySelector('canvas') as HTMLCanvasElement
+const confirmBtn = () => screen.getByRole('button', { name: 'Conferma' }) as HTMLButtonElement
+const pt = (x: number, y: number) => ({ clientX: x, clientY: y, pointerId: 1 })
+function stroke(n: number) {
+  fireEvent.pointerDown(canvas(), pt(0, 0))
+  for (let i = 1; i <= n; i++) fireEvent.pointerMove(canvas(), pt(i * 3, i * 2))
+  fireEvent.pointerUp(canvas(), pt(n * 3, n * 2))
+}
+
+describe('SignaturePad', () => {
+  it('il canvas ha touch-action none', () => {
+    render(<SignaturePad title="Firma" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+    expect(canvas().style.touchAction).toBe('none')
+  })
+
+  it('Conferma è disabilitato all\'inizio e dopo un tocco singolo', () => {
+    render(<SignaturePad title="Firma" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+    expect(confirmBtn().disabled).toBe(true)
+    fireEvent.pointerDown(canvas(), pt(5, 5))
+    fireEvent.pointerUp(canvas(), pt(5, 5))
+    expect(confirmBtn().disabled).toBe(true)
+  })
+
+  it('si abilita dopo un tratto lungo e Cancella lo disabilita', () => {
+    render(<SignaturePad title="Firma" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+    stroke(20)
+    expect(confirmBtn().disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancella' }))
+    expect(confirmBtn().disabled).toBe(true)
+  })
+
+  it('onConfirm riceve un data URL PNG', () => {
+    const onConfirm = vi.fn()
+    render(<SignaturePad title="Firma" onConfirm={onConfirm} onCancel={vi.fn()} />)
+    stroke(20)
+    fireEvent.click(confirmBtn())
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onConfirm.mock.calls[0][0]).toMatch(/^data:image\/png/)
+  })
+
+  it('Annulla chiama onCancel', () => {
+    const onCancel = vi.fn()
+    render(<SignaturePad title="Firma" subtitle="Cliente" onConfirm={vi.fn()} onCancel={onCancel} />)
+    expect(screen.getByText('Cliente')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }))
+    expect(onCancel).toHaveBeenCalled()
+  })
+})
