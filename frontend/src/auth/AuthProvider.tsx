@@ -20,6 +20,8 @@ export type Me = {
   disabled_modules?: string[]
   /** Modalità manutenzione attiva (Archie chiuso a chi non è superuser). */
   maintenance_active?: boolean
+  /** Lato predefinito di Site Repository e Manutenzione (utente o gruppi, calcolato dal server). */
+  default_asset_side?: 'inventory' | 'device'
   profile?: {
     avatar: string | null
     preferred_customer: number | null

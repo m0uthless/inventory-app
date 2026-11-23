@@ -5,19 +5,20 @@ import { createArchieTheme } from '../../theme'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MtTargetSwitch from './MtTargetSwitch'
-import { MT_TARGET_KEY, useMtTarget } from './mtTarget'
+import { useMtTarget, useStartSide } from './mtTarget'
 import { rowKey, rowName, rowSub, rowTarget } from './mtModel'
 import type { TodoRow } from '../../pages/maintenanceTypes'
 
 let granted = new Set<string>(['device.view_device'])
-vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ hasPerm: (p: string) => granted.has(p) }) }))
+let side: 'inventory' | 'device' | undefined = undefined
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => ({ hasPerm: (p: string) => granted.has(p), me: { default_asset_side: side } }) }))
 
 const theme = createArchieTheme('default', 'light')
 const Router = ({ children }: { children: ReactNode }) => <MemoryRouter>{children}</MemoryRouter>
 const RouterAt = (url: string) => ({ children }: { children: ReactNode }) => <MemoryRouter initialEntries={[url]}>{children}</MemoryRouter>
 const render = (ui: ReactElement) => { const r = rtlRender(<ThemeProvider theme={theme}>{ui}</ThemeProvider>); return { ...r, rerender: (u: ReactElement) => r.rerender(<ThemeProvider theme={theme}>{u}</ThemeProvider>) } }
 
-beforeEach(() => { localStorage.clear(); granted = new Set(['device.view_device']) })
+beforeEach(() => { localStorage.clear(); granted = new Set(['device.view_device']); side = undefined })
 
 describe('MtTargetSwitch', () => {
   it('mostra le scadute solo sul lato non scelto', () => {
@@ -35,23 +36,41 @@ describe('MtTargetSwitch', () => {
     expect(onChange).toHaveBeenCalledWith('device')
   })
 
-  it('useMtTarget ricorda la scelta nel browser', () => {
-    const { result } = renderHook(() => useMtTarget(), { wrapper: Router })
-    expect(result.current[0]).toBe('inventory')
-    act(() => result.current[1]('device'))
-    expect(result.current[0]).toBe('device')
-    expect(localStorage.getItem(MT_TARGET_KEY)).toBe('device')
+  it('parte dal lato predefinito dell\'utente', () => {
+    expect(renderHook(() => useMtTarget(), { wrapper: Router }).result.current[0]).toBe('inventory')
+    side = 'device'
     expect(renderHook(() => useMtTarget(), { wrapper: Router }).result.current[0]).toBe('device')
   })
 
-  it('?lato= nell\'indirizzo vince sulla scelta ricordata e la ricorda', () => {
-    localStorage.setItem(MT_TARGET_KEY, 'inventory')
-    expect(renderHook(() => useMtTarget(), { wrapper: RouterAt('/maintenance?lato=device') }).result.current[0]).toBe('device')
-    expect(localStorage.getItem(MT_TARGET_KEY)).toBe('device')
+  it('useStartSide (Site Repository): predefinito, poi ?lato=', () => {
+    side = 'device'
+    expect(renderHook(() => useStartSide(), { wrapper: Router }).result.current).toBe('device')
+    expect(renderHook(() => useStartSide(), { wrapper: RouterAt('/siterepo?lato=inventory') }).result.current).toBe('inventory')
   })
 
-  it('senza il permesso sui device resta sugli inventari', () => {
-    localStorage.setItem(MT_TARGET_KEY, 'device')
+  it('?lato= nell\'indirizzo vince sul predefinito', () => {
+    side = 'device'
+    expect(renderHook(() => useMtTarget(), { wrapper: RouterAt('/maintenance?lato=inventory') }).result.current[0]).toBe('inventory')
+  })
+
+  it('il cambio vale solo per la visita: rientrando si riparte dal predefinito', () => {
+    side = 'device'
+    const { result } = renderHook(() => useMtTarget(), { wrapper: Router })
+    act(() => result.current[1]('inventory'))
+    expect(result.current[0]).toBe('inventory')
+    expect(renderHook(() => useMtTarget(), { wrapper: Router }).result.current[0]).toBe('device')
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('arrivati con ?lato=, il cambio a mano non viene annullato', () => {
+    side = 'device'
+    const { result } = renderHook(() => useMtTarget(), { wrapper: RouterAt('/maintenance?lato=device') })
+    act(() => result.current[1]('inventory'))
+    expect(result.current[0]).toBe('inventory')
+  })
+
+  it('senza il permesso sui device resta sugli inventari anche con predefinito Device', () => {
+    side = 'device'
     granted = new Set()
     expect(renderHook(() => useMtTarget(), { wrapper: Router }).result.current[0]).toBe('inventory')
   })

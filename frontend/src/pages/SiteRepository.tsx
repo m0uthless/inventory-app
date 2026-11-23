@@ -14,6 +14,7 @@ import { copyToClipboard } from '@shared/utils/clipboard'
 import { buildQuery } from '@shared/utils/nav'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
+import { useStartSide } from '../features/maintenance/mtTarget'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
 import { useOwnPageHeader } from '../layout/PageHeaderContext'
@@ -58,8 +59,6 @@ const panelSx = { border: '1px solid', borderColor: 'divider', borderRadius: '10
 const provCols = { display: 'grid', alignItems: 'center', gap: 1.5, gridTemplateColumns: '20px minmax(0,1fr) 70px 56px 60px 76px', '@media (max-width: 760px)': { gridTemplateColumns: '20px minmax(0,1fr) 50px 56px', '& > :nth-of-type(4), & > :nth-of-type(6)': { display: 'none' } } } as const
 const provColsDev = { display: 'grid', alignItems: 'center', gap: 1.5, gridTemplateColumns: '20px minmax(0,1fr) 70px 56px 76px', '@media (max-width: 760px)': { gridTemplateColumns: '20px minmax(0,1fr) 50px 56px', '& > :nth-of-type(4)': { display: 'none' } } } as const
 type RepoMode = 'it' | 'dev'
-const MODE_KEY = 'archie-siterepo-mode'
-const readMode = (): RepoMode => { try { return localStorage.getItem(MODE_KEY) === 'dev' ? 'dev' : 'it' } catch { return 'it' } }
 const groupTitleSx = { fontSize: 11, fontWeight: 600, color: 'text.disabled', display: 'flex', alignItems: 'center', gap: 0.75 } as const
 const cntSx = { fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'archie.neutralBg', borderRadius: '5px', px: 0.75, lineHeight: '18px', fontVariantNumeric: 'tabular-nums' } as const
 
@@ -84,14 +83,15 @@ export default function SiteRepository() {
   const canDeleteSite = hasPerm(PERMS.crm.site.delete)
   const returnTo = location.pathname + location.search
 
-  // ── IT Asset o Device (mai insieme): scelta ricordata nel browser ──
+  // ── IT Asset o Device (mai insieme): si parte sempre dal lato predefinito dell'utente
+  //    (o da ?lato=), il cambio vale per la visita (spec 2026-11-23) ──
   const canViewDevices = hasPerm(PERMS.device.device.view)
-  const [modePref, setModePref] = React.useState<RepoMode>(readMode)
+  const startSide = useStartSide()
+  const [modePref, setModePref] = React.useState<RepoMode>(startSide === 'device' ? 'dev' : 'it')
   const mode: RepoMode = canViewDevices ? modePref : 'it'
   const dev = mode === 'dev'
   const setMode = (m: RepoMode) => {
     setModePref(m)
-    try { localStorage.setItem(MODE_KEY, m) } catch { /* niente */ }
     setOpenProv(new Set()); setOpenCust(new Set()); setOpenSite(new Set()); setVendor(null); setQ('')
   }
 
