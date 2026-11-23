@@ -6,7 +6,10 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.app_settings import MANAGE_PERM, SettingError, all_settings, office_emails, set_settings, vendor_list
+from core.app_settings import (
+    MANAGE_PERM, UPLOAD_KINDS, SettingError, all_settings, int_setting, office_emails, set_settings, vendor_list,
+    waiting_reasons,
+)
 from core.emails import send_templated_email
 from portal.permissions import IsInternalOrPortalDedicatedApp
 
@@ -67,3 +70,17 @@ class VendorsView(APIView):
 
     def get(self, request):
         return Response(vendor_list())
+
+
+class PublicAppSettingsView(APIView):
+    """GET: i valori delle Impostazioni che servono a tutti gli utenti di Archie (spec 2026-11-23):
+    motivi dell'attesa, avviso predefinito dei piani, limiti degli allegati."""
+
+    permission_classes = [IsAuthenticated, IsInternalOrPortalDedicatedApp]
+
+    def get(self, request):
+        return Response({
+            "waiting_reasons": [{"key": k, "label": label} for k, label in waiting_reasons()],
+            "maintenance_default_alert_days": int_setting("maintenance.default_alert_days"),
+            "upload_max_mb": {kind: int_setting(f"uploads.{kind}_max_mb") for kind in UPLOAD_KINDS},
+        })

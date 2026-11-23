@@ -25,9 +25,18 @@ class SettingDef:
     default: str | int
     min: int | None = None
     max: int | None = None
+    unit: str = ""
+    help: str = ""
 
 
-SECTIONS = {"general": "Anagrafiche", "contracts": "Contratti", "maintenance": "Manutenzione"}
+SECTIONS = {
+    "general": "Anagrafiche", "contracts": "Contratti", "maintenance": "Manutenzione",
+    "issues": "Issue", "notifications": "Notifiche", "area_tasks": "Task di area", "uploads": "Allegati",
+}
+
+# Tetto dei limiti degli allegati: `client_max_body_size 25m` di nginx/backend.conf.
+UPLOAD_CAP_MB = 25
+UPLOAD_KINDS = ("issue", "contract", "po", "expense", "feedback")
 
 LINE_MAX_LEN = 64
 
@@ -38,6 +47,31 @@ SETTINGS: dict[str, SettingDef] = {
         SettingDef("contracts.reminder_default_days", "contracts", "Avviso predefinito per i nuovi contratti", "int", 90, 1, 365),
         SettingDef("contracts.reminder_every_days", "contracts", "Ripeti il promemoria ogni", "int", 10, 1, 60),
         SettingDef("maintenance.office_emails", "maintenance", "Indirizzi dell'ufficio", "emails", ""),
+        # Spec 2026-11-23: valori prima fissi nel codice (i predefiniti sono quelli di prima).
+        SettingDef("maintenance.office_window_days", "maintenance", "Finestra dell'email all'ufficio", "int", 30, 1, 365, "giorni",
+                   "Quanti giorni avanti guarda l'email delle 8:00 (le scadute ci sono sempre)."),
+        SettingDef("maintenance.notify_window_days", "maintenance", "Notifiche «in scadenza»", "int", 30, 1, 365, "giorni",
+                   "Una manutenzione compare nelle notifiche quando mancano al massimo questi giorni."),
+        SettingDef("maintenance.default_alert_days", "maintenance", "Avviso predefinito per i piani nuovi", "int", 14, 0, 365, "giorni",
+                   "Proposto nel modulo «Nuovo piano»; ogni piano può averne uno suo."),
+        SettingDef("issues.autoclose_days", "issues", "Chiusura automatica delle risolte dopo", "int", 2, 1, 30, "giorni",
+                   "Le issue risolte passano a «Chiusa» dopo questi giorni dalla risoluzione."),
+        SettingDef("issues.waiting_reasons", "issues", "Motivi dell'attesa", "lines", "Philips\nElco\nCliente\nExprivia\nAltro", None, 20, "",
+                   "Una voce per riga. Valgono per issue e task di area; un motivo tolto resta dove è già usato."),
+        SettingDef("contracts.expiring_days", "contracts", "Contratti «in scadenza»", "int", 60, 1, 365, "giorni",
+                   "Nel cliente e negli indicatori un contratto è «in scadenza» quando mancano al massimo questi giorni."),
+        SettingDef("notifications.digest_hour", "notifications", "Ora dei riepiloghi giornalieri", "int", 8, 0, 23, "ora",
+                   "Ora (locale) del riepilogo delle scadenze, dell'email della Manutenzione e dei promemoria dei contratti."),
+        SettingDef("notifications.deadline_days", "notifications", "Anticipo del riepilogo delle scadenze", "int", 3, 1, 30, "giorni",
+                   "Il riepilogo giornaliero elenca le scadenze dei prossimi giorni."),
+        SettingDef("area_tasks.hide_completed_days", "area_tasks", "Nascondi i completati dopo", "int", 3, 0, 60, "giorni",
+                   "I task completati restano nell'elenco per questi giorni, poi si vedono solo coi filtri."),
+        SettingDef("uploads.issue_max_mb", "uploads", "Issue", "int", 25, 1, UPLOAD_CAP_MB, "MB"),
+        SettingDef("uploads.contract_max_mb", "uploads", "Contratti", "int", 15, 1, UPLOAD_CAP_MB, "MB"),
+        SettingDef("uploads.po_max_mb", "uploads", "Purchase Order", "int", 15, 1, UPLOAD_CAP_MB, "MB"),
+        SettingDef("uploads.expense_max_mb", "uploads", "Scontrini dei rimborsi", "int", 15, 1, UPLOAD_CAP_MB, "MB"),
+        SettingDef("uploads.feedback_max_mb", "uploads", "Screenshot di Bug e feature", "int", 10, 1, UPLOAD_CAP_MB, "MB",
+                   f"Dimensione massima di un file caricato; il tetto è {UPLOAD_CAP_MB} MB (limite del server)."),
     )
 }
 
@@ -120,6 +154,35 @@ def get_setting(key: str):
     return _typed(d, row)
 
 
+def int_setting(key: str) -> int:
+    """Valore intero di un'impostazione «int» (predefinito se la riga manca o non è valida)."""
+    return int(get_setting(key))
+
+
+def _reason_key(label: str) -> str:
+    return " ".join(label.split()).casefold()
+
+
+def waiting_reasons() -> list[tuple[str, str]]:
+    """Motivi dell'attesa (Impostazioni › Issue): (chiave salvata su issue e task, etichetta)."""
+    return [(_reason_key(v), v) for v in get_setting("issues.waiting_reasons")]
+
+
+def waiting_reason_label(key: str) -> str:
+    """Etichetta di un motivo: dall'elenco, o dalla chiave se il motivo è stato tolto."""
+    if not key:
+        return ""
+    for k, label in waiting_reasons():
+        if k == key:
+            return label
+    return key[:1].upper() + key[1:]
+
+
+def upload_max_bytes(kind: str) -> int:
+    """Dimensione massima di un allegato per tipo (Impostazioni › Allegati)."""
+    return int_setting(f"uploads.{kind}_max_mb") * 1024 * 1024
+
+
 def office_emails() -> list[str]:
     return parse_emails(get_setting("contracts.reminder_emails"))[0]
 
@@ -142,7 +205,7 @@ def all_settings() -> dict:
         items = [
             {"key": d.key, "label": d.label, "kind": d.kind, "value": _typed(d, rows.get(d.key)),
              "default": _default(d),
-             "min": d.min, "max": d.max}
+             "min": d.min, "max": d.max, "unit": d.unit, "help": d.help}
             for d in SETTINGS.values() if d.section == sec_key
         ]
         sections.append({"key": sec_key, "label": sec_label, "settings": items})

@@ -56,7 +56,7 @@ from maintenance.api import (
     MaintenancePlanDeviceViewSet,
     TechViewSet,
 )
-from core.app_settings_api import AppSettingsView, ContractReminderTestEmailView, VendorsView
+from core.app_settings_api import AppSettingsView, ContractReminderTestEmailView, PublicAppSettingsView, VendorsView
 from wiki.api import WikiCategoryViewSet, WikiPageViewSet, WikiAttachmentViewSet, WikiLinkViewSet, WikiPageRevisionViewSet, WikiStatsView, WikiQueryViewSet, WikiQueryLanguageViewSet
 from issues.api import IssueViewSet, IssueCategoryViewSet
 from feedback.api import ReportRequestViewSet
@@ -200,6 +200,7 @@ urlpatterns = [
     # Me (profile + password)
     path("api/me/", MeAPIView.as_view()),
     path("api/app-settings/", AppSettingsView.as_view()),
+    path("api/app-settings/public/", PublicAppSettingsView.as_view()),
     path("api/vendors/", VendorsView.as_view()),
     path("api/app-settings/contracts/test-email/", ContractReminderTestEmailView.as_view()),
     path("api/me/change-password/", ChangePasswordView.as_view()),
