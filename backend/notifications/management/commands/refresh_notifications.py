@@ -1,4 +1,5 @@
 from __future__ import annotations
+from core.app_settings import int_setting
 
 from datetime import timedelta
 
@@ -48,7 +49,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         today = timezone.localdate()
-        in_30 = today + timedelta(days=30)
+        in_30 = today + timedelta(days=int_setting("maintenance.notify_window_days"))
 
         recipients = list(
             User.objects.filter(is_active=True, portal_profile__isnull=True)

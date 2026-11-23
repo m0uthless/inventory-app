@@ -1,3 +1,4 @@
+from core.app_settings import upload_max_bytes
 from django.db.models import Q
 from django.contrib.auth import get_user_model
 from django.utils import timezone
@@ -199,7 +200,8 @@ class IssueSerializer(serializers.ModelSerializer):
         if closed_at is None:
             return None
         import datetime
-        return closed_at + datetime.timedelta(hours=48)
+        from core.app_settings import int_setting
+        return closed_at + datetime.timedelta(days=int_setting("issues.autoclose_days"))
 
     def create(self, validated_data):
         status_value = validated_data.get("status", IssueStatus.OPEN)
@@ -975,7 +977,7 @@ class IssueViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewS
         if not files:
             raise serializers.ValidationError({"file": "Scegli almeno un file."})
         for f in files:
-            validate_upload(f, label="file", max_bytes=ATTACHMENT_MAX_BYTES, allowed_extensions=ATTACHMENT_EXTENSIONS,
+            validate_upload(f, label="file", max_bytes=upload_max_bytes("issue"), allowed_extensions=ATTACHMENT_EXTENSIONS,
                             content_validator=_attachment_content_matches)
         created = []
         for f in files:

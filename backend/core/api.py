@@ -1,3 +1,4 @@
+from core.app_settings import int_setting
 import logging
 import datetime
 from datetime import timedelta
@@ -606,7 +607,7 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
         params = self.request.query_params
         in_trash = str(params.get('only_deleted', '')).strip().lower() in TRUTHY
         if getattr(self, 'action', None) == 'list' and params.get('include_hidden') != '1' and not in_trash:
-            hide_before = timezone.now() - timedelta(days=AreaTask.HIDE_COMPLETED_AFTER_DAYS)
+            hide_before = timezone.now() - timedelta(days=int_setting("area_tasks.hide_completed_days"))
             qs = qs.exclude(status=AreaTask.STATUS_COMPLETATO, completed_at__lt=hide_before)
         return qs
 
@@ -1019,7 +1020,7 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
         if area and str(area).isdigit():
             qs = qs.filter(area_id=int(area))
         today = timezone.localdate()
-        recent = timezone.now() - timedelta(days=AreaTask.HIDE_COMPLETED_AFTER_DAYS)
+        recent = timezone.now() - timedelta(days=int_setting("area_tasks.hide_completed_days"))
         open_q = ~Q(status=AreaTask.STATUS_COMPLETATO)
         agg = qs.aggregate(
             open=Count('id', filter=open_q),

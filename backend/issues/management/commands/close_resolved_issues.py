@@ -12,6 +12,7 @@ Schedulazione consigliata (crontab, ogni ora):
     0 * * * * python manage.py close_resolved_issues >> /var/log/close_issues.log 2>&1
 """
 
+from core.app_settings import int_setting
 import datetime
 
 from django.core.management.base import BaseCommand
@@ -37,7 +38,7 @@ class Command(BaseCommand):
         if not is_module_enabled("issues"):
             self.stdout.write("Modulo Issue spento: nessuna azione.")
             return
-        cutoff = timezone.localdate() - datetime.timedelta(hours=48)
+        cutoff = timezone.localdate() - datetime.timedelta(days=int_setting("issues.autoclose_days"))
 
         candidates = Issue.objects.filter(
             status=IssueStatus.RESOLVED,

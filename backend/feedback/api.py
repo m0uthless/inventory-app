@@ -1,3 +1,4 @@
+from core.app_settings import upload_max_bytes
 from django.db.models import Count, Q
 from django.utils import timezone
 from django_filters import rest_framework as filters
@@ -127,7 +128,7 @@ class ReportRequestSerializer(serializers.ModelSerializer):
         return validate_upload(
             value,
             label="screenshot",
-            max_bytes=SCREENSHOT_MAX_BYTES,
+            max_bytes=upload_max_bytes("feedback"),
             allowed_extensions=SCREENSHOT_ALLOWED_EXTENSIONS,
             allowed_content_types=SCREENSHOT_ALLOWED_CONTENT_TYPES,
             strict_real_mime=True,

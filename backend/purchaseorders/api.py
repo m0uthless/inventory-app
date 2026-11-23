@@ -1,4 +1,5 @@
 from __future__ import annotations
+from core.app_settings import upload_max_bytes
 
 from datetime import date, datetime, time
 
@@ -57,7 +58,7 @@ def _validate_document(value):
     return validate_upload(
         value,
         label="documento",
-        max_bytes=DOCUMENT_MAX_BYTES,
+        max_bytes=upload_max_bytes("po"),
         allowed_extensions=DOCUMENT_ALLOWED_EXTENSIONS,
         allowed_content_types=DOCUMENT_ALLOWED_CONTENT_TYPES,
         strict_real_mime=True,

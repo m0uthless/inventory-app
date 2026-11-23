@@ -1,3 +1,4 @@
+from core.app_settings import int_setting
 import io
 import datetime
 import re
@@ -96,7 +97,7 @@ class CustomerFilter(filters.FilterSet):
     def filter_contract_expiring(self, queryset, name, value):
         if value is None:
             return queryset
-        limit = timezone.localdate() + datetime.timedelta(days=CONTRACT_EXPIRING_DAYS)
+        limit = timezone.localdate() + datetime.timedelta(days=int_setting("contracts.expiring_days"))
         cond = Q(next_contract_end__isnull=False, next_contract_end__lte=limit)
         return queryset.filter(cond) if value else queryset.exclude(cond)
 
@@ -472,7 +473,7 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
     def summary(self, request):
         """Indicatori della pagina Clienti (clienti attivi, non cestinati)."""
         qs = self.get_queryset().filter(deleted_at__isnull=True).order_by()
-        limit = timezone.localdate() + datetime.timedelta(days=CONTRACT_EXPIRING_DAYS)
+        limit = timezone.localdate() + datetime.timedelta(days=int_setting("contracts.expiring_days"))
         agg = qs.aggregate(
             total=Count("id"),
             sites=Sum("sites_count"),
@@ -513,7 +514,7 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
             "open_issues": agg["open_issues"] or 0,
             "top_open_issues": ({"id": top["id"], "name": top["display_name"] or top["name"], "count": top["open_issues_count"]} if top else None),
             "contracts_expiring": agg["contracts_expiring"] or 0,
-            "expiring_days": CONTRACT_EXPIRING_DAYS,
+            "expiring_days": int_setting("contracts.expiring_days"),
             "nearest_expiry": ({"id": nearest["id"], "name": nearest["display_name"] or nearest["name"], "date": nearest["next_contract_end"], "title": nearest["next_contract_title"]} if nearest else None),
             "incomplete": agg["incomplete"] or 0,
             "missing_vat": extra["missing_vat"] or 0,

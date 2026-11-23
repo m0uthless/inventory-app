@@ -112,7 +112,7 @@ def test_rejects_fake_png():
 
 def test_rejects_over_limit():
     issue = _issue()
-    with mock.patch("issues.api.ATTACHMENT_MAX_BYTES", 10):
+    with mock.patch("issues.api.upload_max_bytes", lambda kind: 10):
         resp = _client(_user()).post(_url(issue), {"file": _png()}, format="multipart")
     assert resp.status_code == 400
 

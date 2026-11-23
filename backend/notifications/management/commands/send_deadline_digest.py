@@ -1,4 +1,5 @@
 from __future__ import annotations
+from core.app_settings import int_setting
 
 from datetime import timedelta
 
@@ -38,7 +39,7 @@ class Command(BaseCommand):
         now_local = timezone.localtime()
         today = now_local.date()
 
-        if now_local.hour != SEND_HOUR:
+        if now_local.hour != int_setting("notifications.digest_hour"):
             self.stdout.write(f"[deadline_digest] Fuori orario (ore locali: {now_local.hour}), nessuna azione.")
             return
 
@@ -49,7 +50,7 @@ class Command(BaseCommand):
             self.stdout.write("[deadline_digest] Già eseguito oggi, nessuna azione.")
             return
 
-        in_3 = today + timedelta(days=DEADLINE_WINDOW_DAYS)
+        in_3 = today + timedelta(days=int_setting("notifications.deadline_days"))
         recipients = list(User.objects.filter(is_active=True, portal_profile__isnull=True))
 
         # Moduli spenti dalla pagina «Moduli»: niente scadenze nel digest.

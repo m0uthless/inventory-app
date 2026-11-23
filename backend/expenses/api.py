@@ -11,6 +11,7 @@ Perimetro permessi (deciso in chat, ricalca attendance/api.py Piano Ferie):
     solo lo spazio per la firma a mano (vedi pdf_export.py).
 """
 from __future__ import annotations
+from core.app_settings import upload_max_bytes
 
 from decimal import Decimal
 
@@ -253,7 +254,7 @@ class ExpenseReceiptSerializer(serializers.ModelSerializer):
         return validate_upload(
             value,
             label="scontrino",
-            max_bytes=RECEIPT_MAX_BYTES,
+            max_bytes=upload_max_bytes("expense"),
             allowed_extensions=RECEIPT_ALLOWED_EXTENSIONS,
             allowed_content_types=RECEIPT_ALLOWED_CONTENT_TYPES,
         )

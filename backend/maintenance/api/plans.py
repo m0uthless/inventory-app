@@ -171,6 +171,10 @@ class MaintenancePlanSerializer(CustomFieldsValidationMixin, serializers.ModelSe
         else:
             target = attrs.get("target") or PlanTarget.INVENTORY
             types = attrs.get("inventory_types") or []
+            # Avviso non indicato: quello delle Impostazioni di Archie (spec 2026-11-23).
+            if "alert_days_before" not in getattr(self, "initial_data", {}):
+                from core.app_settings import int_setting
+                attrs["alert_days_before"] = int_setting("maintenance.default_alert_days")
         if target == PlanTarget.DEVICE and types:
             raise serializers.ValidationError({"inventory_types": "Un piano di device non ha tipi di inventario: i device si scelgono uno per uno."})
         if target == PlanTarget.INVENTORY and not types:

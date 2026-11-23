@@ -6,6 +6,7 @@ qualcosa di nuovo rispetto all'ultimo invio (vedi `OfficeDigestMark`). Gli utent
 ricevono più queste scadenze per email: resta la notifica in-app.
 """
 from __future__ import annotations
+from core.app_settings import int_setting
 
 from datetime import date, timedelta
 
@@ -55,7 +56,8 @@ def send_maintenance_office_digest(today: date | None = None) -> int:
     from maintenance.api.plans import row_key
 
     current: dict[str, tuple[str, date, dict]] = {}
-    for row in _todo_rows(today, today + timedelta(days=WINDOW_DAYS)):
+    window = int_setting("maintenance.office_window_days")
+    for row in _todo_rows(today, today + timedelta(days=window)):
         due = row.get("next_due_date")
         if not due:
             continue
@@ -80,7 +82,7 @@ def send_maintenance_office_digest(today: date | None = None) -> int:
             "n_scadute": len(overdue),
             "n_in_scadenza": len(due_soon),
             "n_nuove": len(new_keys),
-            "giorni": WINDOW_DAYS,
+            "giorni": window,
         },
         subject=f"ARCHIE — Manutenzione: {len(overdue)} scadut{'a' if len(overdue) == 1 else 'e'}, {len(due_soon)} in scadenza",
         recipient_list=recipients,

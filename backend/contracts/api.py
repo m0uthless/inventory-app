@@ -6,6 +6,7 @@ Entrambi i ViewSet sono riservati agli utenti interni: lettura con
 (`total_value`) è visibile/scrivibile solo con `contracts.view_contract_value`.
 """
 from __future__ import annotations
+from core.app_settings import upload_max_bytes
 
 from datetime import timedelta
 
@@ -41,7 +42,7 @@ def _validate_document(value):
     return validate_upload(
         value,
         label="documento",
-        max_bytes=DOCUMENT_MAX_BYTES,
+        max_bytes=upload_max_bytes("contract"),
         allowed_extensions=DOCUMENT_ALLOWED_EXTENSIONS,
         allowed_content_types=DOCUMENT_ALLOWED_CONTENT_TYPES,
         strict_real_mime=True,

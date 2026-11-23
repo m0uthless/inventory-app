@@ -46,9 +46,10 @@ def test_get_requires_permission():
 
 def test_get_returns_defaults_without_rows():
     data = _client(_manager()).get(URL).json()
-    assert [s["key"] for s in data["sections"]] == ["general", "contracts", "maintenance"]
-    assert [s["label"] for s in data["sections"]] == ["Anagrafiche", "Contratti", "Manutenzione"]
-    assert _values(data) == {
+    assert [s["key"] for s in data["sections"]] == ["general", "contracts", "maintenance", "issues", "notifications", "area_tasks", "uploads"]
+    assert [s["label"] for s in data["sections"]] == ["Anagrafiche", "Contratti", "Manutenzione", "Issue", "Notifiche", "Task di area", "Allegati"]
+    # Le voci di prima, con i loro predefiniti (le nuove sono in test_app_settings_more.py).
+    assert {k: v for k, v in _values(data).items() if k in {"general.vendors", "contracts.reminder_emails", "contracts.reminder_default_days", "contracts.reminder_every_days", "maintenance.office_emails"}} == {
         "general.vendors": ["Biotron", "Philips", "Medical Imaging"],
         "contracts.reminder_emails": "",
         "contracts.reminder_default_days": 90,
