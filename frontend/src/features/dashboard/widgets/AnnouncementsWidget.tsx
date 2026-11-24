@@ -1,9 +1,10 @@
 import * as React from 'react'
-import { Box, Button, IconButton, InputBase, MenuItem, Select, Tooltip, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, IconButton, InputBase, MenuItem, Select, Tooltip, Typography } from '@mui/material'
 import CampaignRoundedIcon from '@mui/icons-material/CampaignRounded'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
 import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded'
+import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded'
 import { api } from '@shared/api/client'
 import { apiErrorToMessage } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
@@ -46,47 +47,106 @@ function Form({ initial, onSave, onCancel }: { initial?: Partial<Announcement>; 
   )
 }
 
-/** Comunicazioni: la più recente per intero, le altre su una riga; lo staff aggiunge, modifica, elimina. */
+const excerpt = (body: string) => body.split('\n').find((l) => l.trim())?.trim() ?? ''
+const catChip = (c: Category) => (
+  <Box component="span" sx={{ flex: 'none', fontSize: 10.5, fontWeight: 650, lineHeight: '18px', px: 0.75, borderRadius: '5px', whiteSpace: 'nowrap', color: (CAT[c] ?? CAT.news).ink, bgcolor: (CAT[c] ?? CAT.news).bg }}>{CAT[c]?.label ?? c}</Box>
+)
+const EASE = 'cubic-bezier(.2,.8,.2,1)'
+
+/**
+ * Comunicazioni (variante C · Bacheca con lettura, anteprima design-previews/ann-base.html):
+ * elenco compatto con titolo e prima riga; un clic fa scorrere dentro il widget la comunicazione
+ * intera, «Tutte» torna all'elenco. Lo staff aggiunge, modifica, elimina.
+ */
 export default function AnnouncementsWidget() {
   const { hasPerm } = useAuth()
   const isStaff = hasPerm('core.change_announcement') // H-04: stesso permesso richiesto dal backend
   const toast = useToast()
   const [items, setItems] = React.useState<Announcement[] | null>(null)
   const [adding, setAdding] = React.useState(false)
-  const [editId, setEditId] = React.useState<number | null>(null)
+  const [readId, setReadId] = React.useState<number | null>(null)
+  const [readerOpen, setReaderOpen] = React.useState(false)
+  const [editing, setEditing] = React.useState(false)
   const [deleteId, setDeleteId] = React.useState<number | null>(null)
   const [busy, setBusy] = React.useState(false)
+  const backRef = React.useRef<HTMLButtonElement | null>(null)
+  const listRefs = React.useRef(new Map<number, HTMLButtonElement>())
   const load = React.useCallback(() => {
     api.get<{ results: Announcement[] }>('/announcements/', { params: { page_size: 10 } }).then((r) => setItems(r.data.results)).catch(() => setItems([]))
   }, [])
   React.useEffect(() => { load() }, [load])
   const run = async (fn: () => Promise<unknown>) => { try { await fn(); load(); return true } catch (e) { toast.error(apiErrorToMessage(e)); return false } }
 
+  const reading = items?.find((a) => a.id === readId) ?? null
+  const open = (id: number) => { setReadId(id); setEditing(false); requestAnimationFrame(() => setReaderOpen(true)) }
+  const close = () => {
+    const id = readId
+    setReaderOpen(false); setEditing(false)
+    window.setTimeout(() => { setReadId(null); if (id != null) listRefs.current.get(id)?.focus() }, 260)
+  }
+  React.useEffect(() => { if (readerOpen) backRef.current?.focus() }, [readerOpen])
+  // La comunicazione letta è stata eliminata: si torna all'elenco.
+  React.useEffect(() => { if (readId != null && items && !reading) { setReaderOpen(false); setReadId(null) } }, [items, readId, reading])
+
   return (
     <WidgetShell tone="acciaio" icon={CampaignRoundedIcon} title="Comunicazioni"
+      extra={items?.length ? <Typography component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{items.length}</Typography> : null}
       actions={isStaff && !adding ? <Tooltip title="Nuova comunicazione"><IconButton size="small" aria-label="Nuova comunicazione" onClick={() => setAdding(true)} sx={{ width: 26, height: 26, color: (t) => t.palette.archie.dash.acciaio.ink }}><AddRoundedIcon sx={{ fontSize: 18 }} /></IconButton></Tooltip> : null}
-      bodySx={{ px: 2, pb: 2, gap: 0.75, overflowY: 'auto' }}>
-      {adding ? <Form onCancel={() => setAdding(false)} onSave={async (d) => { if (await run(() => api.post('/announcements/', d))) setAdding(false) }} /> : null}
-      {!items ? <WidgetNote>Caricamento…</WidgetNote> : !items.length && !adding ? <WidgetNote>Nessuna comunicazione.</WidgetNote> : items.map((a, i) => (
-        editId === a.id ? <Form key={a.id} initial={a} onCancel={() => setEditId(null)} onSave={async (d) => { if (await run(() => api.patch(`/announcements/${a.id}/`, d))) setEditId(null) }} /> : (
-          <Box key={a.id} sx={{
-            position: 'relative', display: i === 0 ? 'grid' : 'flex', alignItems: i === 0 ? undefined : 'center', gap: i === 0 ? 0.25 : 1, p: i === 0 ? '10px 12px' : '7px 12px', borderRadius: '10px', bgcolor: i === 0 ? 'background.paper' : 'archie.surface2',
-            boxShadow: i === 0 ? (t) => `inset 0 0 0 1px ${t.palette.archie.borderStrong}` : 'none',
-            '&:hover .ann-act, &:focus-within .ann-act': { opacity: 1 },
-          }}>
-            <Box component="span" sx={{ justifySelf: 'start', flex: 'none', fontSize: 10.5, fontWeight: 650, lineHeight: '17px', px: 0.75, borderRadius: '5px', color: (CAT[a.category] ?? CAT.news).ink, bgcolor: (CAT[a.category] ?? CAT.news).bg }}>{CAT[a.category]?.label ?? a.category}</Box>
-            <Typography noWrap={i > 0} sx={{ flex: i === 0 ? undefined : 1, minWidth: 0, fontSize: i === 0 ? 13 : 12.5, fontWeight: 600 }}>{a.title}</Typography>
-            {i === 0 && a.body ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary', whiteSpace: 'pre-wrap', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.body}</Typography> : null}
-            <Typography component="small" sx={{ flex: 'none', fontSize: 11, color: 'archie.textFaint' }}>{i === 0 && a.created_by_name ? `${a.created_by_name} · ` : ''}{fmt(a.created_at)}</Typography>
-            {isStaff ? (
-              <Box className="ann-act" sx={{ position: 'absolute', top: 4, right: 4, display: 'flex', opacity: 0, transition: 'opacity .12s', bgcolor: 'background.paper', borderRadius: '6px' }}>
-                <IconButton size="small" aria-label={`Modifica ${a.title}`} onClick={() => setEditId(a.id)} sx={{ width: 24, height: 24 }}><EditRoundedIcon sx={{ fontSize: 14 }} /></IconButton>
-                <IconButton size="small" aria-label={`Elimina ${a.title}`} onClick={() => setDeleteId(a.id)} sx={{ width: 24, height: 24, '&:hover': { color: 'error.main' } }}><DeleteRoundedIcon sx={{ fontSize: 14 }} /></IconButton>
-              </Box>
+      bodySx={{ px: 1, pb: 0.5 }}>
+      {/* Elenco che scorre, con la sfumatura in fondo che dice «ce ne sono altre». */}
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin', display: 'flex', flexDirection: 'column', gap: 0.25, pb: 1.5,
+        maskImage: 'linear-gradient(to bottom, #000 calc(100% - 20px), transparent)', WebkitMaskImage: 'linear-gradient(to bottom, #000 calc(100% - 20px), transparent)' }}>
+      {adding ? <Box sx={{ px: 1 }}><Form onCancel={() => setAdding(false)} onSave={async (d) => { if (await run(() => api.post('/announcements/', d))) setAdding(false) }} /></Box> : null}
+      {!items ? <Box sx={{ px: 1 }}><WidgetNote>Caricamento…</WidgetNote></Box> : !items.length && !adding ? <Box sx={{ px: 1 }}><WidgetNote>Nessuna comunicazione.</WidgetNote></Box> : items.map((a) => (
+        <ButtonBase key={a.id} ref={(el: HTMLButtonElement | null) => { if (el) listRefs.current.set(a.id, el); else listRefs.current.delete(a.id) }}
+          onClick={() => open(a.id)} aria-label={`Leggi: ${a.title}`}
+          sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', columnGap: 1.25, rowGap: '2px', justifyItems: 'stretch', textAlign: 'left', px: 1.25, py: 1, borderRadius: '10px', flex: 'none',
+            '&:hover': { bgcolor: 'archie.surface2' }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.875, minWidth: 0 }}>
+            {catChip(a.category)}
+            <Typography component="span" noWrap sx={{ fontSize: 13, fontWeight: 600, minWidth: 0 }}>{a.title}</Typography>
+          </Box>
+          <Typography component="span" sx={{ fontSize: 11.5, color: 'archie.textFaint', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{fmt(a.created_at)}</Typography>
+          {a.body ? <Typography component="span" noWrap sx={{ gridColumn: '1 / -1', fontSize: 12, color: 'text.secondary' }}>{excerpt(a.body)}</Typography> : null}
+        </ButtonBase>
+      ))}
+      </Box>
+
+      {reading ? (
+        <Box role="region" aria-label={`Comunicazione: ${reading.title}`} aria-hidden={!readerOpen}
+          onKeyDown={(e) => { if (e.key === 'Escape' && !editing) { e.stopPropagation(); close() } }}
+          sx={{ position: 'absolute', inset: 0, zIndex: 2, bgcolor: 'background.paper', display: 'flex', flexDirection: 'column',
+            transform: readerOpen ? 'none' : 'translateX(100%)', transition: `transform .26s ${EASE}`, '@media (prefers-reduced-motion: reduce)': { transition: 'none' } }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1, pt: 1.25, pb: 0.5, flex: 'none' }}>
+            <ButtonBase ref={backRef} onClick={close} aria-label="Torna a tutte le comunicazioni"
+              sx={{ gap: 0.25, height: 28, pl: 0.5, pr: 1, borderRadius: '7px', fontSize: 12.5, fontWeight: 600, color: 'primary.main', '&:hover': { bgcolor: 'archie.field' }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing } }}>
+              <ChevronLeftRoundedIcon sx={{ fontSize: 18 }} />Tutte
+            </ButtonBase>
+            <Box sx={{ flex: 1 }} />
+            {isStaff && !editing ? (
+              <>
+                <Tooltip title="Modifica"><IconButton size="small" aria-label={`Modifica ${reading.title}`} onClick={() => setEditing(true)} sx={{ width: 26, height: 26 }}><EditRoundedIcon sx={{ fontSize: 15 }} /></IconButton></Tooltip>
+                <Tooltip title="Elimina"><IconButton size="small" aria-label={`Elimina ${reading.title}`} onClick={() => setDeleteId(reading.id)} sx={{ width: 26, height: 26, '&:hover': { color: 'error.main' } }}><DeleteRoundedIcon sx={{ fontSize: 15 }} /></IconButton></Tooltip>
+              </>
             ) : null}
           </Box>
-        )
-      ))}
+          <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin', px: 2, pb: 1.75, display: 'grid', gap: 0.75, alignContent: 'start' }}>
+            {editing ? (
+              <Form initial={reading} onCancel={() => setEditing(false)} onSave={async (d) => { if (await run(() => api.patch(`/announcements/${reading.id}/`, d))) setEditing(false) }} />
+            ) : (
+              <>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  {catChip(reading.category)}
+                  <Typography component="span" sx={{ fontSize: 11.5, color: 'archie.textFaint' }}>{reading.created_by_name ? `${reading.created_by_name} · ` : ''}{fmt(reading.created_at)}</Typography>
+                </Box>
+                <Typography component="h3" sx={{ fontSize: 15, fontWeight: 650, lineHeight: 1.3 }}>{reading.title}</Typography>
+                {reading.body ? <Typography sx={{ fontSize: 12.5, lineHeight: 1.55, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{reading.body}</Typography> : null}
+              </>
+            )}
+          </Box>
+        </Box>
+      ) : null}
+
       <ConfirmDeleteDialog open={deleteId !== null} onClose={() => setDeleteId(null)} busy={busy} title="Eliminare la comunicazione?" description="La comunicazione sparisce dalla Dashboard di tutti."
         onConfirm={async () => { if (deleteId === null) return; setBusy(true); if (await run(() => api.delete(`/announcements/${deleteId}/`))) setDeleteId(null); setBusy(false) }} />
     </WidgetShell>
