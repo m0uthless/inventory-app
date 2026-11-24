@@ -11,7 +11,7 @@ from django.utils import timezone
 from django_filters import rest_framework as filters
 from django_filters.rest_framework import DjangoFilterBackend
 from core.app_settings import upload_max_bytes
-from portal.permissions import IsInternalOrPortalDedicatedApp
+from portal.permissions import IsInternalOrPortalDedicatedApp, PortalModelPermissions
 from rest_framework.exceptions import PermissionDenied
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -395,6 +395,9 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
     # RestoreActionMixin: nessuna personalizzazione necessaria (created_by/
     # updated_by presenti come negli altri moduli CRUD standard).
 
+    # Lettura con view_purchaseorderentry (il default lascerebbe GET/HEAD liberi a
+    # chiunque abbia access_archie, es. il tecnico del rapportino) + barriera Portal/Archie.
+    permission_classes = [PortalModelPermissions, IsInternalOrPortalDedicatedApp]
     serializer_class = PurchaseOrderEntrySerializer
     parser_classes   = [MultiPartParser, FormParser, JSONParser]
     filter_backends  = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -461,7 +464,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
             super().perform_destroy(instance)
             report_requests.cancel_open_request(instance)
 
-    @action(detail=True, methods=["post"], permission_classes=[CanRestoreModelPermission])
+    @action(detail=True, methods=["post"], permission_classes=[CanRestoreModelPermission, IsInternalOrPortalDedicatedApp])
     def restore(self, request, pk=None):
         self._check_area(self.get_object())
         return super().restore(request, pk=pk)
@@ -505,6 +508,8 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
         kind_param = request.query_params.get("kind")
         if kind_param in PurchaseOrderType.values:
             base_qs = base_qs.filter(kind=kind_param)
+
+        base_qs = PurchaseOrderEntryFilter({"area": request.query_params.get("area") or ""}, queryset=base_qs).qs
 
         year_param = request.query_params.get("year")
         try:
@@ -825,6 +830,8 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
         try:
             with transaction.atomic():
                 rep.save(update_fields=["deleted_at", "updated_at"])
+                # Il PO torna ad avere un rapportino: una richiesta aperta non ha più senso.
+                report_requests.cancel_open_request(obj)
         except IntegrityError:
             return Response({"detail": "Il PO ha già un altro rapportino firmato."}, status=status.HTTP_409_CONFLICT)
         log_event(

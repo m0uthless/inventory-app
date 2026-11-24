@@ -69,10 +69,7 @@ export default function PoReportPanel({ detail: d, editable, onChanged }: { deta
           <RecordEmpty>{d.has_trashed_report ? "Il rapportino firmato è nel Cestino." : "Nessun rapporto d'intervento."}</RecordEmpty>
           {editable ? (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-              {/* span: il Tooltip non scatta su un pulsante disabilitato */}
-              <span>
-                <Button size="small" variant="outlined" disabled={noFollower || busy != null} onClick={() => void run('request-report', 'Richiesta inviata')}>Richiedi rapporto d'intervento</Button>
-              </span>
+              <Button size="small" variant="outlined" disabled={noFollower || busy != null} onClick={() => void run('request-report', 'Richiesta inviata')}>Richiedi rapporto d'intervento</Button>
               {d.has_trashed_report ? <Button size="small" disabled={busy != null} onClick={() => void run('signed-report/restore', 'Rapportino ripristinato')}>Ripristina il rapportino</Button> : null}
             </Box>
           ) : null}

@@ -404,7 +404,7 @@ export default function PurchaseOrders() {
     return () => { alive = false }
   }, [listParams, rows])
 
-  // KPI (indipendenti da paginazione/ordinamento, filtrati solo per anno)
+  // KPI (indipendenti da paginazione/ordinamento, filtrati per anno, tipo e area)
   const [summary, setSummary] = React.useState<PurchaseOrderSummary | null>(null)
   const [summaryLoading, setSummaryLoading] = React.useState(false)
 
@@ -415,6 +415,7 @@ export default function PurchaseOrders() {
         params: {
           year: effectiveYear,
           ...(kindFilter !== 'all' ? { kind: kindFilter } : {}),
+          ...mtAreaParams(areaChoice),
         },
       })
       setSummary(res.data)
@@ -423,7 +424,7 @@ export default function PurchaseOrders() {
     } finally {
       setSummaryLoading(false)
     }
-  }, [effectiveYear, kindFilter, toast])
+  }, [effectiveYear, kindFilter, areaChoice, toast])
 
   React.useEffect(() => {
     loadSummary()
@@ -827,7 +828,7 @@ export default function PurchaseOrders() {
       .catch(() => { if (alive) setPoEvents(null) })
     return () => { alive = false }
   }, [detail, canAudit])
-  const yearStats = usePoYearStats(effectiveYear, kindFilter === 'all' ? null : kindFilter, rows)
+  const yearStats = usePoYearStats(effectiveYear, kindFilter === 'all' ? null : kindFilter, rows, areaChoice)
   const openColumnsRef = React.useRef<((el: HTMLElement) => void) | null>(null)
   const { exporting, exportCsv } = useExportCsv()
   const exportVisible = () => {

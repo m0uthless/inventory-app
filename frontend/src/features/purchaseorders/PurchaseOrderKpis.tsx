@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { KpiStrip, KpiTile, SegmentBar } from '../../ui/campo'
 import { api } from '@shared/api/client'
+import { mtAreaParams, type MtAreaChoice } from '../maintenance/areaChoice'
 import type { PurchaseOrderStatus, PurchaseOrderSummary } from './types'
 
 /** Statistiche dell'anno dal `summary` del server (stessi filtri anno/tipo della lista). */
@@ -19,14 +20,14 @@ const EMPTY = (): PoYearStats['byStatus'] => ({
 export const eurK = (n: number) => `€ ${new Intl.NumberFormat('it-IT', { useGrouping: 'always', maximumFractionDigits: 0 } as unknown as Intl.NumberFormatOptions).format(Math.round(n))}`
 
 // eslint-disable-next-line react-refresh/only-export-components
-export function usePoYearStats(year: number, kind: string | null, reloadKey: unknown) {
+export function usePoYearStats(year: number, kind: string | null, reloadKey: unknown, areaChoice: MtAreaChoice = 'all') {
   const [stats, setStats] = React.useState<PoYearStats | null>(null)
   React.useEffect(() => {
     let alive = true
     ;(async () => {
       // Calcolato dal server (`summary`): niente più lettura di tutte le righe dell'anno.
       type Summary = { by_status: Record<PurchaseOrderStatus, { count: number; amount: string }>; monthly_amount: string[]; oldest_sent_days: number | null }
-      const { data } = await api.get<Summary>('/purchase-order-entries/summary/', { params: { year, ...(kind ? { kind } : {}) } })
+      const { data } = await api.get<Summary>('/purchase-order-entries/summary/', { params: { year, ...(kind ? { kind } : {}), ...mtAreaParams(areaChoice) } })
       const byStatus = EMPTY()
       for (const st of Object.keys(byStatus) as PurchaseOrderStatus[]) {
         const v = data.by_status?.[st]
@@ -40,7 +41,7 @@ export function usePoYearStats(year: number, kind: string | null, reloadKey: unk
       if (alive) setStats({ byStatus, oldestSentDays: oldest, monthlyCumulative: cum })
     })().catch(() => { if (alive) setStats(null) })
     return () => { alive = false }
-  }, [year, kind, reloadKey])
+  }, [year, kind, reloadKey, areaChoice])
   return stats
 }
 

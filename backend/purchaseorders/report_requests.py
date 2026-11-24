@@ -43,11 +43,9 @@ def _subtitle(entry) -> str:
     return f"{customer_label(entry) or entry.client_name} · {_po_label(entry)}"
 
 
-def _drop_notifications(req, *, only_unread: bool) -> None:
-    qs = Notification.objects.filter(notification_type=NotificationType.PO_REPORT_REQUEST, source_key=str(req.id))
-    if only_unread:
-        qs = qs.filter(is_read=False)
-    qs.delete()
+def _drop_notifications(req) -> None:
+    """Toglie tutte le notifiche della richiesta, anche quelle già lette."""
+    Notification.objects.filter(notification_type=NotificationType.PO_REPORT_REQUEST, source_key=str(req.id)).delete()
 
 
 def _notify_technician(req) -> None:
@@ -94,7 +92,7 @@ def cancel_request(req: PurchaseOrderReportRequest, by=None) -> None:
         return
     req.status = PurchaseOrderReportRequestStatus.CANCELLED
     req.save(update_fields=["status", "updated_at"])
-    _drop_notifications(req, only_unread=True)
+    _drop_notifications(req)
 
 
 def _open_for(entry):
@@ -119,7 +117,7 @@ def reassign_open_request(entry: PurchaseOrderEntry) -> None:
     if req.assigned_to_id == new.id:
         return
     # Anche una notifica già letta del vecchio assegnatario non ha più senso.
-    _drop_notifications(req, only_unread=False)
+    _drop_notifications(req)
     req.assigned_to = new
     req.save(update_fields=["assigned_to", "updated_at"])
     _notify_technician(req)
@@ -130,7 +128,7 @@ def mark_done(req: PurchaseOrderReportRequest, report) -> None:
     req.done_at = timezone.now()
     req.report = report
     req.save(update_fields=["status", "done_at", "report", "updated_at"])
-    _drop_notifications(req, only_unread=True)
+    _drop_notifications(req)
     if req.requested_by_id:
         Notification.objects.update_or_create(
             recipient_id=req.requested_by_id,
