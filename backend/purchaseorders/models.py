@@ -165,6 +165,13 @@ class PurchaseOrderEntry(TimeStampedModel):
         verbose_name="Seguito da",
     )
 
+    # Area del PO: visibilità e modifica come i piani di manutenzione
+    # (purchaseorders.visibility). Senza area = visibile a tutti.
+    area = models.ForeignKey(
+        "attendance.LeaveArea", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="purchase_orders", verbose_name="Area",
+    )
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+",
@@ -177,6 +184,7 @@ class PurchaseOrderEntry(TimeStampedModel):
     class Meta:
         verbose_name = "Purchase Order"
         verbose_name_plural = "Purchase Order"
+        permissions = [("view_all_areas", "Vede i PO di tutte le aree")]
         ordering = ["-offer_date", "-created_at"]
         indexes = [
             models.Index(fields=["kind"],        name="po_entry_kind_idx"),

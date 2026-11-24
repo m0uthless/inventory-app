@@ -12,6 +12,7 @@ from django_filters import rest_framework as filters
 from django_filters.rest_framework import DjangoFilterBackend
 from core.app_settings import upload_max_bytes
 from portal.permissions import IsInternalOrPortalDedicatedApp
+from rest_framework.exceptions import PermissionDenied
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
@@ -20,6 +21,7 @@ from rest_framework.response import Response
 
 from audit.utils import log_event
 from core.media import build_action_url, protected_media_response
+from core.permissions import CanRestoreModelPermission
 from core.mixins import RestoreActionMixin, SoftDeleteAuditMixin
 from core.soft_delete import apply_soft_delete_filters
 from core.uploads import validate_upload
@@ -34,6 +36,7 @@ from .models import (
     PurchaseOrderStatus,
     PurchaseOrderType,
 )
+from .visibility import can_edit_po, visible_po_q
 
 DOCUMENT_ALLOWED_EXTENSIONS = ["pdf"]
 DOCUMENT_ALLOWED_CONTENT_TYPES = ["application/pdf"]
@@ -102,6 +105,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
     status_label        = serializers.CharField(source="get_status_display",      read_only=True)
     created_by_username = serializers.CharField(source="created_by.username",   read_only=True, default=None)
     followed_by_name    = serializers.SerializerMethodField()
+    area_label          = serializers.CharField(source="area.label", read_only=True, default=None)
     is_invoiced         = serializers.BooleanField(read_only=True)
     is_editable         = serializers.BooleanField(read_only=True)
     is_customer_placeholder = serializers.BooleanField(read_only=True)
@@ -129,6 +133,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
             "costs_incurred",
             "notes",
             "followed_by", "followed_by_name",
+            "area", "area_label",
             "created_by", "created_by_username",
             "created_at", "updated_at", "deleted_at",
         ]
@@ -141,7 +146,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
             "is_invoiced",
             "is_customer_placeholder",
             "documents",
-            "followed_by_name",
+            "followed_by_name", "area_label",
             "created_by", "created_by_username",
             "created_at", "updated_at", "deleted_at",
         ]
@@ -239,6 +244,7 @@ class PurchaseOrderEntryFilter(filters.FilterSet):
     ref_q            = filters.CharFilter(method="filter_ref_q")
     month            = filters.NumberFilter(field_name="offer_date", lookup_expr="month")
     followed_by      = filters.NumberFilter(field_name="followed_by_id")
+    area             = filters.CharFilter(method="filter_area")
 
     class Meta:
         model  = PurchaseOrderEntry
@@ -258,6 +264,15 @@ class PurchaseOrderEntryFilter(filters.FilterSet):
         if not v:
             return queryset
         return queryset.filter(Q(purchase_order__icontains=v) | Q(invoice_number__icontains=v))
+
+    def filter_area(self, queryset, name, value):
+        # ?area=<id> oppure ?area=none (senza area)
+        v = (value or "").strip()
+        if v == "none":
+            return queryset.filter(area__isnull=True)
+        if v.isdigit():
+            return queryset.filter(area_id=int(v))
+        return queryset
 
     def filter_invoiced(self, queryset, name, value):
         if value is True:
@@ -313,10 +328,45 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
     ordering = ["-offer_date"]
 
     def get_queryset(self):
-        qs = PurchaseOrderEntry.objects.select_related("customer", "created_by", "updated_by", "followed_by").prefetch_related(
+        qs = PurchaseOrderEntry.objects.select_related(
+            "customer", "created_by", "updated_by", "followed_by", "area",
+        ).prefetch_related(
             "documents", "documents__uploaded_by",
-        )
+        ).filter(visible_po_q(self.request.user))
         return apply_soft_delete_filters(qs, request=self.request, action_name=getattr(self, "action", ""))
+
+    def _check_area(self, entry):
+        """I PO con un'area li modificano solo i membri di quell'area (o il superuser)."""
+        if not can_edit_po(self.request.user, entry):
+            raise PermissionDenied("Puoi modificare solo i PO della tua area.")
+
+    def perform_create(self, serializer):
+        # Senza `area` nel body: quella del profilo di chi crea. `area: null` = senza area.
+        if "area" not in serializer.validated_data:
+            serializer.validated_data["area"] = getattr(getattr(self.request.user, "profile", None), "leave_area", None)
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        self._check_area(serializer.instance)
+        super().perform_update(serializer)
+
+    def perform_destroy(self, instance):
+        self._check_area(instance)
+        super().perform_destroy(instance)
+
+    @action(detail=True, methods=["post"], permission_classes=[CanRestoreModelPermission])
+    def restore(self, request, pk=None):
+        self._check_area(self.get_object())
+        return super().restore(request, pk=pk)
+
+    def _get_scoped_trash_queryset(self):
+        # Il ripristino multiplo tocca solo i PO modificabili da chi lo chiede.
+        qs = super()._get_scoped_trash_queryset()
+        user = self.request.user
+        if user.is_superuser:
+            return qs
+        uid = getattr(getattr(user, "profile", None), "leave_area_id", None)
+        return qs.filter(Q(area_id=uid) | Q(area__isnull=True)) if uid is not None else qs.filter(area__isnull=True)
 
     def _has_change_perm(self, request) -> bool:
         return bool(request.user and request.user.has_perm("purchaseorders.change_purchaseorderentry"))
@@ -343,7 +393,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
         in coerenza col filtro di tipo del datagrid — se assente/valore non
         valido i KPI restano calcolati su tutti i tipi.
         """
-        base_qs = PurchaseOrderEntry.objects.filter(deleted_at__isnull=True)
+        base_qs = PurchaseOrderEntry.objects.filter(visible_po_q(request.user), deleted_at__isnull=True)
 
         kind_param = request.query_params.get("kind")
         if kind_param in PurchaseOrderType.values:
@@ -419,6 +469,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
             return Response({"detail": "Permesso negato."}, status=status.HTTP_403_FORBIDDEN)
 
         obj = self.get_object()
+        self._check_area(obj)
         idx = PURCHASE_ORDER_STATUS_ORDER.index(obj.status)
         if idx >= len(PURCHASE_ORDER_STATUS_ORDER) - 1:
             return Response(
@@ -496,6 +547,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
             return Response({"detail": "Permesso negato."}, status=status.HTTP_403_FORBIDDEN)
 
         obj = self.get_object()
+        self._check_area(obj)
         idx = PURCHASE_ORDER_STATUS_ORDER.index(obj.status)
         if idx == 0:
             return Response(
@@ -537,6 +589,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
 
         if not self._has_change_perm(request):
             return Response({"detail": "Permesso negato."}, status=status.HTTP_403_FORBIDDEN)
+        self._check_area(obj)
 
         kind = (request.data.get("kind") or "").strip()
         if kind not in PurchaseOrderDocumentKind.values:
@@ -577,6 +630,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
         if not self._has_change_perm(request):
             return Response({"detail": "Permesso negato."}, status=status.HTTP_403_FORBIDDEN)
 
+        self._check_area(obj)
         filename = doc.original_filename or doc.file.name
         kind = doc.kind
         doc.delete()
