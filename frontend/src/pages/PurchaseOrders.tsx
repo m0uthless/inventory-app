@@ -7,6 +7,7 @@ import {
   Stack,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from '@mui/material'
 
 import AddIcon from '@mui/icons-material/Add'
@@ -125,14 +126,14 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     {
       field: 'offer_date',
       headerName: 'Data offerta',
-      width: 120,
+      width: 104,
       renderCell: (p) => <Typography component="span" sx={{ fontSize: 13, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{formatItDate(p.row.offer_date)}</Typography>,
     },
     {
       field: 'client_name',
       headerName: 'Committente · cliente',
       flex: 1,
-      minWidth: 200,
+      minWidth: 130,
       renderCell: (p) => {
         const c = committenteColor(p.row.client_name, statusTokens.clientChipPalette)
         const cust = custLabel(p.row)
@@ -143,13 +144,13 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
       field: 'description',
       headerName: 'Descrizione',
       flex: 1.4,
-      minWidth: 220,
+      minWidth: 130,
       renderCell: (p) => <Typography component="span" sx={{ fontSize: 13, fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.row.description}</Typography>,
     },
     {
       field: 'kind',
       headerName: 'Tipo',
-      width: 92,
+      width: 80,
       renderCell: (p) => (
         <Box component="span" sx={{
           display: 'inline-flex', alignItems: 'center', height: 20, px: 0.875, borderRadius: '5px', fontSize: 11, fontWeight: 600, border: '1px solid',
@@ -160,13 +161,13 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     {
       field: 'status',
       headerName: 'Stato',
-      width: 136,
+      width: 124,
       renderCell: (p) => <PoStatusBadge status={p.value as PurchaseOrderStatus} />,
     },
     {
       field: 'purchase_order',
       headerName: 'PO · fattura',
-      width: 150,
+      width: 128,
       renderCell: (p) => (
         <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
           <Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: p.row.purchase_order ? 'text.primary' : 'text.disabled' }}>{p.row.purchase_order || 'PO —'}</Box>
@@ -178,7 +179,7 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     {
       field: 'amount',
       headerName: 'Importo',
-      width: 128,
+      width: 112,
       align: 'right',
       headerAlign: 'right',
       renderCell: (p) => (
@@ -190,24 +191,22 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     },
     {
       field: 'followed_by_name',
-      headerName: 'Seguito da',
-      width: 136,
+      headerName: 'Seguito da · area',
+      width: 144,
       sortable: false,
-      renderCell: (p) => <Box component="span" sx={{ color: p.value ? 'text.primary' : 'text.disabled' }}>{(p.value as string) || '—'}</Box>,
-    },
-    {
-      field: 'area_label',
-      headerName: 'Area',
-      width: 104,
-      sortable: false,
-      renderCell: (p) => p.value
-        ? <Box component="span" sx={{ display: 'inline-block', alignSelf: 'center', lineHeight: 1.7, px: 0.75, borderRadius: '6px', fontSize: 12, fontWeight: 550, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.value as string}</Box>
-        : <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>,
+      renderCell: (p) => (
+        <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
+          <Box sx={{ color: p.value ? 'text.primary' : 'text.disabled', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(p.value as string) || '—'}</Box>
+          {p.row.area_label
+            ? <Box component="span" sx={{ display: 'inline-block', mt: 0.25, lineHeight: 1.6, px: 0.75, borderRadius: '6px', fontSize: 11, fontWeight: 550, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'top' }}>{p.row.area_label}</Box>
+            : null}
+        </Box>
+      ),
     },
     {
       field: 'report_status',
       headerName: 'Rapportino',
-      width: 104,
+      width: 96,
       align: 'center',
       headerAlign: 'center',
       sortable: false,
@@ -238,7 +237,7 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     {
       field: 'costs_incurred',
       headerName: 'Costi',
-      width: 100,
+      width: 92,
       align: 'right',
       headerAlign: 'right',
       renderCell: (p) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums', color: p.row.costs_incurred ? 'text.primary' : 'text.disabled' }}>{p.row.costs_incurred ? formatEuro(p.row.costs_incurred) : '—'}</Box>,
@@ -686,9 +685,13 @@ export default function PurchaseOrders() {
     canChange,
   ])
 
+  // Sotto i 1440 px Tipo e Costi escono dall'elenco (restano nella finestra del PO e nei
+  // totali in fondo): così la tabella non scorre in orizzontale.
+  const narrow = useMediaQuery('(max-width:1439.95px)')
   const columns = React.useMemo<GridColDef<PurchaseOrderRow>[]>(() => {
-    return buildColumns(statusTokens)
-  }, [statusTokens])
+    const all = buildColumns(statusTokens)
+    return narrow ? all.filter((c) => c.field !== 'kind' && c.field !== 'costs_incurred') : all
+  }, [statusTokens, narrow])
 
   const renderPurchaseOrderCard = React.useMemo(
     () => makeRenderPurchaseOrderCard(statusTokens),
@@ -1149,7 +1152,7 @@ export default function PurchaseOrders() {
                 kind: { value: colQ.kind, onChange: setCol('kind'), options: [{ value: 'ordinario', label: KIND_LABEL.ordinario }, { value: 'extra', label: KIND_LABEL.extra }] },
                 status: { value: colQ.status, onChange: setCol('status'), options: STATUS_ORDER.map((k) => ({ value: k, label: STATUS_LABEL[k] })) },
                 purchase_order: { value: colQ.ref, onChange: setCol('ref'), placeholder: 'PO o fattura' },
-                report: { value: colQ.report, onChange: setCol('report'), allLabel: 'Tutti', options: [{ value: 'signed', label: 'Firmato' }, { value: 'requested', label: 'Richiesto' }, { value: 'none', label: 'Senza rapportino' }] },
+                report_status: { value: colQ.report, onChange: setCol('report'), allLabel: 'Tutti', options: [{ value: 'signed', label: 'Firmato' }, { value: 'requested', label: 'Richiesto' }, { value: 'none', label: 'Senza rapportino' }] },
               },
             },
             sx: { ...headerFilterGridSx, cursor: 'pointer' },
