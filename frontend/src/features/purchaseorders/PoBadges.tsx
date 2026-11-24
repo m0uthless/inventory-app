@@ -28,12 +28,13 @@ export function PoStatusBadge({ status, onDark }: { status: PurchaseOrderStatus;
 }
 
 /** Committente: pastiglia del suo colore di riconoscimento + nome (il colore è un dato, non decorazione). */
-export function Committente({ name, color, sub }: { name: string; color: string; sub?: React.ReactNode }) {
+/** `wrap`: nel dettaglio il nome va a capo invece di uscire dalla sua colonna. */
+export function Committente({ name, color, sub, wrap }: { name: string; color: string; sub?: React.ReactNode; wrap?: boolean }) {
   return (
     <Box sx={{ minWidth: 0, lineHeight: 1.35 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.875, fontWeight: 550, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: color, flex: 'none' }} />
-        {name}
+      <Box sx={{ display: 'flex', alignItems: wrap ? 'baseline' : 'center', gap: 0.875, fontWeight: 550, minWidth: 0, ...(wrap ? { overflowWrap: 'anywhere' } : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }) }}>
+        <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: color, flex: 'none', ...(wrap ? { position: 'relative', top: '-1px' } : {}) }} />
+        <Box component="span" sx={{ minWidth: 0, ...(wrap ? {} : { overflow: 'hidden', textOverflow: 'ellipsis' }) }}>{name}</Box>
       </Box>
       {sub ? <Box sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', pl: 2 }}>{sub}</Box> : null}
     </Box>

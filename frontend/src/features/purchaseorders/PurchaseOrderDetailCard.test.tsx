@@ -33,6 +33,21 @@ const show = (detail: PurchaseOrderDetail = base, extra: { myArea?: number | nul
 }
 
 describe('PurchaseOrderDetailCard', () => {
+  it('la card Importo dice il margine in una frase, la perdita in rosso e chiede i costi se mancano', async () => {
+    show({ ...base, amount: '1800.00', costs_incurred: '600.00' } as PurchaseOrderDetail)
+    expect((await screen.findByTestId('po-margin')).textContent).toMatch(/Margine 1\.200,00\s€ · 67%.*Costi sostenuti 600,00\s€ su 1\.800,00\s€\./)
+  })
+
+  it('costi oltre l’importo: «In perdita di …»', async () => {
+    show({ ...base, amount: '1000.00', costs_incurred: '1250.00' } as PurchaseOrderDetail)
+    expect((await screen.findByTestId('po-margin')).textContent).toMatch(/In perdita di 250,00\s€/)
+  })
+
+  it('senza costi chiede di inserirli', async () => {
+    show({ ...base, costs_incurred: null } as unknown as PurchaseOrderDetail)
+    expect((await screen.findByTestId('po-margin')).textContent).toMatch(/Margine da calcolare.*Inserisci i costi sostenuti/)
+  })
+
   it("l'attività recente racconta richiesta e rapportino in italiano", async () => {
     const ev = (id: number, changes: PoEvent['changes']): PoEvent => ({ id, created_at: '2026-11-24T10:00:00Z', action: 'update', actor_username: 'anna', changes })
     show(base, { events: [

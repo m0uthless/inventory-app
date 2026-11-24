@@ -271,24 +271,38 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
               <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'archie.neutralBg', borderRadius: '5px', px: 0.875, py: '1px' }}><CampoIcon name="lock" size={11} />Bloccato dopo l'invio</Box>
             </Tooltip>
           ) : undefined}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.25, flexWrap: 'wrap', mb: 1.25 }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.25, flexWrap: 'wrap', mb: 1 }}>
               <Typography component="b" sx={{ fontSize: 22, fontWeight: 650, letterSpacing: '-0.015em', fontVariantNumeric: 'tabular-nums' }}>{formatEuro(amount)}</Typography>
               <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>
                 {d.amount_mode === 'giornate' && d.days && d.daily_rate ? `${fmtNumber(Number(d.days))} giornate × ${formatEuro(d.daily_rate)}` : 'valore fisso'}
               </Typography>
             </Box>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', '& > div + div': { borderLeft: '1px solid', borderColor: 'divider' } }}>
-              {[
-                ['Costi sostenuti', costs != null ? formatEuro(costs) : '—', null],
-                ['Margine', margin != null ? formatEuro(margin) : '—', margin == null ? null : margin >= 0 ? 'success.main' : 'error.main'],
-                ['Margine %', margin != null && amount ? `${Math.round((margin / amount) * 100)}%` : '—', null],
-              ].map(([l, x, c]) => (
-                <Box key={l as string} sx={{ px: 1.5, py: 1 }}>
-                  <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{l}</Typography>
-                  <Typography sx={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: (c as string) || 'text.primary' }}>{x}</Typography>
-                </Box>
-              ))}
-            </Box>
+            {(() => {
+              // Come la card «Periodo» dei Contratti: barra dei costi sull'importo e una frase sul margine.
+              const spent = costs != null && amount > 0 ? Math.min(costs / amount, 1) : 0
+              const loss = margin != null && margin < 0
+              const pct = margin != null && amount ? Math.round((margin / amount) * 100) : null
+              return (
+                <>
+                  <Box aria-hidden sx={{ position: 'relative', height: 18, display: 'flex', alignItems: 'center' }}>
+                    <Box sx={{ position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 6, bgcolor: 'archie.neutralBg' }} />
+                    {spent > 0 ? <Box sx={{ position: 'absolute', left: 0, width: `${spent * 100}%`, height: 6, borderRadius: 6, bgcolor: loss ? 'error.main' : 'primary.main', opacity: 0.9 }} /> : null}
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: 0.5, fontSize: 11.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+                    <span>{costs != null ? `costi ${formatEuro(costs)}` : 'costi —'}</span>
+                    <span>importo {formatEuro(amount)}</span>
+                  </Box>
+                  <Box data-testid="po-margin" sx={{ mt: 1.5, p: '9px 12px', borderRadius: '8px', bgcolor: loss ? 'error.light' : 'archie.neutralBg' }}>
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: loss ? 'error.main' : 'text.primary' }}>
+                      {margin == null ? 'Margine da calcolare' : loss ? `In perdita di ${formatEuro(-margin)}` : `Margine ${formatEuro(margin)}${pct != null ? ` · ${pct}%` : ''}`}
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
+                      {costs == null ? 'Inserisci i costi sostenuti per vedere il margine.' : `Costi sostenuti ${formatEuro(costs)} su ${formatEuro(amount)}.`}
+                    </Typography>
+                  </Box>
+                </>
+              )
+            })()}
           </RecordSection>
 
           <PoReportPanel detail={d} editable={editable} onChanged={p.onReportChanged} />
@@ -371,7 +385,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
                   ))}
                 </Menu>
               </Box>
-              <RecordValue label="Committente"><Committente name={d.client_name} color={p.committenteColor} /></RecordValue>
+              <RecordValue label="Committente"><Committente name={d.client_name} color={p.committenteColor} wrap /></RecordValue>
               <RecordValue label="Cliente">{cust || null}</RecordValue>
               {editing && p.areas?.length ? <RecordSelect label="Area" value={draft.area} onChange={set('area')} dirty={isDirty('area')} options={[{ value: '', label: 'Senza area' }, ...p.areas.map((a) => ({ value: String(a.id), label: a.label }))]} />
                 : <RecordValue label="Area">{d.area_label || null}</RecordValue>}
