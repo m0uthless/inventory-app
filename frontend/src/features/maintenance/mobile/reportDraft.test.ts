@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TodoRow } from '../../../pages/maintenanceTypes'
 import { todayIso } from '../mtModel'
 import {
-  clearDraft, computeHours, draftKey, lastChoices, loadDraft, newDraft, rememberChoices, saveDraft, toPayload,
+  clearDraft, computeHours, draftKey, lastChoices, loadDraft, newDraft, newPoDraft, poDraftErrors, poDraftKey, rememberChoices, saveDraft, toPayload, toPoPayload,
+  type PoRequest,
 } from './reportDraft'
 
 const ROW: TodoRow = {
@@ -102,5 +103,41 @@ describe('reportDraft', () => {
     expect(p).not.toHaveProperty('inventory')
     expect(p).toMatchObject({ device: 40, request_date: null, start_time: null, end_time: null, place_other: 'Magazzino' })
     expect(toPayload({ ...d, place: 'on_site' }, 'a', 'b').place_other).toBe('')
+  })
+})
+
+describe('rapportino di un PO', () => {
+  const REQ: PoRequest = {
+    id: 5, po_number: 'PO-2026-17', customer_name: 'AUSL Bologna', customer_address: 'Via Roma 1', description: 'Monitor guasto',
+    requested_at: '2026-11-22T09:30:00+01:00', requested_by_name: 'Anna Verdi', kind: 'extra', assets: [{ label: 'PACS-01' }],
+  }
+  beforeEach(() => localStorage.clear())
+
+  it('chiave della bozza separata da quella delle scadenze', () => {
+    expect(poDraftKey(5)).toBe('archie.mreport.po.5')
+    expect(poDraftKey(5)).not.toBe(draftKey(5, 'inventory', 5))
+  })
+
+  it('precompila dalla richiesta: extra = fuori garanzia, ordinario = contratto', () => {
+    const d = newPoDraft(REQ, 'biotron')
+    expect(d).toMatchObject({
+      request_text: 'Monitor guasto', request_date: '2026-11-22', intervention_type: 'out_of_warranty', place: 'on_site',
+      company: 'biotron', device_text: '', performed_at: todayIso(),
+    })
+    expect(newPoDraft({ ...REQ, kind: 'ordinario' }, null).intervention_type).toBe('contract')
+  })
+
+  it('«Apparecchio» obbligatorio, il tecnico no', () => {
+    const d = newPoDraft(REQ, 'biotron')
+    expect(poDraftErrors(d).device_text).toBeTruthy()
+    expect(poDraftErrors(d).tech).toBeUndefined()
+    expect(poDraftErrors({ ...d, device_text: ' PACS-01 ' }).device_text).toBeUndefined()
+  })
+
+  it('toPoPayload: device_text, niente plan/inventory/device/result/tech', () => {
+    const d = { ...newPoDraft(REQ, 'biotron'), device_text: ' PACS-01 ', work_done: 'Fatto', customer_signer_name: 'Mario' }
+    const p = toPoPayload(d, 'T', 'C')
+    expect(p).toMatchObject({ client_uuid: d.client_uuid, device_text: 'PACS-01', company: 'biotron', tech_signature: 'T', customer_signature: 'C', performed_at: todayIso() })
+    for (const k of ['plan', 'inventory', 'device', 'result', 'tech']) expect(p).not.toHaveProperty(k)
   })
 })

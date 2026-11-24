@@ -1,10 +1,10 @@
 import * as React from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Alert, Box, Button, CircularProgress, IconButton, LinearProgress, Typography } from '@mui/material'
-import ArrowBackIcon from '@mui/icons-material/ArrowBack'
+import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
 
 import { api } from '@shared/api/client'
-import { apiErrorToMessage, getApiErrorFieldErrors } from '@shared/api/error'
+import { apiErrorToMessage } from '@shared/api/error'
+import { useAuth } from '../../auth/AuthProvider'
 import { fetchAll } from '../../api/fetchAll'
 import SignaturePad from '../../features/maintenance/mobile/SignaturePad'
 import {
@@ -19,11 +19,13 @@ import StepPlace from '../../features/maintenance/mobile/steps/StepPlace'
 import StepSummary, { type EditableStep, type Signatures } from '../../features/maintenance/mobile/steps/StepSummary'
 import { rowName } from '../../features/maintenance/mtModel'
 import type { MtTarget, TodoRow } from '../maintenanceTypes'
+import PoReportFlow from './PoReportFlow'
+import { sendErrorOf, type SendError } from './mobileErrors'
+import { Shell } from './mobileShell'
 
 type Step = EditableStep | 'summary' | 'done'
 type Tech = { id: number; full_name: string }
 type Saved = { id: number; already?: boolean; report?: { company: Company; company_label?: string; number: number } | null }
-type SendError = { kind: 'network' } | { kind: 'fields'; lines: string[] } | { kind: 'other'; message: string }
 
 const ORDER: Step[] = ['company', 'intervention', 'work', 'place', 'summary']
 /** Campi della bozza controllati prima di lasciare ciascun passo. */
@@ -33,32 +35,11 @@ const STEP_FIELDS: Partial<Record<Step, (keyof ReportDraft)[]>> = {
   work: ['work_done'],
   place: ['place_other', 'km'],
 }
-/** Nomi dei campi del server, per gli errori di validazione sul riepilogo. */
-const FIELD_LABEL: Record<string, string> = {
-  plan: 'Piano', inventory: 'Inventario', device: 'Device', performed_at: "Data dell'intervento", result: 'Esito', tech: 'Tecnico',
-  company: 'Intestazione', intervention_type: 'Tipo di intervento', request_text: 'Richiesta', request_date: 'Data richiesta',
-  work_done: 'Lavoro eseguito', instruments: 'Strumenti', spare_parts: 'Ricambi', place: 'Luogo', place_other: 'Luogo',
-  start_time: 'Inizio lavoro', end_time: 'Fine lavoro', hours_text: 'Ore', km: 'Km', customer_signer_name: 'Nome di chi firma',
-  tech_signature: 'Firma del tecnico', customer_signature: 'Firma del cliente', client_uuid: 'Rapportino',
-}
-
 function firstIncompleteStep(d: ReportDraft): Step | undefined {
   const errors = draftErrors(d)
   return ORDER.find((s) => (STEP_FIELDS[s] ?? []).some((f) => errors[f]))
 }
 const isIncomplete = (d: ReportDraft) => firstIncompleteStep(d) !== undefined
-
-function sendErrorOf(e: unknown): SendError {
-  const status = (e as { response?: { status?: number } })?.response?.status
-  if (!status) return { kind: 'network' }
-  if (status === 400) {
-    const fields = Object.entries(getApiErrorFieldErrors(e)).filter(([k]) => k !== '_error')
-    if (fields.length) {
-      return { kind: 'fields', lines: fields.map(([k, v]) => (k === 'non_field_errors' ? v : `${FIELD_LABEL[k.split('.')[0]] ?? k}: ${v}`)) }
-    }
-  }
-  return { kind: 'other', message: apiErrorToMessage(e) }
-}
 
 /**
  * Rapportino firmato dal telefono (spec 2026-11-23), fuori dal layout dell'app:
@@ -66,7 +47,9 @@ function sendErrorOf(e: unknown): SendError {
  * riepilogo con le due firme → invio. La bozza resta nel telefono finché non si invia.
  */
 export default function MaintenanceReportMobile() {
-  const { planId, target, targetId } = useParams<{ planId?: string; target?: string; targetId?: string }>()
+  const { planId, target, targetId, requestId } = useParams<{ planId?: string; target?: string; targetId?: string; requestId?: string }>()
+  // `/m/rapportino/po/:requestId`: rapportino di un PO, flusso a parte (nessun permesso di manutenzione).
+  if (requestId) return <PoReportFlow key={requestId} requestId={requestId} />
   // Le due rotte rendono lo stesso albero: la chiave riparte da zero a ogni scadenza.
   return <ReportFlow key={`${planId}.${target}.${targetId}`} planId={planId} target={target} targetId={targetId} />
 }
@@ -74,6 +57,10 @@ export default function MaintenanceReportMobile() {
 function ReportFlow({ planId, target, targetId }: { planId?: string; target?: string; targetId?: string }) {
   const nav = useNavigate()
   const loc = useLocation()
+  const { hasPerm } = useAuth()
+  // Senza i permessi di manutenzione la pagina mostra solo «Richieste per te».
+  const canMaintenance = hasPerm('maintenance.add_maintenanceevent')
+  const [requestsFailed, setRequestsFailed] = React.useState(false)
   const picked = (loc.state as { row?: TodoRow } | null)?.row
   const tgt: MtTarget | null = target === 'inventory' || target === 'device' ? target : null
   const key = planId && tgt && targetId ? draftKey(planId, tgt, targetId) : null
@@ -143,9 +130,20 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
   }, [draft, techs, update])
 
   if (!key) {
+    // Solo richieste, e la chiamata fallisce (modulo spento, nessun accesso): come un permesso mancante.
+    if (!canMaintenance && requestsFailed) {
+      return (
+        <Box sx={{ p: 3 }}>
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>403 — Non autorizzato</Typography>
+          <Typography variant="body2" sx={{ opacity: 0.7 }}>Non hai i permessi per accedere a questa pagina.</Typography>
+        </Box>
+      )
+    }
     return (
-      <Shell title="Rapportino" onBack={() => nav('/maintenance')} backLabel="Torna ad Archie">
-        <StepPick onPick={(r) => nav(`/m/rapportino/${r.plan_id}/${r.target}/${r.target === 'device' ? r.device_id : r.inventory_id}`, { state: { row: r } })} />
+      <Shell title="Rapportino" onBack={() => nav(canMaintenance ? '/maintenance' : '/')} backLabel="Torna ad Archie">
+        <StepPick todo={canMaintenance} onRequestsState={(s) => setRequestsFailed(s === 'failed')}
+          onPickRequest={(r) => nav(`/m/rapportino/po/${r.id}`)}
+          onPick={(r) => nav(`/m/rapportino/${r.plan_id}/${r.target}/${r.target === 'device' ? r.device_id : r.inventory_id}`, { state: { row: r } })} />
       </Shell>
     )
   }
@@ -270,37 +268,5 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
         />
       ) : null}
     </Shell>
-  )
-}
-
-/** Cornice della pagina: barra in alto, una colonna stretta, pulsanti in basso sempre a portata di pollice. */
-function Shell({ title, subtitle, progress, onBack, backLabel, footer, children }: {
-  title: string
-  subtitle?: string
-  progress?: number
-  onBack?: () => void
-  backLabel?: string
-  footer?: React.ReactNode
-  children: React.ReactNode
-}) {
-  return (
-    <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default', color: 'text.primary', display: 'flex', flexDirection: 'column' }}>
-      <Box component="header" sx={{ position: 'sticky', top: 0, zIndex: 2, bgcolor: 'background.paper', borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Box sx={{ maxWidth: 560, mx: 'auto', display: 'flex', alignItems: 'center', gap: 0.5, px: 0.5, minHeight: 56 }}>
-          {onBack ? <IconButton aria-label={backLabel ?? 'Indietro'} onClick={onBack} sx={{ width: 48, height: 48 }}><ArrowBackIcon /></IconButton> : <Box sx={{ width: 12 }} />}
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography component="h1" sx={{ fontSize: 16, fontWeight: 650, lineHeight: 1.2 }}>{title}</Typography>
-            {subtitle ? <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }} noWrap>{subtitle}</Typography> : null}
-          </Box>
-        </Box>
-        {progress != null ? <LinearProgress variant="determinate" value={progress * 100} aria-label="Avanzamento" sx={{ height: 3 }} /> : null}
-      </Box>
-      <Box component="main" sx={{ flex: 1, width: '100%', maxWidth: 560, mx: 'auto', px: 2, pt: 2.5, pb: 3 }}>{children}</Box>
-      {footer ? (
-        <Box sx={{ position: 'sticky', bottom: 0, zIndex: 2, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', pb: 'env(safe-area-inset-bottom)' }}>
-          <Box sx={{ maxWidth: 560, mx: 'auto', display: 'flex', gap: 1, p: '10px 16px' }}>{footer}</Box>
-        </Box>
-      ) : null}
-    </Box>
   )
 }

@@ -85,7 +85,7 @@ describe('MaintenanceReportMobile', () => {
     localStorage.clear()
     api.get.mockReset(); api.post.mockReset()
     api.get.mockImplementation((url: string, cfg?: { params?: { due?: string } }) =>
-      Promise.resolve({ data: url === '/techs/' ? TECHS : cfg?.params?.due === 'next30' ? [] : [ROW] }))
+      Promise.resolve({ data: url === '/po-report-requests/mine/' ? [] : url === '/techs/' ? TECHS : cfg?.params?.due === 'next30' ? [] : [ROW] }))
     setAuth()
   })
 
@@ -96,14 +96,16 @@ describe('MaintenanceReportMobile', () => {
   })
 
   it('senza il permesso di registrare rapportini non si entra', async () => {
+    // Senza permessi di manutenzione la pagina chiede solo le richieste del PO: se non c'è accesso, 403.
     setAuth({ hasPerm: (p: string) => p === 'core.access_archie' })
+    api.get.mockRejectedValue(new Error('404'))
     show('/m/rapportino')
     expect(await screen.findByText(/403/)).toBeInTheDocument()
-    expect(api.get).not.toHaveBeenCalled()
+    expect(api.get).not.toHaveBeenCalledWith('/maintenance-plans/todo/', expect.anything())
   })
 
   it('modulo Manutenzione spento: 404', async () => {
-    setAuth({ me: { id: 1, is_superuser: false, disabled_modules: ['maintenance'] } })
+    setAuth({ me: { id: 1, is_superuser: false, disabled_modules: ['maintenance', 'purchase_orders'] } })
     show('/m/rapportino')
     expect(await screen.findByText('Questa pagina non esiste')).toBeInTheDocument()
   })

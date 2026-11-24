@@ -4,7 +4,7 @@ import { Box, Button, Typography } from '@mui/material'
 import type { TodoRow } from '../../../../pages/maintenanceTypes'
 import { dShort } from '../../../contracts/contractModel'
 import { rowName, rowSub } from '../../mtModel'
-import { COMPANY_LABEL, INTERVENTION_LABEL, PLACE_LABEL, type ReportDraft } from '../reportDraft'
+import { COMPANY_LABEL, INTERVENTION_LABEL, PLACE_LABEL, type PoRequest, type ReportDraft } from '../reportDraft'
 import { Field, StepTitle } from './parts'
 
 export type EditableStep = 'company' | 'intervention' | 'work' | 'place'
@@ -42,10 +42,12 @@ function SignatureBox({ label, image, onSign, disabled }: { label: string; image
 }
 
 /** Passo 6 · Riepilogo: anteprima a testo di ciò che si firma, poi le due firme e il nome di chi firma. */
-export default function StepSummary({ d, row, techName, sigs, onSign, onSignerName, onEdit, nameError }: {
-  d: ReportDraft
-  row: TodoRow
-  techName: string
+export default function StepSummary({ d, row, po, techName, sigs, onSign, onSignerName, onEdit, nameError }: {
+  d: ReportDraft & { device_text?: string }
+  row?: TodoRow
+  /** Rapportino di un PO: cliente e apparecchio dalla richiesta, niente esito né tecnico. */
+  po?: PoRequest
+  techName?: string
   sigs: Signatures
   onSign: (who: 'tech' | 'customer') => void
   onSignerName: (v: string) => void
@@ -59,15 +61,25 @@ export default function StepSummary({ d, row, techName, sigs, onSign, onSignerNa
       <StepTitle hint="Controlla: dopo le firme il rapportino non si modifica più.">Riepilogo</StepTitle>
       <Section title="Intestazione" onEdit={() => onEdit('company')}><p>{d.company ? COMPANY_LABEL[d.company] : '—'}</p></Section>
       <Section title="Cliente e apparecchio">
-        <p><b>{row.customer_name}</b>{row.site_name ? ` · ${row.site_name}` : ''}</p>
-        <p>{[rowName(row), rowSub(row)].filter(Boolean).join(' · ')}</p>
+        {po ? (
+          <>
+            <p><b>{po.customer_name}</b>{po.customer_address ? ` · ${po.customer_address}` : ''}</p>
+            <p>{d.device_text}</p>
+            <p>PO {po.po_number}</p>
+          </>
+        ) : row ? (
+          <>
+            <p><b>{row.customer_name}</b>{row.site_name ? ` · ${row.site_name}` : ''}</p>
+            <p>{[rowName(row), rowSub(row)].filter(Boolean).join(' · ')}</p>
+          </>
+        ) : null}
       </Section>
       <Section title="Intervento" onEdit={() => onEdit('intervention')}>
         <Line k="Tipo" v={INTERVENTION_LABEL[d.intervention_type]} />
         <Line k="Richiesta" v={<Box component="span" sx={{ whiteSpace: 'pre-wrap' }}>{d.request_text}</Box>} />
         <Line k="Data richiesta" v={d.request_date ? dShort(d.request_date) : ''} />
-        <Line k="Esito" v={RESULT_LABEL[d.result]} />
-        <Line k="Tecnico" v={techName} />
+        {po ? null : <Line k="Esito" v={RESULT_LABEL[d.result]} />}
+        {po ? null : <Line k="Tecnico" v={techName} />}
         <Line k="Data" v={dShort(d.performed_at)} />
       </Section>
       <Section title="Lavoro" onEdit={() => onEdit('work')}>

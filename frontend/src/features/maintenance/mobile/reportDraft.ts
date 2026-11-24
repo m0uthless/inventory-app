@@ -195,3 +195,67 @@ export function draftErrors(d: ReportDraft): DraftErrors {
   if (d.km != null && (!Number.isInteger(d.km) || d.km < 0 || d.km > 100_000)) e.km = 'Km non validi.'
   return e
 }
+
+// ---- Rapportino di un PO (spec 2026-11-24): stessa bozza, senza scadenza/esito/tecnico, con «Apparecchio» ----
+
+/** La richiesta di rapporto come la dà `GET /po-report-requests/<id>/`. */
+export type PoRequest = {
+  id: number
+  po_number: string
+  customer_name: string
+  customer_address?: string
+  description: string
+  requested_at: string
+  requested_by_name: string
+  kind: 'ordinario' | 'extra'
+  assets: { label: string }[]
+}
+
+/** Bozza di un PO: i campi della scadenza (plan, esito, tecnico) restano ai predefiniti e non si inviano. */
+export type PoReportDraft = ReportDraft & { device_text: string }
+
+export const poDraftKey = (requestId: number | string) => `${PREFIX}po.${requestId}`
+
+export function newPoDraft(req: PoRequest, lastCompany: Company | null): PoReportDraft {
+  return {
+    client_uuid: uuid(),
+    plan: 0,
+    due_date: '',
+    inventory: null,
+    device: null,
+    performed_at: todayIso(),
+    result: 'ok',
+    tech: null,
+    company: lastCompany,
+    intervention_type: req.kind === 'extra' ? 'out_of_warranty' : 'contract',
+    request_text: req.description,
+    request_date: req.requested_at.slice(0, 10),
+    work_done: '',
+    instruments: [],
+    spare_parts: [],
+    place: 'on_site',
+    place_other: '',
+    start_time: '',
+    end_time: '',
+    hours_text: '',
+    km: null,
+    customer_signer_name: '',
+    device_text: '',
+  }
+}
+
+/** Corpo di `POST /po-report-requests/<id>/signed-report/`: niente piano, scadenza, esito né tecnico. */
+export function toPoPayload(d: PoReportDraft, techSignature: string, customerSignature: string) {
+  const base: Record<string, unknown> = toPayload(d, techSignature, customerSignature)
+  for (const k of ['plan', 'inventory', 'device', 'result', 'tech']) delete base[k]
+  return { ...base, device_text: d.device_text.trim() }
+}
+
+export type PoDraftErrors = Partial<Record<keyof PoReportDraft, string>>
+
+/** Errori della bozza di un PO: come la manutenzione, ma «Apparecchio» al posto del tecnico. */
+export function poDraftErrors(d: PoReportDraft): PoDraftErrors {
+  const e: PoDraftErrors = { ...draftErrors({ ...d, tech: 1, result: 'ok' }) }
+  if (!d.device_text.trim()) e.device_text = "Indica l'apparecchio."
+  return e
+}
