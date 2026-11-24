@@ -57,7 +57,7 @@ MODULES: tuple[Module, ...] = (
     Module("contracts", "Contratti", ("contracts", "sellers"), notification_types=("contract_renewal",)),
     Module(
         "purchase_orders", "Purchase Order", ("purchase-order-entries",),
-        notification_types=("po_report_request", "po_report_done"),
+        notification_types=("po_report_request", "po_report_signed"),
     ),
     Module(
         "expenses",

@@ -268,5 +268,5 @@ def test_service_mark_done():
     req.refresh_from_db()
     assert req.status == "done" and req.report == rep and req.done_at
     assert not Notification.objects.filter(recipient=tech, notification_type="po_report_request").exists()
-    n = Notification.objects.get(recipient=c.user, notification_type="po_report_done")
+    n = Notification.objects.get(recipient=c.user, notification_type="po_report_signed")
     assert n.link == f"/purchase-orders?apri={po.id}"

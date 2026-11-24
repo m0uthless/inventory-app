@@ -135,7 +135,7 @@ def mark_done(req: PurchaseOrderReportRequest, report) -> None:
     if req.requested_by_id:
         Notification.objects.update_or_create(
             recipient_id=req.requested_by_id,
-            notification_type=NotificationType.PO_REPORT_DONE,
+            notification_type=NotificationType.PO_REPORT_SIGNED,
             source_key=str(req.id),
             defaults={
                 "title": "Rapporto d'intervento firmato",

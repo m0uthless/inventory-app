@@ -4,7 +4,7 @@ from datetime import date, datetime, time
 
 from decimal import Decimal
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, Min, Prefetch, Q, Sum
 from django.db.models.functions import ExtractMonth
 from django.utils import timezone
@@ -432,15 +432,17 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
     def perform_update(self, serializer):
         self._check_area(serializer.instance)
         before = serializer.instance.followed_by_id
-        super().perform_update(serializer)
-        entry = serializer.instance
-        if entry.followed_by_id != before:
-            report_requests.reassign_open_request(entry)
+        with transaction.atomic():
+            super().perform_update(serializer)
+            entry = serializer.instance
+            if entry.followed_by_id != before:
+                report_requests.reassign_open_request(entry)
 
     def perform_destroy(self, instance):
         self._check_area(instance)
-        super().perform_destroy(instance)
-        report_requests.cancel_open_request(instance)
+        with transaction.atomic():
+            super().perform_destroy(instance)
+            report_requests.cancel_open_request(instance)
 
     @action(detail=True, methods=["post"], permission_classes=[CanRestoreModelPermission])
     def restore(self, request, pk=None):
@@ -803,7 +805,11 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
         if rep is None:
             return Response({"detail": "Nessun rapportino nel Cestino."}, status=status.HTTP_404_NOT_FOUND)
         rep.deleted_at = None
-        rep.save(update_fields=["deleted_at", "updated_at"])
+        try:
+            with transaction.atomic():
+                rep.save(update_fields=["deleted_at", "updated_at"])
+        except IntegrityError:
+            return Response({"detail": "Il PO ha già un altro rapportino firmato."}, status=status.HTTP_409_CONFLICT)
         log_event(
             actor=request.user, action="update", instance=obj,
             changes={"signed_report": {"from": "nel Cestino", "to": f"{rep.get_company_display()} n. {rep.number}"}},
