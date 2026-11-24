@@ -3,7 +3,7 @@ import { ThemeProvider } from '@mui/material/styles'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import PurchaseOrderDetailCard from './PurchaseOrderDetailCard'
+import PurchaseOrderDetailCard, { type PoEvent } from './PurchaseOrderDetailCard'
 import { THEME_REGISTRY } from '../../theme/themeRegistry'
 import type { PurchaseOrderDetail } from './types'
 
@@ -20,7 +20,7 @@ const base = {
 } as unknown as PurchaseOrderDetail
 
 const AREAS = [{ id: 3, label: 'Radiologia' }, { id: 4, label: 'Cardiologia' }]
-const show = (detail: PurchaseOrderDetail = base, extra: { myArea?: number | null; isSuperuser?: boolean } = {}) => {
+const show = (detail: PurchaseOrderDetail = base, extra: { myArea?: number | null; isSuperuser?: boolean; events?: PoEvent[] } = {}) => {
   const onReportChanged = vi.fn()
   const onPatch = vi.fn().mockResolvedValue(undefined)
   const onAdvance = vi.fn()
@@ -33,6 +33,22 @@ const show = (detail: PurchaseOrderDetail = base, extra: { myArea?: number | nul
 }
 
 describe('PurchaseOrderDetailCard', () => {
+  it("l'attività recente racconta richiesta e rapportino in italiano", async () => {
+    const ev = (id: number, changes: PoEvent['changes']): PoEvent => ({ id, created_at: '2026-11-24T10:00:00Z', action: 'update', actor_username: 'anna', changes })
+    show(base, { events: [
+      ev(1, { report_request: { from: null, to: 'richiesto a Mario Rossi' } }),
+      ev(2, { report_request: { from: 'richiesta aperta', to: 'annullata' } }),
+      ev(3, { signed_report: { from: 'Biotron S.p.A. n. 6', to: 'nel Cestino' } }),
+      ev(4, { signed_report: { from: 'nel Cestino', to: 'Biotron S.p.A. n. 6' } }),
+    ] })
+    expect(await screen.findByText(/ha chiesto il rapporto d'intervento a/)).toBeInTheDocument()
+    expect(screen.getByText('Mario Rossi')).toBeInTheDocument()
+    expect(screen.getByText(/ha annullato la richiesta del rapporto d'intervento/)).toBeInTheDocument()
+    expect(screen.getByText(/ha spostato nel Cestino il rapportino/)).toBeInTheDocument()
+    expect(screen.getByText(/ha ripristinato il rapportino/)).toBeInTheDocument()
+    expect(screen.queryByText(/report_request|signed_report/)).not.toBeInTheDocument()
+  })
+
   it('«Seguito da» si sceglie al volo, e «Lo seguo io» quando non lo segue nessuno', async () => {
     const { onPatch } = show()
     fireEvent.click(await screen.findByRole('button', { name: 'Lo seguo io' }))

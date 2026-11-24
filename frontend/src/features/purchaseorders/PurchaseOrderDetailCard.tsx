@@ -55,6 +55,12 @@ function describePoEvent(e: PoEvent): React.ReactNode {
     else if (k === 'document_removed') txt = <>ha eliminato <b>{String(from ?? '').replace(/^\w+: /, '')}</b></>
     else if (/_document$/.test(k)) txt = <>ha caricato <b>{String(to ?? '')}</b></>
     else if (k === 'description' || k === 'notes' || k === 'followed_by' || k === 'area') txt = <>ha modificato {PO_FIELD[k]}</>
+    else if (k === 'report_request') txt = String(to ?? '').startsWith('richiesto a ')
+      ? <>ha chiesto il rapporto d'intervento a <b>{String(to).slice('richiesto a '.length)}</b></>
+      : <>ha annullato la richiesta del rapporto d'intervento</>
+    else if (k === 'signed_report') txt = to === 'nel Cestino'
+      ? <>ha spostato nel Cestino il rapportino <b>{String(from ?? '')}</b></>
+      : <>ha ripristinato il rapportino <b>{String(to ?? '')}</b></>
     else txt = <>ha cambiato {PO_FIELD[k] ?? k} da <b>{poVal(k, from)}</b> a <b>{poVal(k, to)}</b></>
     return <React.Fragment key={k}>{i ? '; ' : ''}{txt}</React.Fragment>
   })
