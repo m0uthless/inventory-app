@@ -17,8 +17,7 @@ import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMe
 import { useMtTarget } from '../features/maintenance/mtTarget'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { useOwnPageHeader } from '../layout/PageHeaderContext'
-import { CampoIcon } from '../ui/campo'
+import { CampoIcon, PageHead, ScopeSwitch } from '../ui/campo'
 import { resolveItalianProvince } from '../data/italianProvinces'
 import type { RegionId } from '../data/italianRegions'
 import VpnModal from '../features/customers/VpnModal'
@@ -66,7 +65,6 @@ const cntSx = { fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor:
 // ─── Pagina ──────────────────────────────────────────────────────────────────
 
 export default function SiteRepository() {
-  useOwnPageHeader()
   const { hasPerm } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
@@ -413,45 +411,40 @@ export default function SiteRepository() {
     <><b>{totals.customers}</b> clienti · <b>{totals.sites}</b> siti · <b>{totals.assets}</b> asset in <b>{totals.provinces}</b> province</>
   )
   const unit = dev ? 'device' : 'asset'
-  const segSx = (on: boolean) => ({ height: 28, px: 1.25, gap: 0.75, borderRadius: '6px', fontSize: 12.5, fontWeight: on ? 600 : 400, color: on ? 'text.primary' : 'text.secondary', bgcolor: on ? 'background.paper' : 'transparent', '&.Mui-focusVisible': { boxShadow: (t: import('@mui/material/styles').Theme) => t.palette.archie.focusRing } })
+  // Ricerca del Repository sopra i risultati (anteprima th-base, «ricerca nella colonna»): nel verde
+  // della selezione, con HCIS/MI come prefisso, così non si confonde con la ricerca globale in alto.
+  const searchInput = (
+    <Box component="label" sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, pl: canViewDevices ? 1.5 : 0.75, color: 'primary.main', cursor: 'text' }}>
+      <CampoIcon name="search" size={16} />
+      <InputBase inputRef={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)}
+        placeholder={dev ? `Cerca in ${TARGET_LABEL.device}: seriale, modello, reparto, cliente o sito` : `Cerca in ${TARGET_LABEL.inventory}: hostname, IP, K-Number, seriale, cliente o sito`}
+        inputProps={{ 'aria-label': 'Cerca nel repository' }} sx={{ flex: 1, fontSize: 13, color: 'text.primary', '& input::placeholder': { color: 'text.secondary', opacity: 1 } }}
+        onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); (e.target as HTMLInputElement).blur() } }} />
+      <Box component="kbd" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, fontWeight: 650, color: 'primary.main' }}>/</Box>
+    </Box>
+  )
+  const searchBar = (
+    <ScopeSwitch<RepoMode> label="Cosa mostrare" value={mode} onChange={setMode}
+      options={canViewDevices ? [{ key: 'it', label: TARGET_LABEL.inventory, icon: 'server' }, { key: 'dev', label: TARGET_LABEL.device, icon: 'activity' }] : []}>
+      {searchInput}
+    </ScopeSwitch>
+  )
 
   return (
     <Box sx={{ pb: 2 }}>
-      {/* Testata: titolo e conteggi, ricerca sulla stessa riga */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, mb: 2, flexWrap: 'wrap' }}>
-        <Box sx={{ display: 'grid', gap: '2px', flex: 'none' }}>
-          <Typography variant="h4" component="h1">Site Repository</Typography>
-          <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary', minHeight: 18, '& b': { color: 'text.primary', fontWeight: 600, fontVariantNumeric: 'tabular-nums' } }}>{meta}</Typography>
-        </Box>
-        {canViewDevices ? (
-          <Box role="group" aria-label="Cosa mostrare" sx={{ display: 'inline-flex', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'archie.surface2', flex: 'none' }}>
-            {([['it', TARGET_LABEL.inventory, 'server'], ['dev', TARGET_LABEL.device, 'activity']] as const).map(([k, l, icon]) => (
-              <ButtonBase key={k} aria-pressed={mode === k} onClick={() => { if (mode !== k) setMode(k) }} sx={segSx(mode === k)}><CampoIcon name={icon} size={15} />{l}</ButtonBase>
-            ))}
-          </Box>
-        ) : null}
-        <Box component="label" sx={{
-          flex: '1 1 360px', maxWidth: 560, ml: { md: 1 }, display: 'flex', alignItems: 'center', gap: 1, height: 38, px: 1.25,
-          border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '8px', bgcolor: 'background.paper', color: 'text.secondary',
-          '&:focus-within': { borderColor: 'primary.main', boxShadow: (t) => t.palette.archie.focusRing },
-        }}>
-          <CampoIcon name="search" size={16} />
-          <InputBase inputRef={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={dev ? 'Cerca seriale, modello, reparto, cliente o sito' : 'Cerca hostname, IP, K-Number, seriale, cliente o sito'}
-            inputProps={{ 'aria-label': 'Cerca nel repository' }} sx={{ flex: 1, fontSize: 13, '& input::placeholder': { color: 'text.disabled', opacity: 1 } }}
-            onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); (e.target as HTMLInputElement).blur() } }} />
-          <Box component="kbd" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, px: 0.625, borderRadius: '4px', border: '1px solid', borderColor: 'divider', color: 'text.disabled' }}>/</Box>
-        </Box>
-      </Box>
+      <PageHead title="Site Repository" />
 
-      {searching && dev ? (
-        <DeviceSearchResults q={q.trim()} devices={devices} vendor={vendor} vendorColor={vendorColor} onOpen={openDevice} onClear={() => setQ('')} />
-      ) : searching ? (
-        <SearchResults q={q.trim()} found={found} customers={customers ?? []} selectedId={selectedId}
-          onOpenAsset={openAsset} onReveal={reveal} onClear={() => setQ('')} onAssetMenu={openMenu('asset')} />
-      ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0,1fr)' }, gap: 1.5, alignItems: 'start' }}>
+        <Box sx={{
+          display: 'grid', gap: 1.5, alignItems: 'start',
+          gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0,1fr)' },
+          gridTemplateAreas: { xs: '"search" "map" "list"', lg: '"map search" "map list"' },
+          gridTemplateRows: { lg: 'auto 1fr' },
+        }}>
+          {/* Destra in alto: la ricerca del Repository; resta montata mentre si scrive */}
+          <Box sx={{ gridArea: 'search', display: 'flex', minWidth: 0 }}>{searchBar}</Box>
+
           {/* Sinistra: cartina e sistemi con issue aperte */}
-          <Box component="aside" sx={{ ...panelSx, p: 1.5, display: 'grid', gap: 1.25, position: { lg: 'sticky' }, top: { lg: 0 } }}>
+          <Box component="aside" sx={{ ...panelSx, gridArea: 'map', p: 1.5, display: 'grid', gap: 1.25, position: { lg: 'sticky' }, top: { lg: 0 } }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 28, fontSize: 13 }}>
               {region ? (
                 <>
@@ -462,6 +455,7 @@ export default function SiteRepository() {
                 </>
               ) : <><b>Italia</b><Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>scegli una regione</Typography></>}
             </Box>
+            {meta ? <Typography component="span" sx={{ mt: -1, fontSize: 12, color: 'text.secondary', '& b': { color: 'text.primary', fontWeight: 600, fontVariantNumeric: 'tabular-nums' } }}>{meta}</Typography> : null}
             <Box sx={{ px: 1, py: 0.5, borderRadius: '8px', bgcolor: 'archie.surface2' }}>
               {customers ? <RepoMap counts={assetCounts} region={region} selectedProvince={mapProv} onRegion={(r) => { setRegion(r); setMapProv(null) }} onProvince={pickProvince} />
                 : <Skeleton variant="rounded" height={300} />}
@@ -506,12 +500,18 @@ export default function SiteRepository() {
             </Box>}
           </Box>
 
-          {/* Destra: province in ordine alfabetico, si aprono sul posto */}
-          <Box sx={{ display: 'grid', gap: 1.25, minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2, px: '2px', pt: 0.5, flexWrap: 'wrap' }}>
-              <Box>
-                <Typography component="h2" sx={{ fontSize: 18, fontWeight: 650, letterSpacing: '-.01em' }}>{groupBy === 'city' ? (region ? `Città · ${REGION_NAME[region]}` : 'Tutte le città') : region ? `Province · ${REGION_NAME[region]}` : 'Tutte le province'}</Typography>
-                <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{list.filter(Boolean).length} {groupBy === 'city' ? 'città' : 'province'} con {dev ? 'device seguiti' : 'clienti'}, in ordine alfabetico · clic per vedere i clienti</Typography>
+          {/* Destra: risultati della ricerca, oppure province in ordine alfabetico che si aprono sul posto */}
+          {searching && dev ? (
+            <Box sx={{ gridArea: 'list', minWidth: 0 }}><DeviceSearchResults q={q.trim()} devices={devices} vendor={vendor} vendorColor={vendorColor} onOpen={openDevice} onClear={() => setQ('')} /></Box>
+          ) : searching ? (
+            <Box sx={{ gridArea: 'list', minWidth: 0 }}><SearchResults q={q.trim()} found={found} customers={customers ?? []} selectedId={selectedId}
+              onOpenAsset={openAsset} onReveal={reveal} onClear={() => setQ('')} onAssetMenu={openMenu('asset')} /></Box>
+          ) : (
+          <Box sx={{ gridArea: 'list', display: 'grid', gap: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, px: '2px', flexWrap: 'wrap' }}>
+              <Box sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <Typography component="h2" sx={{ display: 'inline', fontSize: 12.5, fontWeight: 650, color: 'text.primary' }}>{groupBy === 'city' ? (region ? `Città · ${REGION_NAME[region]}` : 'Tutte le città') : region ? `Province · ${REGION_NAME[region]}` : 'Tutte le province'}</Typography>
+                {' · '}{list.filter(Boolean).length} con {dev ? 'device seguiti' : 'clienti'}, in ordine alfabetico · clic per vedere i clienti
                 {dev && vendor ? (
                   <Box component="span" sx={{ ml: 1, display: 'inline-flex', alignItems: 'center', gap: 0.5, pl: 1, pr: 0.25, height: 22, borderRadius: 999, bgcolor: 'archie.field', fontSize: 12, fontWeight: 550, verticalAlign: 'middle' }}>
                     {vendor}
@@ -573,8 +573,8 @@ export default function SiteRepository() {
                 })}
             </Box>
           </Box>
+          )}
         </Box>
-      )}
 
       {/* L'inventario si apre nella finestra dei record, con cliente e sito nella stessa finestra. */}
       {selectedId != null && detail ? (

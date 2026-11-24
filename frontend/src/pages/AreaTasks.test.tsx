@@ -112,7 +112,8 @@ describe('AreaTasks page', () => {
   it('"Tutte" removes the area filter and marks the other areas as read-only', async () => {
     renderPage()
     await screen.findByText('Ordine toner')
-    fireEvent.click(screen.getByRole('button', { name: 'Tutte' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Area:/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Tutte' }))
     await waitFor(() => expect(lastParams()).not.toHaveProperty('area'))
     expect(await screen.findByText(/sola lettura/)).toBeInTheDocument()
   })
@@ -120,7 +121,8 @@ describe('AreaTasks page', () => {
   it('another area is read-only and does not allow creating tasks there', async () => {
     renderPage()
     await screen.findByText('Ordine toner')
-    fireEvent.click(await screen.findByRole('button', { name: 'Romagna' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Area:/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Romagna' }))
     await waitFor(() => expect(lastParams()).toMatchObject({ area: 4 }))
     expect(await screen.findByText(/sola lettura\. Puoi leggere/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Nuovo task/ })).toBeDisabled()

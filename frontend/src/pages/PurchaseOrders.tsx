@@ -41,7 +41,7 @@ import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import PurchaseOrderTransitionDialog, {
   type TransitionExtraFields,
 } from '../features/purchaseorders/PurchaseOrderTransitionDialog'
-import PurchaseOrderKpis, { usePoYearStats } from '../features/purchaseorders/PurchaseOrderKpis'
+import { PurchaseOrderProgressAside, eurK, usePoYearStats } from '../features/purchaseorders/PurchaseOrderKpis'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
 import { useAuth } from '../auth/AuthProvider'
@@ -429,7 +429,7 @@ export default function PurchaseOrders() {
 
   // KPI (indipendenti da paginazione/ordinamento, filtrati per anno, tipo e area)
   const [summary, setSummary] = React.useState<PurchaseOrderSummary | null>(null)
-  const [summaryLoading, setSummaryLoading] = React.useState(false)
+  const [, setSummaryLoading] = React.useState(false)
 
   const loadSummary = React.useCallback(async () => {
     setSummaryLoading(true)
@@ -1066,6 +1066,7 @@ export default function PurchaseOrders() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Purchase Order"
+        tab={<MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} />}
         inline={
           <Box role="group" aria-label="Anno" sx={{ display: 'inline-flex', alignItems: 'center', height: 30, border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper', px: '2px' }}>
             <IconButton size="small" aria-label="Anno precedente" onClick={() => setYear(effectiveYear - 1, { patch: { page: 1 }, keepOpen: false })} sx={{ width: 26, height: 26 }}>
@@ -1077,26 +1078,26 @@ export default function PurchaseOrders() {
             </IconButton>
           </Box>
         }
-        actions={
+        primary={
           <Can perm={PERMS.purchaseorders.entry.add}>
             <Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo PO</Button>
           </Can>
         }
       />
-      <PurchaseOrderKpis year={effectiveYear} summary={summary} stats={yearStats} loading={summaryLoading} view={poView} onView={setPoView} />
 
-      <Box sx={{ mb: 1.5 }}><MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} /></Box>
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={poView}
           onChange={setPoView}
+          numbers
+          aside={<PurchaseOrderProgressAside year={effectiveYear} summary={summary} stats={yearStats} onView={setPoView} />}
           tabs={[
-            { key: 'all', label: 'Tutti', count: yearStats ? yearStats.byStatus.inserito.n + yearStats.byStatus.inviato.n + yearStats.byStatus.ricevuto.n + yearStats.byStatus.fatturato.n : null },
-            { key: 'send', label: 'Da inviare', count: yearStats?.byStatus.inserito.n ?? summary?.to_send },
-            { key: 'wait', label: 'In attesa del PO', count: yearStats?.byStatus.inviato.n },
-            { key: 'inv', label: 'Da fatturare', count: yearStats?.byStatus.ricevuto.n },
-            { key: 'done', label: 'Fatturati', count: yearStats?.byStatus.fatturato.n },
+            { key: 'all', label: 'Tutti', count: yearStats ? yearStats.byStatus.inserito.n + yearStats.byStatus.inviato.n + yearStats.byStatus.ricevuto.n + yearStats.byStatus.fatturato.n : null, ctx: summary ? <><b>{eurK(Number(summary.total_amount))}</b></> : null },
+            { key: 'send', label: 'Da inviare', count: yearStats?.byStatus.inserito.n ?? summary?.to_send, ctx: yearStats ? eurK(yearStats.byStatus.inserito.amount) : null },
+            { key: 'wait', label: 'In attesa del PO', count: yearStats?.byStatus.inviato.n, ctx: yearStats ? (yearStats.oldestSentDays != null ? <>da <b>{yearStats.oldestSentDays}</b> gg</> : eurK(yearStats.byStatus.inviato.amount)) : null },
+            { key: 'inv', label: 'Da fatturare', count: yearStats?.byStatus.ricevuto.n, ctx: yearStats ? eurK(yearStats.byStatus.ricevuto.amount) : null },
+            { key: 'done', label: 'Fatturati', count: yearStats?.byStatus.fatturato.n, ctx: yearStats ? eurK(yearStats.byStatus.fatturato.amount) : null },
           ]}
         />
         <EntityListCard

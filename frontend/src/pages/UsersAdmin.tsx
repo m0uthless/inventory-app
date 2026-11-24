@@ -134,7 +134,7 @@ export default function UsersAdmin() {
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title="Utenti e gruppi" inline={switcher} actions={
+      <PageHead title="Utenti e gruppi" inline={switcher} primary={
         <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => (section === 'users' ? setNewUser(true) : setNewGroup(true))}>
           {section === 'users' ? 'Nuovo utente' : 'Nuovo gruppo'}
         </Button>

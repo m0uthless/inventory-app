@@ -1,7 +1,7 @@
 import { giorni, usePublicSettings } from '../settings/publicSettings'
 import * as React from 'react'
 import { api } from '@shared/api/client'
-import { KpiFlag, KpiStrip, KpiTile, SegmentBar } from '../../ui/campo'
+import { KpiFlag, KpiStrip, KpiTile, SegmentBar, ViewAsideLabel } from '../../ui/campo'
 
 export type AreaTaskStats = {
   open: number
@@ -31,6 +31,18 @@ export function useAreaTaskStats(area: number | '', reloadKey: unknown) {
     return () => { alive = false }
   }, [area, reloadKey])
   return data
+}
+
+/** Indicatore a destra delle viste: task aperti per stato (clic filtra). */
+export function AreaTaskStatusAside({ s, statusPick, onStatusPick }: { s: AreaTaskStats | null; statusPick: string[]; onStatusPick: (status: string) => void }) {
+  if (!s) return null
+  const parts = [
+    { key: 'da_fare', label: 'Da fare', value: s.da_fare, display: String(s.da_fare) },
+    { key: 'in_corso', label: 'In corso', value: s.in_corso, display: String(s.in_corso) },
+    { key: 'in_attesa', label: 'In attesa', value: s.in_attesa, display: String(s.in_attesa) },
+  ]
+  const dimmed = statusPick.length ? new Set(parts.map((p) => p.key).filter((k) => !statusPick.includes(k))) : undefined
+  return <><ViewAsideLabel>Aperti per stato</ViewAsideLabel><SegmentBar parts={parts} onPick={onStatusPick} dimmed={dimmed} compact /></>
 }
 
 const fmtDay = (s: string) => s.slice(5).split('-').reverse().join('/')

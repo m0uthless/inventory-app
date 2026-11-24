@@ -49,10 +49,10 @@ import LinkInventoryDialog from '../features/issues/LinkInventoryDialog'
 import { fetchAll } from '../api/fetchAll'
 import { afterSaveOutcome, areaChoiceParams, defaultAreaChoice, issueAssignees, toUserOption, type AreaChoice } from '../features/issues/issueUsers'
 import IssueDetail, { type IssuePatch, type IssueEvent } from '../features/issues/IssueDetail'
-import IssuesKpis, { useIssueCounts, overdueBefore } from '../features/issues/IssuesKpis'
+import { IssuePriorityAside, useIssueCounts, useIssueSummary, overdueBefore } from '../features/issues/IssuesKpis'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { IssuePriorityMark, IssueStatusBadge } from '../features/issues/IssueBadges'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
+import { AreaMenu, PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
 import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useDrfList } from '@shared/hooks/useDrfList'
 import { useServerGrid } from '@shared/hooks/useServerGrid'
@@ -882,20 +882,9 @@ export default function Issues() {
     })
   }
 
-  // Conteggi delle viste (globali, da /issues/summary/)
-  const [kpiCounts, setKpiCounts] = React.useState<{ active: number; closed: number; all: number } | null>(null)
-  React.useEffect(() => {
-    let alive = true
-    api.get('/issues/summary/', summaryArea ? { params: { area: summaryArea } } : undefined).then((r) => {
-      const d = r.data as Record<string, number>
-      if (alive) setKpiCounts({
-        active: d.active_count ?? 0,
-        closed: (d.resolved_count ?? 0) + (d.closed_count ?? 0),
-        all: (d.active_count ?? 0) + (d.resolved_count ?? 0) + (d.closed_count ?? 0),
-      })
-    }).catch(() => {})
-    return () => { alive = false }
-  }, [kpiReload, summaryArea])
+  // Conteggi e riepilogo delle viste (da /issues/summary/, stesso perimetro dell'elenco)
+  const issueSummary = useIssueSummary(kpiReload, summaryArea)
+  const kpiCounts = issueSummary ? { active: issueSummary.active, closed: issueSummary.closedTotal, all: issueSummary.active + issueSummary.closedTotal } : null
 
   const userLabel = (id: string) => users.find((u) => String(u.id) === id)?.label ?? id
   const catLabel = (id: string) => categories.find((c) => String(c.id) === id)?.label ?? id
@@ -1351,44 +1340,22 @@ export default function Issues() {
 
 
   // ── Render ────────────────────────────────────────────────────────────────
-  // Selettore d'area accanto al titolo, come nei Task di area (solo per chi vede tutte le aree).
-  const areaSwitch = (
-    <Box role="group" aria-label="Area" sx={{ display: 'inline-flex', flexWrap: 'wrap', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'archie.surface2' }}>
-      {[
-        ...areas.map((a) => ({ key: a.id as AreaChoice, label: a.label, mine: a.id === myArea })),
-        { key: 'none' as AreaChoice, label: 'Senza area', mine: false },
-        { key: 'all' as AreaChoice, label: 'Tutte', mine: false },
-      ].map((o) => {
-        const on = o.key === areaChoice
-        return (
-          <ButtonBase key={String(o.key)} aria-pressed={on} onClick={() => setAreaChoice(o.key)} sx={{
-            height: 28, px: 1.25, gap: 0.75, borderRadius: '6px', fontSize: 13, fontWeight: 550, color: on ? 'text.primary' : 'text.secondary',
-            bgcolor: on ? 'background.paper' : 'transparent', boxShadow: on ? (t) => `0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px ${t.palette.divider}` : 'none',
-            '&:hover': { color: 'text.primary' }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing },
-          }}>
-            {o.label}
-            {o.mine ? <Box component="small" sx={{ fontSize: 10, fontWeight: 600, color: 'primary.main', bgcolor: 'archie.field', borderRadius: '4px', px: 0.625 }}>la tua</Box> : null}
-          </ButtonBase>
-        )
-      })}
-    </Box>
+  // Area nella linguetta accanto al titolo (solo per chi vede tutte le aree).
+  const areaMenu = (
+    <AreaMenu<AreaChoice> value={areaChoice} onChange={setAreaChoice} options={[
+      ...areas.map((a) => ({ key: a.id as AreaChoice, label: a.label, mine: a.id === myArea })),
+      { key: 'none' as AreaChoice, label: 'Senza area' },
+      { key: 'all' as AreaChoice, label: 'Tutte' },
+    ]} />
   )
+  const fmtAvg = issueSummary?.avgDays != null ? issueSummary.avgDays.toLocaleString('it-IT', { maximumFractionDigits: 1 }) : null
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Issue"
-        inline={canSeeAllAreas ? areaSwitch : undefined}
-        actions={<Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuova issue</Button>}
-      />
-      <IssuesKpis
-        reloadKey={kpiReload}
-        summaryArea={summaryArea}
-        counts={issueCounts}
-        view={view}
-        priority={fPriority}
-        onView={(k) => { setView(k as IssueView); setFPriority([]) }}
-        onPriorityPick={(pr) => { setView('active'); setFPriority((cur) => (cur.length === 1 && cur[0] === pr ? [] : [pr])) }}
+        tab={canSeeAllAreas ? areaMenu : undefined}
+        primary={<Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuova issue</Button>}
       />
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
@@ -1398,14 +1365,16 @@ export default function Issues() {
             setSavedId(null); setView(k as IssueView)
           }}
           tabs={[
-            { key: 'active', label: 'Attive', count: kpiCounts?.active },
-            { key: 'mine', label: 'Le mie', count: issueCounts?.mine },
+            { key: 'active', label: 'Attive', count: kpiCounts?.active, ctx: issueSummary ? <><b>{issueSummary.opened7}</b> nuove in 7 gg</> : null },
+            { key: 'mine', label: 'Le mie', count: issueCounts?.mine, ctx: 'assegnate a te' },
             ...(myArea != null ? [{ key: 'myarea', label: 'La mia area' }] : []),
-            { key: 'overdue', label: 'Scadute', count: issueCounts?.overdue, tone: 'alert' },
-            { key: 'closed', label: 'Risolte e chiuse', count: kpiCounts?.closed },
+            { key: 'overdue', label: 'Scadute', count: issueCounts?.overdue, tone: 'alert', ctx: issueCounts ? (issueCounts.dueToday ? <><b>{issueCounts.dueToday}</b> oggi · <b>{issueCounts.dueWeek}</b> entro 7 gg</> : <><b>{issueCounts.dueWeek}</b> entro 7 gg</>) : null },
+            { key: 'closed', label: 'Risolte e chiuse', count: kpiCounts?.closed, ctx: issueSummary ? <><b>{issueSummary.closed30}</b> in 30 gg{fmtAvg ? <> · media {fmtAvg} gg</> : null}</> : null },
             { key: 'all', label: 'Tutte', count: kpiCounts?.all },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
+          numbers
+          aside={<IssuePriorityAside counts={issueCounts} priority={fPriority} onPick={(pr) => { setView('active'); setFPriority((cur) => (cur.length === 1 && cur[0] === pr ? [] : [pr])) }} />}
           end={
             <>
               <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}

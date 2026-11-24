@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { Box, Tooltip } from '@mui/material'
 import { api } from '@shared/api/client'
-import { KpiStrip, KpiTile, KpiTopList, Meter } from '../../ui/campo'
-import { ClockIcon, dIt } from './customerUi'
+import { ViewAsideLabel } from '../../ui/campo'
+import { dIt } from './customerUi'
 
 export type CustomerSummary = {
   total: number
@@ -35,12 +35,6 @@ export function useCustomerSummary(reloadKey: unknown) {
   return data
 }
 
-type Props = {
-  summary: CustomerSummary | null
-  view: string
-  onView: (key: string) => void
-}
-
 const MONTHS = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic']
 // eslint-disable-next-line react-refresh/only-export-components
 export const monthLabel = (ym: string) => { const [y, m] = ym.split('-'); return `${MONTHS[Number(m) - 1]} ${y}` }
@@ -65,42 +59,16 @@ function ExpiryTrack({ items, days }: { items: CustomerSummary['expiring']; days
   )
 }
 
-/** Indicatori della pagina Clienti (DESIGN.md › KPI strip). */
-export default function CustomerKpis({ summary: s, view, onView }: Props) {
-  const toggle = (k: string) => () => onView(view === k ? 'all' : k)
-  const complete = s && s.total ? Math.round(((s.total - s.incomplete) / s.total) * 100) : 0
+/** Indicatore a destra delle viste: i contratti in scadenza sulla linea dei prossimi giorni. */
+export function CustomerExpiryAside({ summary: s }: { summary: CustomerSummary | null }) {
+  if (!s) return null
   return (
-    <KpiStrip label="Indicatori clienti">
-      <KpiTile label="Clienti" value={s ? s.total : '—'} unit={s ? `${s.sites} siti` : undefined}
-        spark={s && s.growth.length > 1 ? { values: s.growth.map((g) => g.count), labels: s.growth.map((g) => monthLabel(g.month)), format: (v) => `${v} clienti` } : undefined}
-        sub={s ? <><b>{s.under_contract}</b>&nbsp;sotto contratto · <b>{s.with_vpn}</b>&nbsp;con VPN</> : null} />
-
-      <KpiTile label="Con issue aperte" active={view === 'iss'} onClick={toggle('iss')}
-        value={s ? s.with_open_issues : '—'} unit={s ? `${s.open_issues} issue` : undefined}
-        sub={s && !s.top_open_issues_list.length ? 'nessuna issue aperta' : undefined}>
-        {s?.top_open_issues_list.length ? <KpiTopList rows={s.top_open_issues_list.map((r) => ({ key: r.id, label: r.name, value: r.count }))} /> : null}
-      </KpiTile>
-
-      <KpiTile label="Contratti in scadenza" active={view === 'exp'} onClick={toggle('exp')}
-        value={s ? s.contracts_expiring : '—'} unit={s ? `entro ${s.expiring_days} giorni` : undefined}
-        sub={s?.nearest_expiry ? (
-          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, color: 'warning.main', fontWeight: 600 }}><ClockIcon size={13} />{dIt(s.nearest_expiry.date)}</Box>
-            <b>{s.nearest_expiry.name}</b>
-          </Box>
-        ) : 'nessuna scadenza vicina'}>
-        {s ? <ExpiryTrack items={s.expiring} days={s.expiring_days} /> : null}
-      </KpiTile>
-
-      <KpiTile label="Da completare" active={view === 'inc'} onClick={toggle('inc')}
-        value={s ? s.incomplete : '—'} unit={s ? `di ${s.total}` : undefined}
-        sub={s ? <><b>{s.missing_vat}</b>&nbsp;senza P.IVA · <b>{s.missing_contact}</b>&nbsp;senza contatto</> : null}>
-        {s ? (
-          <Tooltip title={`${complete}% delle anagrafiche complete`}>
-            <Box><Meter value={complete} label="Anagrafiche complete" /></Box>
-          </Tooltip>
-        ) : null}
-      </KpiTile>
-    </KpiStrip>
+    <>
+      <ViewAsideLabel>Contratti in scadenza · {s.expiring_days} giorni</ViewAsideLabel>
+      <ExpiryTrack items={s.expiring} days={s.expiring_days} />
+      <Box component="span" sx={{ fontSize: 11.5, mt: 0.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', '& b': { color: 'text.primary', fontWeight: 650 } }}>
+        {s.nearest_expiry ? <>il primo <b>{dIt(s.nearest_expiry.date)}</b> · {s.nearest_expiry.name}</> : 'nessuna scadenza vicina'}
+      </Box>
+    </>
   )
 }

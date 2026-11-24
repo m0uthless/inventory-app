@@ -38,7 +38,7 @@ import VpnModal from '../features/customers/VpnModal'
 import CustomerDialog from '../features/customers/CustomerDialog'
 import CustomerDetailModal from '../features/customers/CustomerDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
-import CustomerKpis, { useCustomerSummary } from '../features/customers/CustomerKpis'
+import { CustomerExpiryAside, useCustomerSummary } from '../features/customers/CustomerKpis'
 import { daysTo, dIt, EXPIRING_DAYS, ExpiryMark } from '../features/customers/customerUi'
 import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
@@ -217,7 +217,7 @@ function makeRenderCustomerCard(onVpnClick: (row: CustomerRow) => void): MobileC
   }
 }
 
-type CustView = 'all' | 'iss' | 'exp' | 'inc'
+type CustView = 'all' | 'iss' | 'exp' | 'inc' | 'nopri'
 type ColQ = { code: string; name: string; city: string; contact: string; vat: string }
 const EMPTY_COLQ: ColQ = { code: '', name: '', city: '', contact: '', vat: '' }
 type ViewState = { view: CustView; vpn: string; contact: string }
@@ -242,7 +242,7 @@ export default function Customers() {
 
   // Vista (schede) e filtri da intestazione, nell'URL.
   const [viewRaw, setViewRaw] = useUrlStringParam('vista')
-  const view: CustView = (['all', 'iss', 'exp', 'inc'] as const).includes(viewRaw as CustView) ? (viewRaw as CustView) : 'all'
+  const view: CustView = (['all', 'iss', 'exp', 'inc', 'nopri'] as const).includes(viewRaw as CustView) ? (viewRaw as CustView) : 'all'
   const [vpnFilter, setVpnFilter] = useUrlStringParam('has_vpn')
   const [contactFilter, setContactFilter] = useUrlStringParam('has_contact')
   const filterOpts = React.useMemo(() => ({ patch: { page: 1 }, keepOpen: true }), [])
@@ -304,7 +304,7 @@ export default function Customers() {
         extra: {
           ...(vpnFilter ? { has_vpn: vpnFilter } : {}),
           ...(contactFilter ? { has_contact: contactFilter } : {}),
-          ...(view === 'iss' ? { has_open_issues: 'true' } : view === 'exp' ? { contract_expiring: 'true' } : view === 'inc' ? { incomplete: 'true' } : {}),
+          ...(view === 'iss' ? { has_open_issues: 'true' } : view === 'exp' ? { contract_expiring: 'true' } : view === 'inc' ? { incomplete: 'true' } : view === 'nopri' ? { has_contact: 'false' } : {}),
           ...(colQ.code ? { code_q: colQ.code } : {}),
           ...(colQ.name ? { name_q: colQ.name } : {}),
           ...(colQ.city ? { city_q: colQ.city } : {}),
@@ -637,19 +637,21 @@ export default function Customers() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Clienti"
-        actions={<Can perm={PERMS.crm.customer.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo cliente</Button></Can>}
+        primary={<Can perm={PERMS.crm.customer.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo cliente</Button></Can>}
       />
-      <CustomerKpis summary={summary} view={view} onView={setView} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={<CustomerExpiryAside summary={summary} />}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total },
-            { key: 'iss', label: 'Con issue aperte', count: summary?.with_open_issues },
-            { key: 'exp', label: 'Contratti in scadenza', count: summary?.contracts_expiring, tone: 'alert' },
-            { key: 'inc', label: 'Da completare', count: summary?.incomplete },
+            { key: 'all', label: 'Tutti', count: summary?.total, ctx: summary ? <><b>{summary.sites}</b> siti · <b>{summary.under_contract}</b> sotto contratto</> : null },
+            { key: 'iss', label: 'Con issue aperte', count: summary?.with_open_issues, ctx: summary ? <><b>{summary.open_issues}</b> issue</> : null },
+            { key: 'exp', label: 'Contratti in scadenza', count: summary?.contracts_expiring, tone: 'alert', ctx: summary ? <>entro {summary.expiring_days} gg</> : null },
+            { key: 'inc', label: 'Da completare', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_vat}</b> senza P.IVA</> : null },
+            { key: 'nopri', label: 'Senza primario', count: summary?.missing_contact, ctx: 'nessun referente' },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

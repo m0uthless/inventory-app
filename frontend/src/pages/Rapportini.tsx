@@ -29,7 +29,7 @@ import { useExportCsv } from '@shared/ui/useExportCsv'
 
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { CampoIcon, FilterOptionList, PageHead, TableBar, ViewAsideLabel, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { daysLabel, dShort } from '../features/contracts/contractModel'
 import SignedReportButton from '../features/maintenance/SignedReportButton'
 import SectionNav from '../features/maintenance/MaintenanceNav'
@@ -292,44 +292,44 @@ export default function Rapportini() {
   // I rapportini firmati dal telefono sono bloccati: il PDF non si tocca.
   const selUnsigned = view === 'trash' ? [] : unsignedIds(sel, rows)
 
+  // Riepilogo per tecnico a destra delle viste, in orizzontale (clic filtra sul tecnico).
+  const techAside = stats ? (
+    <>
+      <ViewAsideLabel>Per tecnico · ultimi 90 giorni</ViewAsideLabel>
+      {stats.by_tech.length ? (
+        <Box sx={{ display: 'flex', gap: 1.5, mt: 0.75 }}>
+          {stats.by_tech.slice(0, 3).map((t) => (
+            <Box key={t.id} component="button" type="button" onClick={() => setTechF(techF === t.id ? '' : t.id, opts)} title={`Filtra ${t.name}`} sx={{
+              display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: '4px 8px', alignItems: 'center', minWidth: 0, maxWidth: 130, p: 0, border: 0, bgcolor: 'transparent', cursor: 'pointer',
+              font: 'inherit', fontSize: 11.5, color: techF === t.id ? 'text.primary' : 'text.secondary', textAlign: 'left',
+              '&:hover': { color: 'text.primary' }, '&:focus-visible': { outline: 'none', boxShadow: (th) => th.palette.archie.focusRing, borderRadius: '4px' },
+            }}>
+              <Box component="span" sx={ellipsis}>{t.name}</Box>
+              <Box component="b" sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{t.count}</Box>
+              <Box component="span" sx={{ gridColumn: '1 / -1', height: 5, borderRadius: 3, bgcolor: 'archie.neutralBg', overflow: 'hidden' }}><Box component="span" sx={{ display: 'block', height: '100%', width: `${(t.count / maxTech) * 100}%`, borderRadius: 3, bgcolor: 'primary.main' }} /></Box>
+            </Box>
+          ))}
+        </Box>
+      ) : <Box component="span" sx={{ fontSize: 11.5 }}>Nessun rapportino negli ultimi 90 giorni.</Box>}
+    </>
+  ) : null
+
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
         inline={<><SectionNav current="events" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={otherOverdue} /> : null}</>}
-        actions={canAdd ? <>
-          <SignedReportButton path="/m/rapportino" variant="outlined" icon={<CampoIcon name="phone" size={16} />} />
-          <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpOpen(true)}>Registra rapportino</Button>
-        </> : null}
+        actions={canAdd ? <SignedReportButton path="/m/rapportino" variant="outlined" icon={<CampoIcon name="phone" size={16} />} /> : null}
+        primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpOpen(true)}>Registra rapportino</Button> : null}
       />
-      <KpiStrip label="Indicatori rapportini">
-        <KpiTile label={`Rapportini a ${MONTH()}`} value={stats ? stats.month : '—'} sub={stats ? <><b>{stats.month_ok}</b>&nbsp;OK · <b>{stats.month - stats.month_ok}</b>&nbsp;con esito diverso</> : null} />
-        <KpiTile label="KO e parziali" active={view === 'follow'} onClick={() => setView(view === 'follow' ? 'all' : 'follow')} value={stats ? stats.follow_up : '—'} sub="interventi da completare o ripassare" />
-        <KpiTile label="Senza PDF" active={view === 'nopdf'} onClick={() => setView(view === 'nopdf' ? 'all' : 'nopdf')} value={stats ? stats.no_pdf : '—'} sub="rapportino firmato da allegare" />
-        <KpiTile label="Per tecnico · ultimi 90 giorni" wide>
-          <Box sx={{ display: 'grid', gap: 0.5, mt: 0.5 }}>
-            {(stats?.by_tech ?? []).slice(0, 4).map((t) => (
-              <Box key={t.id} component="button" type="button" onClick={() => setTechF(techF === t.id ? '' : t.id, opts)} sx={{
-                display: 'grid', gridTemplateColumns: 'minmax(0,140px) 1fr 28px', gap: 1, alignItems: 'center', fontSize: 12, color: 'text.secondary', border: 0, bgcolor: 'transparent', p: '1px 4px', mx: -0.5, borderRadius: '4px', cursor: 'pointer', font: 'inherit', textAlign: 'left',
-                '&:hover': { bgcolor: 'action.hover' }, '&:focus-visible': { outline: 'none', boxShadow: (th) => th.palette.archie.focusRing },
-              }}>
-                <Box component="span" sx={ellipsis}>{t.name}</Box>
-                <Box component="span" sx={{ height: 6, borderRadius: 3, bgcolor: 'archie.neutralBg', overflow: 'hidden' }}><Box component="span" sx={{ display: 'block', height: '100%', width: `${(t.count / maxTech) * 100}%`, borderRadius: 3, bgcolor: (th) => th.palette.archie.seq[2] }} /></Box>
-                <Box component="b" sx={{ color: 'text.primary', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{t.count}</Box>
-              </Box>
-            ))}
-            {stats && !stats.by_tech.length ? <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Nessun rapportino negli ultimi 90 giorni.</Typography> : null}
-          </Box>
-        </KpiTile>
-      </KpiStrip>
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
-        <ViewTabs value={view} onChange={setView} tabs={[
-          { key: 'all', label: 'Tutti', count: stats?.total },
-          { key: 'follow', label: 'KO e parziali', count: stats?.follow_up },
-          { key: 'nopdf', label: 'Senza PDF', count: stats?.no_pdf },
+        <ViewTabs value={view} onChange={setView} numbers aside={techAside} tabs={[
+          { key: 'all', label: 'Tutti', count: stats?.total, ctx: stats ? <><b>{stats.month}</b> a {MONTH()}</> : null },
+          { key: 'follow', label: 'KO e parziali', count: stats?.follow_up, tone: 'warn', ctx: 'da ripassare' },
+          { key: 'nopdf', label: 'Senza PDF', count: stats?.no_pdf, ctx: 'da allegare' },
           { key: 'signed', label: 'Firmati' },
-          { key: 'np', label: 'Non previste', count: stats?.not_planned },
+          { key: 'np', label: 'Non previste', count: stats?.not_planned, ctx: 'fuori piano' },
           ...(canReset || canRestore ? [{ key: 'trash', label: 'Nel Cestino' }] : []),
         ]} />
         {selected.size ? (

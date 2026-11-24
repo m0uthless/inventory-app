@@ -33,7 +33,7 @@ import { PERMS } from '../auth/perms'
 import { CampoIcon, FilterOptionList, PageHead, SaveViewDialog, TableBar, ViewTabs, headerFilterGridSx, useSavedViews, useUndoToast, type ActiveFilter } from '../ui/campo'
 import ContractDialog from '../features/contracts/ContractDialog'
 import ContractDetailCard, { type ContractPatch } from '../features/contracts/ContractDetailCard'
-import ContractKpis, { useContractStats } from '../features/contracts/ContractKpis'
+import { ContractDeadlinesAside, useContractStats } from '../features/contracts/ContractKpis'
 import ContractRenewDialog from '../features/contracts/ContractRenewDialog'
 import SellersDialog from '../features/contracts/SellersDialog'
 import ContractsNav from '../features/contracts/ContractsNav'
@@ -489,24 +489,25 @@ export default function Contracts() {
       <PageHead
         title="Contratti"
         inline={canViewValue ? <ContractsNav current="list" /> : undefined}
-        actions={
-          <>
-            {canViewSellers ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="users" size={16} />} onClick={() => setSellersOpen(true)}>Venditori</Button> : null}
-            <Can perm={PERMS.contracts.contract.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo contratto</Button></Can>
-          </>
+        actions={canViewSellers ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="users" size={16} />} onClick={() => setSellersOpen(true)}>Venditori</Button> : null}
+        primary={<Can perm={PERMS.contracts.contract.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo contratto</Button></Can>
         }
       />
-      <ContractKpis stats={stats} view={view} onView={setView} onOpen={openDrawer} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={<ContractDeadlinesAside stats={stats} onOpen={openDrawer} />}
           tabs={[
             ...CONTRACT_VIEWS.map((v) => ({ key: v.key, label: v.label, count: stats ? ({
               all: stats.by_status.bozza + stats.by_status.attivo + stats.by_status.chiuso, att: stats.by_expiry.renew, exp: stats.by_expiry.expired,
               run: stats.by_expiry.ok, draft: stats.by_status.bozza, canc: stats.by_status.chiuso,
-            } as Record<ContractView, number>)[v.key] : undefined })),
+            } as Record<ContractView, number>)[v.key] : undefined,
+              tone: v.key === 'exp' ? 'alert' as const : v.key === 'att' ? 'warn' as const : undefined,
+              ctx: !stats ? null : v.key === 'all' ? (stats.active_value !== undefined ? <><b>{formatEuro(stats.active_value)}</b> in corso</> : <><b>{stats.active}</b> attivi</>)
+                : v.key === 'att' ? 'avviso partito' : v.key === 'exp' ? (stats.by_expiry.expired ? 'ancora attivi' : null) : null })),
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

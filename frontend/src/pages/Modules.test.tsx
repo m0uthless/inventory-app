@@ -14,7 +14,7 @@ const refreshMe = vi.hoisted(() => vi.fn())
 vi.mock('@shared/api/client', () => ({ api }))
 vi.mock('@shared/ui/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ refreshMe, me: { is_superuser: true } }) }))
-vi.mock('../layout/PageHeaderContext', () => ({ useOwnPageHeader: () => {} }))
+vi.mock('../layout/PageHeaderContext', () => ({ useOwnPageHeader: () => {}, usePageSlots: () => ({ tab: null, action: null, viewTools: null, setTab: () => {}, setAction: () => {}, setViewTools: () => {} }) }))
 
 const state = (key: string, enabled = true) => ({
   key, label: key, enabled, reason: enabled ? '' : 'In attesa del rilascio',

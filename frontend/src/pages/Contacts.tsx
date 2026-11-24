@@ -15,20 +15,19 @@ import { useDrfList } from '@shared/hooks/useDrfList'
 import ContactDialog from '../features/contacts/ContactDialog'
 import ContactDetailModal from '../features/contacts/ContactDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
-import ContactKpis, { useContactSummary } from '../features/contacts/ContactKpis'
+import { useContactSummary } from '../features/contacts/ContactKpis'
 import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useToast } from '@shared/ui/toast'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import { useAuth } from '../auth/AuthProvider'
 import { Can } from '../auth/Can'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
-import { buildQuery } from '@shared/utils/nav'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import { PERMS } from '../auth/perms'
 import EntityListCard from '@shared/ui/EntityListCard'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { fetchAll } from '../api/fetchAll'
 
@@ -514,21 +513,21 @@ export default function Contacts() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Contatti"
-        actions={<Can perm={PERMS.crm.contact.add}><Button startIcon={<AddIcon />} variant="contained" onClick={() => void openCreate()}>Nuovo contatto</Button></Can>}
+        primary={<Can perm={PERMS.crm.contact.add}><Button startIcon={<AddIcon />} variant="contained" onClick={() => void openCreate()}>Nuovo contatto</Button></Can>}
       />
-      <ContactKpis summary={summary} view={view} onView={setView}
-        onCustomer={(id) => setCustomerId(customerId === id ? '' : id, { patch: { page: 1, site: '' }, keepOpen: true })}
-        onCustomersWithoutPrimary={() => navigate(`/customers${buildQuery({ has_contact: 'false' })}`)} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={summary ? <ViewAsideBreakdown label="Per cliente" items={summary.by_customer.map((c) => ({ id: c.id, label: c.name, count: c.count }))}
+            onPick={(k) => setCustomerId(customerId === Number(k) ? '' : Number(k), { patch: { page: 1, site: '' }, keepOpen: true })} /> : null}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total },
-            { key: 'pri', label: 'Primari', count: summary?.primaries },
-            { key: 'unr', label: 'Senza recapiti', count: summary?.unreachable },
-            { key: 'nosite', label: 'Senza sito', count: summary?.without_site },
+            { key: 'all', label: 'Tutti', count: summary?.total, ctx: summary ? <><b>{summary.customers}</b> clienti</> : null },
+            { key: 'pri', label: 'Primari', count: summary?.primaries, ctx: 'referenti principali' },
+            { key: 'unr', label: 'Senza recapiti', count: summary?.unreachable, ctx: summary ? <><b>{summary.missing_phone}</b> senza telefono</> : null },
+            { key: 'nosite', label: 'Senza sito', count: summary?.without_site, ctx: 'solo sul cliente' },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

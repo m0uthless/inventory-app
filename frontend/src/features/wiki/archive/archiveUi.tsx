@@ -41,7 +41,7 @@ const SECTIONS: { key: Section; label: string; path: string; icon: CampoIconName
   { key: 'stats', label: 'Statistiche', path: '/wiki/stats', icon: 'activity' },
 ]
 
-export function WikiHead({ section, actions, canQueries = true }: { section: Section; actions?: React.ReactNode; canQueries?: boolean }) {
+export function WikiHead({ section, actions, primary, canQueries = true }: { section: Section; actions?: React.ReactNode; primary?: React.ReactNode; canQueries?: boolean }) {
   const navigate = useNavigate()
   return (
     <PageHead
@@ -56,6 +56,7 @@ export function WikiHead({ section, actions, canQueries = true }: { section: Sec
         </Box>
       }
       actions={actions}
+      primary={primary}
     />
   )
 }

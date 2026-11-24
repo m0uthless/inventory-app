@@ -114,7 +114,7 @@ export default function BugFeaturePage() {
   const loading = open === null || closed === null
   return (
     <Stack spacing={0}>
-      <PageHead title={closedPage ? 'Segnalazioni chiuse' : 'Bug e feature'} actions={
+      <PageHead title={closedPage ? 'Segnalazioni chiuse' : 'Bug e feature'} primary={
         canCreate ? <Button variant="contained" onClick={() => setCreating(true)} startIcon={<CampoIcon name="plus" size={15} />}>Segnala</Button> : null
       } />
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', lg: `repeat(${columns.length}, minmax(0, 1fr))` }, gap: 1.75, alignItems: 'start' }}>

@@ -25,7 +25,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
 import { CampoIcon, FilterOptionList, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { dShort } from '../features/contracts/contractModel'
-import MaintenanceKpis, { useTodoStats } from '../features/maintenance/MaintenanceKpis'
+import { MaintenanceCoverageAside, firstNext30, useTodoStats } from '../features/maintenance/MaintenanceKpis'
 import MaintenanceCalendar from '../features/maintenance/MaintenanceCalendar'
 import RapportinoDialog from '../features/maintenance/RapportinoDialog'
 import TodoDetailCard from '../features/maintenance/TodoDetailCard'
@@ -300,17 +300,16 @@ export default function Maintenance() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
+        tab={<MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} />}
         inline={<><SectionNav current="due" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={stats?.other_overdue ?? 0} /> : null}</>}
         actions={
           <>
             <ModeSwitch mode={mode} onMode={setMode} />
             {canRegister ? <SignedReportButton path="/m/rapportino" variant="outlined" icon={<CampoIcon name="phone" size={16} />} /> : null}
-            {canRegister ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpRows(selectedList.length ? selectedList : [])}>Registra rapportino</Button> : null}
           </>
         }
+        primary={canRegister ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpRows(selectedList.length ? selectedList : [])}>Registra rapportino</Button> : null}
       />
-      <Box sx={{ mb: 1.5 }}><MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} /></Box>
-      <MaintenanceKpis stats={stats} view={view} onView={(v) => { setView(v); setMode('list') }} onCustomer={(id) => setCustomerF(customerF === id ? '' : id, opts)} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         {selected.size ? (
@@ -333,12 +332,14 @@ export default function Maintenance() {
             <ViewTabs
               value={view}
               onChange={setView}
+              numbers
+              aside={<MaintenanceCoverageAside stats={stats} />}
               tabs={[
                 { key: 'all', label: 'Tutte', count: stats?.total },
-                { key: 'over', label: 'Scadute', count: stats?.overdue },
-                { key: 'soon', label: 'Prossimi 30 giorni', count: stats?.next30 },
+                { key: 'over', label: 'Scadute', count: stats?.overdue, tone: 'alert', ctx: stats ? (stats.overdue ? 'da recuperare' : 'nessuna in ritardo') : null },
+                { key: 'soon', label: 'Prossimi 30 giorni', count: stats?.next30, ctx: firstNext30(stats) ? <>la prima <b>{firstNext30(stats)}</b></> : null },
                 { key: 'later', label: 'Più avanti', count: stats?.later },
-                { key: 'ovr', label: 'Scadenza modificata', count: stats?.override },
+                { key: 'ovr', label: 'Scadenza modificata', count: stats?.override, ctx: 'a mano sul piano' },
               ]}
             />
             <EntityListCard

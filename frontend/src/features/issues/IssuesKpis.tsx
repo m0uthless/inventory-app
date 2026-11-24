@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { api } from '@shared/api/client'
-import { KpiFlag, KpiStrip, KpiTile, SegmentBar } from '../../ui/campo'
+import { SegmentBar, ViewAsideLabel } from '../../ui/campo'
 
 type Summary = {
   open_count: number
@@ -75,55 +75,40 @@ export function useIssueCounts(reloadKey: number, meId?: number, areaListKey = '
   return c
 }
 
-type Props = {
-  /** Stesso perimetro dell'elenco (menu «Area»): `mine`, `none` o l'id di un'area. */
-  summaryArea?: string
-  reloadKey: number
-  counts: IssueCounts | null
-  view: string
-  priority: string[]
-  onView: (key: string) => void
-  onPriorityPick: (p: string) => void
-}
+/** Riepilogo per le viste con i numeri: aperte negli ultimi 7 giorni, risolte negli ultimi 30, tempo medio. */
+export type IssueSummary = { active: number; closedTotal: number; opened7: number; closed30: number; avgDays: number | null }
 
-/** Fascia indicatori della pagina Issue (DESIGN.md › KPI strip), dati reali. */
-export default function IssuesKpis({ reloadKey, counts, view, priority, onView, onPriorityPick, summaryArea }: Props) {
-  const [s, setS] = React.useState<Summary | null>(null)
+// eslint-disable-next-line react-refresh/only-export-components
+export function useIssueSummary(reloadKey: number, summaryArea?: string) {
+  const [s, setS] = React.useState<IssueSummary | null>(null)
   React.useEffect(() => {
     let alive = true
-    api.get<Summary>('/issues/summary/', summaryArea ? { params: { area: summaryArea } } : undefined).then((r) => { if (alive) setS(r.data) }).catch(() => {})
+    api.get<Summary>('/issues/summary/', summaryArea ? { params: { area: summaryArea } } : undefined).then((r) => {
+      const d = r.data
+      const opened = daily(d.chart_buckets ?? [])
+      const closed = daily(d.closed_buckets ?? [])
+      if (alive) setS({
+        active: d.active_count ?? 0,
+        closedTotal: (d.resolved_count ?? 0) + (d.closed_count ?? 0),
+        opened7: opened.slice(-7).reduce((a, b) => a + b.value, 0),
+        closed30: closed.reduce((a, b) => a + b.value, 0),
+        avgDays: d.avg_days_to_close,
+      })
+    }).catch(() => {})
     return () => { alive = false }
   }, [reloadKey, summaryArea])
+  return s
+}
 
-  const opened = s ? daily(s.chart_buckets) : []
-  const closed = s ? daily(s.closed_buckets) : []
-  const opened7 = opened.slice(-7).reduce((a, b) => a + b.value, 0)
-  const closed30 = closed.reduce((a, b) => a + b.value, 0)
-  const dash = '—'
-  const prio = counts ? [
+/** Indicatore a destra delle viste: issue attive per priorità (clic filtra). */
+export function IssuePriorityAside({ counts, priority, onPick }: { counts: IssueCounts | null; priority: string[]; onPick: (p: string) => void }) {
+  if (!counts) return null
+  const prio = [
     { key: 'critical', label: 'Critica', value: counts.byPriority.critical, display: String(counts.byPriority.critical) },
     { key: 'high', label: 'Alta', value: counts.byPriority.high, display: String(counts.byPriority.high) },
     { key: 'medium', label: 'Media', value: counts.byPriority.medium, display: String(counts.byPriority.medium) },
     { key: 'low', label: 'Bassa', value: counts.byPriority.low, display: String(counts.byPriority.low) },
-  ] : []
+  ]
   const dimmed = priority.length ? new Set(prio.map((p) => p.key).filter((k) => !priority.includes(k))) : undefined
-
-  return (
-    <KpiStrip label="Indicatori issue">
-      <KpiTile label="Attive" value={s ? s.active_count : dash} active={view === 'active' && !priority.length} onClick={() => onView('active')}
-        sub={s ? <><b>{opened7}</b>&nbsp;aperte negli ultimi 7 giorni</> : null}
-        spark={s ? { values: opened.map((o) => o.value), labels: opened.map((o) => o.label), format: (v) => `${v} aperte` } : undefined} />
-      <KpiTile label="Scadute" active={view === 'overdue'} onClick={() => onView('overdue')}
-        value={counts ? <>{counts.overdue}{counts.overdue ? <KpiFlag tone="error">▲ Oltre la scadenza</KpiFlag> : null}</> : dash}
-        sub={counts ? <>{counts.dueToday ? <KpiFlag tone="warning">{counts.dueToday} oggi</KpiFlag> : null}<b>{counts.dueWeek}</b>&nbsp;entro 7 giorni</> : null} />
-      <KpiTile label="Tempo medio di chiusura" value={s?.avg_days_to_close != null ? s.avg_days_to_close.toLocaleString('it-IT') : dash}
-        unit={s?.avg_days_to_close != null ? 'giorni' : undefined} sub="dall'apertura alla risoluzione" />
-      <KpiTile label="Risolte negli ultimi 30 giorni" value={s ? closed30 : dash} active={view === 'closed'} onClick={() => onView('closed')}
-        sub={s ? <><b>{s.resolved_count + s.closed_count}</b>&nbsp;risolte o chiuse in tutto</> : null}
-        spark={s ? { values: closed.map((o) => o.value), labels: closed.map((o) => o.label), format: (v) => `${v} risolte` } : undefined} />
-      <KpiTile label="Attive per priorità" wide>
-        {counts ? <SegmentBar parts={prio} onPick={onPriorityPick} dimmed={dimmed} darkFirst /> : null}
-      </KpiTile>
-    </KpiStrip>
-  )
+  return <><ViewAsideLabel>Attive per priorità</ViewAsideLabel><SegmentBar parts={prio} onPick={onPick} dimmed={dimmed} darkFirst compact /></>
 }

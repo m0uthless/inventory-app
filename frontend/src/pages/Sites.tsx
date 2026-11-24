@@ -16,7 +16,7 @@ import { useDrfList } from '@shared/hooks/useDrfList'
 import SiteDialog from '../features/sites/SiteDialog'
 import SiteDetailModal from '../features/sites/SiteDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
-import SiteKpis, { useSiteSummary } from '../features/sites/SiteKpis'
+import { useSiteSummary } from '../features/sites/SiteKpis'
 import { SiteStatusBadge } from '../features/sites/siteUi'
 import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useToast } from '@shared/ui/toast'
@@ -31,7 +31,7 @@ import { PERMS } from '../auth/perms'
 import EntityListCard from '@shared/ui/EntityListCard'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { fetchAll } from '../api/fetchAll'
 
@@ -569,20 +569,21 @@ export default function Sites() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Siti"
-        actions={<Can perm={PERMS.crm.site.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo sito</Button></Can>}
+        primary={<Can perm={PERMS.crm.site.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo sito</Button></Can>}
       />
-      <SiteKpis summary={summary} view={view} onView={setView}
-        onCustomer={(id) => setCustomerId(customerId === id ? '' : id, filterOpts)} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={summary ? <ViewAsideBreakdown label="Per cliente" items={summary.by_customer.map((c) => ({ id: c.id, label: c.name, count: c.count }))}
+            onPick={(k) => setCustomerId(customerId === Number(k) ? '' : Number(k), filterOpts)} /> : null}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total },
-            { key: 'iss', label: 'Con issue aperte', count: summary?.with_open_issues },
-            { key: 'noinv', label: 'Senza inventari', count: summary?.without_inventories },
-            { key: 'inc', label: 'Da completare', count: summary?.incomplete },
+            { key: 'all', label: 'Tutti', count: summary?.total, ctx: summary ? <><b>{summary.customers}</b> clienti · <b>{summary.by_status.find((x) => x.key === 'active')?.count ?? 0}</b> attivi</> : null },
+            { key: 'iss', label: 'Con issue aperte', count: summary?.with_open_issues, ctx: summary ? <><b>{summary.open_issues}</b> issue</> : null },
+            { key: 'noinv', label: 'Senza inventari', count: summary?.without_inventories, ctx: summary ? <>di {summary.total}</> : null },
+            { key: 'inc', label: 'Da completare', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_address}</b> senza indirizzo</> : null },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

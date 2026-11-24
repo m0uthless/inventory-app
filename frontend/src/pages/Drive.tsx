@@ -345,17 +345,13 @@ export default function Drive() {
       <PageHead
         title="Drive"
         inline={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: 'text.secondary' }}><CampoIcon name="cloud" size={15} />File oltre 25 MB: usa OneDrive</Box>}
-        actions={
-          <>
-            {canAddFolder ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="folder" size={16} />} onClick={() => { setCreateFolderName(''); setCreateFolderOpen(true) }}>Nuova cartella</Button> : null}
-            {canUpload ? (
-              <Button variant="contained" component="label" disabled={Boolean(upload)} startIcon={<CampoIcon name="upload" size={16} />}>
-                {upload ? `Caricamento ${upload.current}/${upload.total}…` : 'Carica file'}
-                <input type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void handleUpload(e.target.files); e.target.value = '' }} />
-              </Button>
-            ) : null}
-          </>
-        }
+        actions={canAddFolder ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="folder" size={16} />} onClick={() => { setCreateFolderName(''); setCreateFolderOpen(true) }}>Nuova cartella</Button> : null}
+        primary={canUpload ? (
+          <Button variant="contained" component="label" disabled={Boolean(upload)} startIcon={<CampoIcon name="upload" size={16} />}>
+            {upload ? `Caricamento ${upload.current}/${upload.total}…` : 'Carica file'}
+            <input type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void handleUpload(e.target.files); e.target.value = '' }} />
+          </Button>
+        ) : null}
       />
 
       <section className={`d-a${dragging ? ' is-drop' : ''}${showPane ? ' has-pane' : ''}`} aria-label="Drive" onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>

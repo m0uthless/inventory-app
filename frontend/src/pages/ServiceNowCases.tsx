@@ -220,10 +220,9 @@ export default function ServiceNowCases() {
   const [importOpen, setImportOpen] = React.useState(false)
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title="ServiceNow" actions={<>
-        {canCreate ? <Tooltip title="Importa lo storico da CSV"><IconButton aria-label="Importa lo storico da CSV" onClick={() => setImportOpen(true)} sx={{ width: 36, height: 36 }}><CampoIcon name="upload" /></IconButton></Tooltip> : null}
-        {canCreate ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => openForm(null)}>Nuovo caso</Button> : null}
-      </>} />
+      <PageHead title="ServiceNow"
+        actions={canCreate ? <Tooltip title="Importa lo storico da CSV"><IconButton aria-label="Importa lo storico da CSV" onClick={() => setImportOpen(true)} sx={{ width: 36, height: 36 }}><CampoIcon name="upload" /></IconButton></Tooltip> : null}
+        primary={canCreate ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => openForm(null)}>Nuovo caso</Button> : null} />
       <TodayPanel refreshKey={tick} canManage={canChange} onUnassigned={() => setVista('unassigned', { patch: { page: 1 }, keepOpen: true })} />
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs value={view} onChange={(k) => setVista(k === 'all' ? '' : k, { patch: { page: 1 }, keepOpen: true })}

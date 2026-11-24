@@ -259,7 +259,7 @@ export default function WikiQueries() {
 
   return (
     <Box>
-      <WikiHead section="queries" actions={canAdd ? <HeadAction label="Nuova query" onClick={() => { setEditTarget(null); setFormOpen(true) }} /> : undefined} />
+      <WikiHead section="queries" primary={canAdd ? <HeadAction label="Nuova query" onClick={() => { setEditTarget(null); setFormOpen(true) }} /> : undefined} />
       <ArchiveRoot>
         {!queries ? <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}><CircularProgress size={24} /></Box> : (
           <OpenFolder className="w-qfold" color={active.color} label="Schedario delle query"

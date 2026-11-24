@@ -19,7 +19,7 @@ import { credentialPayload } from '../features/inventory/credentialPayload'
 import InventoryDialog from '../features/inventory/InventoryDialog'
 import InventoryDetailModal from '../features/inventory/InventoryDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
-import InventoryKpis, { useInventorySummary } from '../features/inventory/InventoryKpis'
+import { useInventorySummary } from '../features/inventory/InventoryKpis'
 import { disabledFieldsFor, InventoryStatusBadge, invTypeIcon, OpenIssueMark, type InventoryFieldName } from '../features/inventory/inventoryUi'
 import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useToast } from '@shared/ui/toast'
@@ -31,7 +31,7 @@ import EntityListCard from '@shared/ui/EntityListCard'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import { isRecord } from '@shared/utils/guards'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { fetchAll } from '../api/fetchAll'
 import { TARGET_LABEL } from '../features/assets/groupLabels'
@@ -667,19 +667,21 @@ export default function Inventory() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title={TARGET_LABEL.inventory}
-        actions={<Can perm={PERMS.inventory.inventory.add}><Button startIcon={<AddIcon />} variant="contained" onClick={() => void openCreate()}>Nuovo inventario</Button></Can>}
+        primary={<Can perm={PERMS.inventory.inventory.add}><Button startIcon={<AddIcon />} variant="contained" onClick={() => void openCreate()}>Nuovo inventario</Button></Can>}
       />
-      <InventoryKpis summary={summary} view={view} onView={setView} onType={(id) => setTypeId(typeId === id ? '' : id, filterOpts)} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={summary ? <ViewAsideBreakdown label="Per tipo" items={summary.by_type.map((t) => ({ id: t.id, label: t.label, count: t.count }))}
+            onPick={(k) => setTypeId(typeId === Number(k) ? '' : Number(k), filterOpts)} /> : null}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total },
-            { key: 'iss', label: 'Con issue aperte', count: summary?.with_issue },
-            { key: 'nop', label: 'Non operativi', count: summary?.not_operational, tone: 'alert' },
-            { key: 'inc', label: 'Da completare', count: summary?.incomplete },
+            { key: 'all', label: 'Tutti', count: summary?.total, ctx: summary ? <><b>{summary.in_use}</b> in uso · <b>{summary.retired}</b> dismessi</> : null },
+            { key: 'iss', label: 'Con issue aperte', count: summary?.with_issue, ctx: summary ? <>di {summary.total}</> : null },
+            { key: 'nop', label: 'Non operativi', count: summary?.not_operational, tone: 'alert', ctx: summary ? <><b>{summary.repair}</b> guasti · <b>{summary.maintenance}</b> in manut.</> : null },
+            { key: 'inc', label: 'Da completare', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_site}</b> senza sito · <b>{summary.missing_ip}</b> senza IP</> : null },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

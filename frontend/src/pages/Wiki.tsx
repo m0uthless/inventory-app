@@ -278,12 +278,8 @@ export default function Wiki() {
       <WikiHead
         section="pages"
         canQueries={hasPerm(PERMS.wiki.query.view)}
-        actions={
-          <>
-            {canManageCategories ? <Button color="inherit" startIcon={<CampoIcon name="folder" size={16} />} onClick={() => setCatManagerOpen(true)}>Cartelle</Button> : null}
-            {canAdd ? <HeadAction label="Nuova pagina" onClick={newPage} /> : null}
-          </>
-        }
+        actions={canManageCategories ? <Button color="inherit" startIcon={<CampoIcon name="folder" size={16} />} onClick={() => setCatManagerOpen(true)}>Cartelle</Button> : null}
+        primary={canAdd ? <HeadAction label="Nuova pagina" onClick={newPage} /> : null}
       />
       <ArchiveRoot>{body}</ArchiveRoot>
       {pages && !all.length ? <Typography sx={{ mt: 2, fontSize: 13, color: 'text.secondary' }}>La Wiki è vuota: crea la prima pagina.</Typography> : null}

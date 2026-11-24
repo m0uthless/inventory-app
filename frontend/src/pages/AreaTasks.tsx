@@ -1,6 +1,6 @@
 import { giorni, usePublicSettings } from '../features/settings/publicSettings'
 import * as React from 'react'
-import { Box, Button, ButtonBase, Stack, Tooltip, Typography } from '@mui/material'
+import { Box, Button, Stack, Tooltip, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
@@ -24,12 +24,12 @@ import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
+import { AreaMenu, PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
 import { IssuePriorityMark } from '../features/issues/IssueBadges'
 import AreaTaskDetail from '../features/areatasks/AreaTaskDetail'
 import AreaTaskDialog from '../features/areatasks/AreaTaskDialog'
 import ConvertToIssueDialog from '../features/areatasks/ConvertToIssueDialog'
-import AreaTaskKpis, { useAreaTaskStats } from '../features/areatasks/AreaTaskKpis'
+import { AreaTaskStatusAside, useAreaTaskStats } from '../features/areatasks/AreaTaskKpis'
 import { TaskDue, TaskStatusBadge, ddmmyyyy } from '../features/areatasks/taskUi'
 import {
   NEXT_STATUS, PRIORITY_META, STATUS_META,
@@ -397,49 +397,36 @@ export default function AreaTasks() {
   const canCreate = createAreaId !== null && (area === '' || area === createAreaId)
   const createHint = createAreaId === null ? (isSuperuser ? "Seleziona un'area" : 'Nessuna area assegnata al tuo profilo') : !canCreate ? `Puoi creare task solo nell'area ${createAreaLabel}` : ''
 
-  const areaSwitch = (
-    <Box role="group" aria-label="Area" sx={{ display: 'inline-flex', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'archie.surface2' }}>
-      {[...areaOptions.map((a) => ({ key: String(a.id), label: a.label, mine: a.id === myAreaId })), { key: 'all', label: 'Tutte', mine: false }].map((o) => {
-        const on = o.key === areaKey
-        return (
-          <ButtonBase key={o.key} aria-pressed={on} onClick={() => setArea(o.key)} sx={{
-            height: 28, px: 1.25, gap: 0.75, borderRadius: '6px', fontSize: 13, fontWeight: 550, color: on ? 'text.primary' : 'text.secondary',
-            bgcolor: on ? 'background.paper' : 'transparent', boxShadow: on ? (t) => `0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px ${t.palette.divider}` : 'none',
-            '&:hover': { color: 'text.primary' }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing },
-          }}>
-            {o.label}
-            {o.mine ? <Box component="small" sx={{ fontSize: 10, fontWeight: 600, color: 'primary.main', bgcolor: 'archie.field', borderRadius: '4px', px: 0.625 }}>la tua</Box> : null}
-          </ButtonBase>
-        )
-      })}
-    </Box>
+  const areaMenu = (
+    <AreaMenu<string> value={areaKey} onChange={setArea}
+      options={[...areaOptions.map((a) => ({ key: String(a.id), label: a.label, mine: a.id === myAreaId })), { key: 'all', label: 'Tutte' }]} />
   )
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Task di area"
-        inline={areaSwitch}
-        meta={stats ? <><b>{stats.open}</b> aperti · <Box component="b" sx={{ color: stats.overdue ? 'error.main' : undefined }}>{stats.overdue}</Box> scaduti · <b>{stats.mine}</b> assegnati a te</> : undefined}
-        actions={
+        tab={areaMenu}
+        primary={
           <Tooltip title={createHint}>
             <span><Button startIcon={<AddIcon />} variant="contained" disabled={!canCreate} onClick={() => void openCreate()}>Nuovo task</Button></span>
           </Tooltip>
         }
       />
-      <AreaTaskKpis s={stats} view={view} onView={setView} statusPick={fStatus}
-        onStatusPick={(k) => { setSavedId(null); setViewRaw('', { patch: { page: 1, stato: fStatus.length === 1 && fStatus[0] === k ? '' : k }, keepOpen: true }) }} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={<AreaTaskStatusAside s={stats} statusPick={fStatus}
+            onStatusPick={(k) => { setSavedId(null); setViewRaw('', { patch: { page: 1, stato: fStatus.length === 1 && fStatus[0] === k ? '' : k }, keepOpen: true }) }} />}
           tabs={[
-            { key: 'open', label: 'Aperti', count: stats?.open },
-            { key: 'mine', label: 'I miei', count: stats?.mine },
-            { key: 'late', label: 'Scaduti', count: stats?.overdue, tone: stats?.overdue ? 'alert' : undefined },
-            { key: 'nobody', label: 'Da assegnare', count: stats?.unassigned },
-            { key: 'done', label: 'Completati', count: stats?.done_recent },
+            { key: 'open', label: 'Aperti', count: stats?.open, ctx: stats ? <><b>{stats.created_week}</b> nuovi in 7 gg</> : null },
+            { key: 'mine', label: 'I miei', count: stats?.mine, ctx: stats ? <><b>{stats.mine_in_progress}</b> in corso</> : null },
+            { key: 'late', label: 'Scaduti', count: stats?.overdue, tone: stats?.overdue ? 'alert' : undefined, ctx: stats ? (stats.due_today ? <><b>{stats.due_today}</b> oggi</> : <><b>{stats.due_week}</b> entro 7 gg</>) : null },
+            { key: 'nobody', label: 'Da assegnare', count: stats?.unassigned, ctx: 'nessuno li segue' },
+            { key: 'done', label: 'Completati', count: stats?.done_recent, ctx: <>in {giorni(hideDays)}</> },
             { key: 'all', label: 'Tutti', count: stats ? stats.open + stats.done_recent : undefined },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}

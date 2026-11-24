@@ -98,7 +98,7 @@ export default function Devices() {
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title={TARGET_LABEL.device} actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setCreating(true)}>Nuovo device</Button> : null} />
+      <PageHead title={TARGET_LABEL.device} primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setCreating(true)}>Nuovo device</Button> : null} />
       <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: -1, mb: 1.5 }}>
         I device seguiti da un vendor dell'elenco «Vendor». Gli altri device dei clienti col Portal si aggiungono assegnando il vendor dall'admin.
       </Typography>

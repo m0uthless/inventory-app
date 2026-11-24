@@ -126,10 +126,8 @@ export default function RimborsoSpese() {
             ))}
           </Box>
         ) : undefined}
-        actions={<>
-          {secretary ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="users" size={15} />} onClick={() => setRatesOpen(true)}>Tariffe km</Button> : null}
-          {canCreate ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setNewOpen(true)}>Nuova nota spese</Button> : null}
-        </>} />
+        actions={secretary ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="users" size={15} />} onClick={() => setRatesOpen(true)}>Tariffe km</Button> : null}
+        primary={canCreate ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setNewOpen(true)}>Nuova nota spese</Button> : null} />
 
       {rows == null ? <Box sx={{ display: 'grid', placeItems: 'center', py: 8 }}><CircularProgress /></Box> : (
         <>

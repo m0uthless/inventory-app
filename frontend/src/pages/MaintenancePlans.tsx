@@ -27,7 +27,7 @@ import { useExportCsv } from '@shared/ui/useExportCsv'
 
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, Meter, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { CampoIcon, FilterOptionList, Meter, PageHead, TableBar, ViewAsideLabel, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import SectionNav from '../features/maintenance/MaintenanceNav'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
 import { mtTargetQuery, useMtTarget, useOtherOverdue } from '../features/maintenance/mtTarget'
@@ -252,26 +252,24 @@ export default function MaintenancePlans() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
+        tab={<MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} />}
         inline={<><SectionNav current="plans" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={otherOverdue} /> : null}</>}
-        actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setDlg({ plan: null })}>Nuovo piano</Button> : null}
+        primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setDlg({ plan: null })}>Nuovo piano</Button> : null}
       />
-      <Box sx={{ mb: 1.5 }}><MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} /></Box>
-      <KpiStrip label="Indicatori piani">
-        <KpiTile label="Piani in corso" value={stats ? stats.active : '—'} unit={stats ? `${stats.customers} clienti` : undefined} sub={stats ? <><b>{stats.covered}</b>&nbsp;{dev ? 'device coperti' : 'inventari coperti'}</> : null} />
-        <KpiTile label="Completati nel ciclo" active={view === 'completed'} onClick={() => setView(view === 'completed' ? 'active' : 'completed')}
-          value={stats ? stats.completed : '—'} unit={stats ? `di ${stats.active}` : undefined} sub={stats ? <><b>{stats.done}</b>&nbsp;manutenzioni eseguite su {stats.covered}</> : null} />
-        <KpiTile label="Con scadute" active={view === 'overdue'} onClick={() => setView(view === 'overdue' ? 'active' : 'overdue')}
-          value={stats ? stats.with_overdue : '—'} sub={dev ? 'piani con almeno un device in ritardo' : 'piani con almeno un inventario in ritardo'} />
-        <KpiTile label="Copertura complessiva" value={stats ? `${pct}%` : '—'} sub="eseguite sul totale del ciclo corrente">
-          {stats ? <Meter value={pct} label="Copertura complessiva" /> : null}
-        </KpiTile>
-      </KpiStrip>
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
-        <ViewTabs value={view} onChange={setView} tabs={[
-          { key: 'active', label: 'In corso', count: stats?.active },
-          { key: 'overdue', label: 'Con scadute', count: stats?.with_overdue },
-          { key: 'completed', label: 'Completati', count: stats?.completed },
+        <ViewTabs value={view} onChange={setView} numbers
+          aside={stats ? (
+            <>
+              <ViewAsideLabel>Copertura complessiva · <b>{pct}%</b></ViewAsideLabel>
+              <Box sx={{ my: '-2px' }}><Meter value={pct} label="Copertura complessiva" /></Box>
+              <Box component="span" sx={{ fontSize: 11.5, whiteSpace: 'nowrap', '& b': { color: 'text.primary', fontWeight: 650 } }}><b>{stats.done}</b> eseguite su {stats.covered} nel ciclo corrente</Box>
+            </>
+          ) : null}
+          tabs={[
+          { key: 'active', label: 'In corso', count: stats?.active, ctx: stats ? <><b>{stats.customers}</b> clienti · <b>{stats.covered}</b> {dev ? 'device' : 'inventari'}</> : null },
+          { key: 'overdue', label: 'Con scadute', count: stats?.with_overdue, tone: 'alert', ctx: 'almeno uno in ritardo' },
+          { key: 'completed', label: 'Completati', count: stats?.completed, ctx: stats ? <>nel ciclo, di {stats.active}</> : null },
           { key: 'archived', label: 'Archiviati', count: stats?.archived },
         ]} />
         <EntityListCard
