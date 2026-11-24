@@ -84,6 +84,10 @@ class TrashInfoView(APIView):
                 # Come la lista: solo le issue delle aree che l'utente vede.
                 from issues.visibility import visible_issues_q
                 qs = qs.filter(visible_issues_q(request.user))
+            elif key == "purchase-orders":
+                # Come la lista: solo i PO delle aree che l'utente vede.
+                from purchaseorders.visibility import visible_po_q
+                qs = qs.filter(visible_po_q(request.user))
             objs = list(qs)
             if not objs:
                 data[key] = {}

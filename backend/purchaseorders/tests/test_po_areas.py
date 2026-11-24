@@ -147,3 +147,26 @@ def test_trash_list_respects_area(world):
     PurchaseOrderEntry.objects.update(deleted_at=timezone.now())
     c = _client(world["bo"])
     assert _ids(c, "only_deleted=1") == {world["p_bo"].id, world["p_none"].id}
+
+
+def test_trash_info_hides_other_area_po(world):
+    from django.utils import timezone
+    PurchaseOrderEntry.objects.update(deleted_at=timezone.now())
+    c = _client(world["bo"])
+    ids = f"{world['p_rn'].id},{world['p_bo'].id}"
+    res = c.get("/api/trash/info/", {"purchase-orders": ids})
+    assert res.status_code == 200
+    assert set(res.data["purchase-orders"]) == {str(world["p_bo"].id)}
+
+
+def test_bulk_restore_only_editable(world):
+    from django.utils import timezone
+    PurchaseOrderEntry.objects.update(deleted_at=timezone.now())
+    c = _client(world["bo"], with_all=True)
+    r = c.post(f"{URL}bulk_restore/", {"ids": [world["p_bo"].id, world["p_rn"].id, world["p_none"].id]}, format="json")
+    assert r.status_code == 200, r.content
+    for k in ("p_bo", "p_none"):
+        world[k].refresh_from_db()
+        assert world[k].deleted_at is None
+    world["p_rn"].refresh_from_db()
+    assert world["p_rn"].deleted_at is not None
