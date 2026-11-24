@@ -22,7 +22,7 @@ import { deviceLabel, type DeviceDetail, type DeviceListItem } from '../features
 
 const PATH = '/devices/' as const
 const MONO = { fontFamily: '"Geist Mono", ui-monospace, monospace', fontSize: 12.5 } as const
-const cell = (children: React.ReactNode) => <Box component="span" sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{children || '—'}</Box>
+const cell = (children: React.ReactNode) => <Box component="span" sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' }}>{typeof children === 'string' || children == null || children === '' ? <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{children || '—'}</Box> : children}</Box>
 
 /** Device seguiti da Biotron (vendor dell'elenco «Vendor»): spec 2026-11-21, «Device in Archie». */
 export default function Devices() {
@@ -79,7 +79,7 @@ export default function Devices() {
   }
 
   const columns: GridColDef<DeviceListItem>[] = [
-    { field: 'type__name', headerName: 'Device', flex: 1.2, minWidth: 220, valueGetter: (_v, r) => deviceLabel(r), renderCell: (p) => cell(<><Box component="span" sx={{ display: 'inline-flex', mr: 1, color: 'text.secondary' }}><CampoIcon name="activity" size={16} /></Box>{[p.row.type_name, p.row.manufacturer_name, p.row.model].filter(Boolean).join(' · ') || `Device #${p.row.id}`}</>) },
+    { field: 'type__name', headerName: 'Device', flex: 1.2, minWidth: 220, valueGetter: (_v, r) => deviceLabel(r), renderCell: (p) => cell(<><Box component="span" sx={{ display: 'inline-flex', flex: 'none', mr: 1, color: 'text.secondary' }}><CampoIcon name="activity" size={16} /></Box><Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{[p.row.type_name, p.row.manufacturer_name, p.row.model].filter(Boolean).join(' · ') || `Device #${p.row.id}`}</Box></>) },
     { field: 'customer__name', headerName: 'Cliente', flex: 1, minWidth: 160, renderCell: (p) => cell(p.row.customer_name) },
     { field: 'site__name', headerName: 'Sito', flex: 1, minWidth: 150, renderCell: (p) => cell(p.row.site_display_name || p.row.site_name) },
     { field: 'serial_number', headerName: 'Seriale', width: 140, renderCell: (p) => cell(<Box component="span" sx={MONO}>{p.row.serial_number}</Box>) },
