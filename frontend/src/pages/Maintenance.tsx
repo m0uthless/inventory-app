@@ -281,9 +281,9 @@ export default function Maintenance() {
     return [
       { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon />, onClick: () => toggle(r) },
       { key: 'selall', label: 'Seleziona tutte le visibili', icon: <LibraryAddCheckOutlinedIcon />, hidden: selected.size > 0, onClick: () => toggleMany(rows) },
-      { key: 'rp', label: many ? `Registra rapportino per le ${selected.size} selezionate` : 'Registra rapportino', icon: <CheckIcon />, hidden: !canRegister, dividerBefore: true, strong: many, onClick: () => setRpRows(many ? selectedList : [r]) },
+      { key: 'rp', label: many ? `Registra rapportino per le ${selected.size} selezionate` : 'Registra rapportino', icon: <CheckIcon />, hidden: !canRegister, strong: many, onClick: () => setRpRows(many ? selectedList : [r]) },
       { key: 'np', label: many ? `Non prevista per le ${selected.size} selezionate` : 'Non prevista', icon: <CloseIcon />, hidden: !canRegister, onClick: () => void markNotPlanned(many ? selectedList : [r]) },
-      { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon />, dividerBefore: true, onClick: () => openRow(r) },
+      { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon />, onClick: () => openRow(r) },
       { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon />, onClick: () => navigate(`/maintenance/plans?apri=${r.plan_id}&${mtTargetQuery(r.target)}`) },
     ]
   })()
@@ -348,7 +348,6 @@ export default function Maintenance() {
               toolbar={{ compact: true, q: grid.q, onQChange: grid.setQ, searchLabel: 'Cerca scadenze…' }}
               grid={{
                 pageKey: dev ? 'maintenance-todo-device' : 'maintenance-todo-v2',
-                rowHeight: 54,
                 autoHeight: true,
                 username: me?.username,
                 filterConfig,

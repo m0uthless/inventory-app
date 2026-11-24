@@ -332,10 +332,10 @@ export default function Drive() {
         await copyToClipboard(`${window.location.origin}/drive?${it.kind === 'file' ? `file=${it.data.id}` : `cartella=${it.data.id}`}`)
         toast.success('Link copiato: chi lo apre deve avere accesso alla cartella')
       } },
-      { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: ic('check'), hidden: !canSelect, dividerBefore: true, onClick: () => toggle(key) },
-      { key: 'rename', label: 'Rinomina…', icon: ic('file'), hidden: !canChange, dividerBefore: true, onClick: () => { setRenameItem(it); setRenameName(it.data.name) } },
+      { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: ic('check'), hidden: !canSelect, onClick: () => toggle(key) },
+      { key: 'rename', label: 'Rinomina…', icon: ic('file'), hidden: !canChange, onClick: () => { setRenameItem(it); setRenameName(it.data.name) } },
       { key: 'move', label: 'Sposta in…', icon: ic('folder'), hidden: !canChange, onClick: () => openMove(it) },
-      { key: 'delete', label: 'Sposta nel cestino', icon: ic('trash'), hidden: !canDelete, dividerBefore: true, tone: 'danger', onClick: () => setDeleteItem(it) },
+      { key: 'delete', label: 'Sposta nel cestino', icon: ic('trash'), hidden: !canDelete, tone: 'danger', onClick: () => setDeleteItem(it) },
     ]
   })()
   const siblings = detail?.kind === 'file' ? files.filter((f) => f.folder === (detail.data as DriveFile).folder && f.id !== detail.data.id) : []

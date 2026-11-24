@@ -368,9 +368,9 @@ export default function Contracts() {
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => openDrawer(r.id) },
       { key: 'edit', label: 'Modifica', icon: <EditIcon fontSize="small" />, hidden: !canChange, onClick: () => runFromRow(r.id, 'edit') },
       { key: 'renew', label: 'Rinnova…', icon: <AutorenewIcon fontSize="small" />, hidden: !canChange || r.status !== 'attivo', onClick: () => runFromRow(r.id, 'renew') },
-      { key: 'customer', label: 'Apri il cliente', icon: <BusinessOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/customers${buildQuery({ open: r.customer })}`) },
+      { key: 'customer', label: 'Apri il cliente', icon: <BusinessOutlinedIcon fontSize="small" />, onClick: () => navigate(`/customers${buildQuery({ open: r.customer })}`) },
       { key: 'copy', label: 'Copia il codice', icon: <ContentCopyIcon fontSize="small" />, hidden: !r.code, onClick: async () => { await copyToClipboard(r.code); toast.success('Copiato') } },
-      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, dividerBefore: true, tone: 'danger', onClick: () => runFromRow(r.id, 'delete') },
+      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, tone: 'danger', onClick: () => runFromRow(r.id, 'delete') },
     ]
   })()
 

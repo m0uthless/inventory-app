@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Box, Divider, ListItemIcon, ListItemText, Menu, MenuItem, Typography, type MenuProps } from '@mui/material'
+import { Box, ListItemIcon, ListItemText, Menu, MenuItem, Typography, type MenuProps } from '@mui/material'
 import { useDrawerAppearance } from './DrawerShell'
 
 export type RowContextMenuItem = {
@@ -12,8 +12,6 @@ export type RowContextMenuItem = {
   tone?: 'default' | 'danger'
   badge?: string
   badgeTone?: 'success' | 'neutral'
-  /** Linea di separazione prima della voce. */
-  dividerBefore?: boolean
   /** Voce in evidenza (testo e icona nel colore primario). */
   strong?: boolean
 }
@@ -65,8 +63,7 @@ export default function RowContextMenu({ open, anchorPosition, onClose, items, t
           {subtitle ? <Typography noWrap sx={{ fontSize: 11.5, color: 'text.secondary' }}>{subtitle}</Typography> : null}
         </Box>
       ) : null}
-      {visibleItems.flatMap((item, i) => [
-        ...(item.dividerBefore && i > 0 ? [<Divider key={`${item.key}-div`} sx={{ my: '4px !important' }} />] : []),
+      {visibleItems.map((item) => (
         <MenuItem
           key={item.key}
           disabled={item.disabled}
@@ -104,8 +101,8 @@ export default function RowContextMenu({ open, anchorPosition, onClose, items, t
               {item.badge}
             </Box>
           )}
-        </MenuItem>,
-      ])}
+        </MenuItem>
+      ))}
     </Menu>
   )
 }

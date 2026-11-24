@@ -168,9 +168,9 @@ export default function MaintenancePlans() {
     return [
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => openPlan(r.id) },
       { key: 'edit', label: 'Modifica…', icon: <EditIcon fontSize="small" />, hidden: !canChange, onClick: () => setDlg({ plan: r }) },
-      { key: 'todo', label: 'Vedi le scadenze', icon: <EventOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance?m_plan=${r.id}&${mtTargetQuery(r.target)}`) },
+      { key: 'todo', label: 'Vedi le scadenze', icon: <EventOutlinedIcon fontSize="small" />, onClick: () => navigate(`/maintenance?m_plan=${r.id}&${mtTargetQuery(r.target)}`) },
       { key: 'pdf', label: 'Report PDF', icon: <PictureAsPdfOutlinedIcon fontSize="small" />, onClick: () => pdf(r) },
-      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, dividerBefore: true, tone: 'danger', onClick: () => setDelPlan(r) },
+      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, tone: 'danger', onClick: () => setDelPlan(r) },
     ]
   })()
 
@@ -272,7 +272,6 @@ export default function MaintenancePlans() {
           grid={{
             pageKey: dev ? 'maintenance-plans-device' : 'maintenance-plans-v2',
             autoHeight: true,
-            rowHeight: 54,
             username: me?.username,
             filterConfig,
             emptyState: view === 'overdue' ? { title: 'Nessun piano con scadute', subtitle: 'Tutti i piani sono in regola.' } : view === 'completed' ? { title: 'Nessun piano completato', subtitle: dev ? 'I piani compaiono qui quando tutti i device del ciclo sono registrati.' : 'I piani compaiono qui quando tutti gli inventari del ciclo sono registrati.' } : { title: 'Nessun piano', subtitle: 'Crea un piano per programmare le manutenzioni di un cliente.' },

@@ -193,12 +193,12 @@ export default function Rapportini() {
     return [
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => { setFocusId(r.id); setOpenId(r.id) } },
       { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon fontSize="small" />, onClick: () => toggle(r.id) },
-      { key: 'pdf-up', label: r.pdf_url ? 'Sostituisci il PDF' : 'Carica il PDF', icon: <UploadFileOutlinedIcon fontSize="small" />, hidden: np || !canChange || Boolean(r.report), disabled: busy, dividerBefore: true, onClick: () => { setPdfTarget(r.id); rowPdfRef.current?.click() } },
+      { key: 'pdf-up', label: r.pdf_url ? 'Sostituisci il PDF' : 'Carica il PDF', icon: <UploadFileOutlinedIcon fontSize="small" />, hidden: np || !canChange || Boolean(r.report), disabled: busy, onClick: () => { setPdfTarget(r.id); rowPdfRef.current?.click() } },
       { key: 'pdf-open', label: 'Apri il PDF', icon: <PictureAsPdfOutlinedIcon fontSize="small" />, hidden: !r.pdf_url, onClick: () => { window.open(r.pdf_url ?? '', '_blank', 'noopener') } },
       { key: 'issue', label: 'Apri issue', icon: <ReportProblemOutlinedIcon fontSize="small" />, hidden: !bad || !canAddIssue || Boolean(r.device), onClick: () => void openIssue(r) },
       { key: 'np', label: 'Segna come non prevista', icon: <CloseIcon fontSize="small" />, hidden: np || !canChange || Boolean(r.report), onClick: () => void notPlanned(r.id) },
-      { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}&${mtTargetQuery(r.device ? 'device' : 'inventory')}`) },
-      { key: 'trash', label: 'Sposta nel Cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset || !r.report, dividerBefore: true, tone: 'danger', onClick: () => setTrashId(r.id) },
+      { key: 'plan', label: 'Apri il piano', icon: <BuildOutlinedIcon fontSize="small" />, onClick: () => navigate(`/maintenance/plans?apri=${r.plan}&${mtTargetQuery(r.device ? 'device' : 'inventory')}`) },
+      { key: 'trash', label: 'Sposta nel Cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset || !r.report, tone: 'danger', onClick: () => setTrashId(r.id) },
       { key: 'reset', label: 'Elimina il rapportino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canReset || Boolean(r.report), tone: 'danger', onClick: () => setResetIds([r.id]) },
     ]
   })()
@@ -350,7 +350,6 @@ export default function Rapportini() {
           grid={{
             pageKey: dev ? 'maintenance-events-device' : 'maintenance-events-v2',
             autoHeight: true,
-            rowHeight: 54,
             username: me?.username,
             filterConfig,
             emptyState: view === 'follow' ? { title: 'Nessun KO o parziale', subtitle: 'Tutti gli interventi sono andati a buon fine.' } : view === 'nopdf' ? { title: 'Tutti i PDF sono allegati', subtitle: 'Nessun rapportino in attesa del firmato.' } : { title: 'Nessun rapportino', subtitle: 'I rapportini compaiono qui quando registri una manutenzione.' },

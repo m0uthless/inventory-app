@@ -71,12 +71,12 @@ export function UserRowMenu({ anchor, onClose, groups, currentUserId, currentUse
       { key: 'open', label: 'Apri', icon: icon('eye'), strong: true, onClick: () => onOpen(u.id) },
       { key: 'pw', label: 'Reimposta password…', icon: icon('key'), hidden: locked, onClick: () => { setTarget(u); setConfirmPw(true) } },
       { key: 'group', label: 'Aggiungi a un gruppo…', icon: icon('users'), hidden: locked || u.profile.is_philips || !freeGroups.length, onClick: () => { if (anchor) setGroupMenu(anchor) } },
-      { key: 'email', label: "Copia l'email", icon: icon('copy'), dividerBefore: true, hidden: !u.email, onClick: () => copy(u.email, 'Email') },
+      { key: 'email', label: "Copia l'email", icon: icon('copy'), hidden: !u.email, onClick: () => copy(u.email, 'Email') },
       { key: 'username', label: 'Copia lo username', icon: icon('copy'), onClick: () => copy(u.username, 'Username') },
       { key: 'audit', label: "Vedi l'attività", icon: icon('history'), hidden: !canAudit, onClick: () => navigate(`/audit?actor=${u.id}`) },
       u.is_active
-        ? { key: 'off', label: 'Disattiva', icon: icon('lock'), dividerBefore: true, hidden: locked || self, disabled: busy, onClick: () => patch(u, { is_active: false }, 'Utente disattivato.') }
-        : { key: 'on', label: 'Riattiva', icon: icon('restore'), dividerBefore: true, hidden: locked || self, disabled: busy, onClick: () => patch(u, { is_active: true }, 'Utente riattivato.') },
+        ? { key: 'off', label: 'Disattiva', icon: icon('lock'), hidden: locked || self, disabled: busy, onClick: () => patch(u, { is_active: false }, 'Utente disattivato.') }
+        : { key: 'on', label: 'Riattiva', icon: icon('restore'), hidden: locked || self, disabled: busy, onClick: () => patch(u, { is_active: true }, 'Utente riattivato.') },
       { key: 'delete', label: 'Elimina…', icon: icon('trash'), tone: 'danger', hidden: u.is_superuser || locked || self, onClick: () => { setTarget(u); setDel(true) } },
     ]
   })()
@@ -129,7 +129,7 @@ export function GroupCardMenu({ anchor, onClose, users, onOpen, onDuplicate, onD
     { key: 'open', label: 'Apri', icon: icon('eye'), strong: true, onClick: () => onOpen(g.id) },
     { key: 'dup', label: 'Duplica…', icon: icon('layers'), onClick: () => onDuplicate(g) },
     { key: 'names', label: 'Copia i nomi dei membri', icon: icon('copy'), disabled: !members.length, onClick: async () => { await copyToClipboard(members.map(fullName).join(', ')); toast.success(`${members.length} ${members.length === 1 ? 'nome copiato' : 'nomi copiati'}`) } },
-    { key: 'delete', label: 'Elimina…', icon: icon('trash'), tone: 'danger', dividerBefore: true, onClick: () => setTarget(g) },
+    { key: 'delete', label: 'Elimina…', icon: icon('trash'), tone: 'danger', onClick: () => setTarget(g) },
   ] : []
 
   const n = target ? membersOf(target).length : 0
