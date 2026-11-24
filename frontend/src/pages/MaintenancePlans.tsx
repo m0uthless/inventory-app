@@ -40,6 +40,7 @@ import { generatePlanPdf } from '../features/maintenance/planPdf'
 import { planStateOf, scheduleText } from '../features/maintenance/mtModel'
 import { DueCell, PlanStateBadge } from '../features/maintenance/mtUi'
 import type { PlanRow } from './maintenanceTypes'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 // Elenco vuoto stabile mentre si caricano le scelte (stesso riferimento a ogni render).
 const NO_ROWS: never[] = []
@@ -222,7 +223,7 @@ export default function MaintenancePlans() {
       columns: [
         { label: 'Piano', getValue: (r) => r.title },
         { label: 'Cliente', getValue: (r) => r.customer_name ?? '' },
-        { label: dev ? 'Device' : 'Tipi', getValue: (r) => (r.target === 'device' ? String(r.covered_count ?? 0) : (r.inventory_type_labels ?? []).join(', ')) },
+        { label: dev ? TARGET_LABEL.device : 'Tipi', getValue: (r) => (r.target === 'device' ? String(r.covered_count ?? 0) : (r.inventory_type_labels ?? []).join(', ')) },
         { label: 'Cadenza', getValue: (r) => scheduleText(r) },
         { label: 'Inventari coperti', getValue: (r) => String(r.covered_count ?? '') },
         { label: 'Da fare', getValue: (r) => String(r.todo_count ?? '') },

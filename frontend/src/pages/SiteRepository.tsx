@@ -32,6 +32,7 @@ import DeviceDetailModal from '../features/devices/DeviceDetailModal'
 import type { DeviceDetail, DeviceListItem } from '../features/devices/types'
 import { groupDevicesByCustomer, matchDevice, vendorCounts } from '../features/siterepo/deviceRepo'
 import { DeviceCustomerBlock, DeviceHead, DeviceRow, VendorPanel, useVendorColor } from '../features/siterepo/DeviceTree'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 // ─── Dati ────────────────────────────────────────────────────────────────────
 
@@ -424,7 +425,7 @@ export default function SiteRepository() {
         </Box>
         {canViewDevices ? (
           <Box role="group" aria-label="Cosa mostrare" sx={{ display: 'inline-flex', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'archie.surface2', flex: 'none' }}>
-            {([['it', 'IT Asset', 'server'], ['dev', 'Device', 'activity']] as const).map(([k, l, icon]) => (
+            {([['it', TARGET_LABEL.inventory, 'server'], ['dev', TARGET_LABEL.device, 'activity']] as const).map(([k, l, icon]) => (
               <ButtonBase key={k} aria-pressed={mode === k} onClick={() => { if (mode !== k) setMode(k) }} sx={segSx(mode === k)}><CampoIcon name={icon} size={15} />{l}</ButtonBase>
             ))}
           </Box>
@@ -532,7 +533,7 @@ export default function SiteRepository() {
 
             <Box ref={listRef} sx={{ ...panelSx, overflow: 'hidden' }}>
               <Box aria-hidden sx={{ ...(dev ? provColsDev : provCols), minHeight: 34, px: 1.75, bgcolor: 'archie.surface2', borderBottom: '1px solid', borderColor: 'divider', fontSize: 12, fontWeight: 550, color: 'text.secondary', '& > :nth-of-type(n+3)': { textAlign: 'right' } }}>
-                <span /><span>{groupBy === 'city' ? 'Città' : 'Provincia'}</span><span>Clienti</span><span>Siti</span>{dev ? <span>Device</span> : <><span>Asset</span><span>Con issue</span></>}
+                <span /><span>{groupBy === 'city' ? 'Città' : 'Provincia'}</span><span>Clienti</span><span>Siti</span>{dev ? <span>{TARGET_LABEL.device}</span> : <><span>Asset</span><span>Con issue</span></>}
               </Box>
               {!customers || (dev && !devices) ? [0, 1, 2, 3].map((i) => <Box key={i} sx={{ px: 1.75, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}><Skeleton width="40%" /><Skeleton width="20%" /></Box>)
                 : !list.length ? <Typography sx={{ p: 3, fontSize: 13, color: 'text.secondary' }}>{dev ? (vendor ? `Nessun device ${vendor} seguito in questo territorio.` : 'Nessun device seguito in questo territorio. I device del Portal si seguono assegnando il vendor dall\'admin.') : 'Nessun cliente in questo territorio.'}</Typography>

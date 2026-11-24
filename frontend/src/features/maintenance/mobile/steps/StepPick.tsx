@@ -10,6 +10,7 @@ import { dShort } from '../../../contracts/contractModel'
 import { rowKey, rowName, rowSub } from '../../mtModel'
 import type { PoRequest } from '../reportDraft'
 import { BigChoice, StepTitle } from './parts'
+import { TARGET_LABEL } from '../../../assets/groupLabels'
 
 type Lists = { overdue: TodoRow[]; next30: TodoRow[] }
 
@@ -132,7 +133,7 @@ export default function StepPick({ onPick, onPickRequest, todo = true, onRequest
       {requests}
       <StepTitle hint="Scegli la manutenzione da registrare: scadute e prossimi 30 giorni.">Quale scadenza</StepTitle>
       <BigChoice label="Lato" columns={2} value={target} onChange={setTarget}
-        options={[{ value: 'inventory', label: 'IT Asset' }, { value: 'device', label: 'Device' }]} />
+        options={[{ value: 'inventory', label: TARGET_LABEL.inventory }, { value: 'device', label: TARGET_LABEL.device }]} />
       <TextField fullWidth type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cliente, asset o S/N"
         slotProps={{ htmlInput: { 'aria-label': 'Cerca' }, input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
         sx={{ '& .MuiInputBase-root': { minHeight: 48, fontSize: 16 } }} />

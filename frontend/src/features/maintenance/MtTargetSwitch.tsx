@@ -3,6 +3,7 @@ import type { Theme } from '@mui/material/styles'
 
 import { CampoIcon } from '../../ui/campo'
 import type { MtTarget } from '../../pages/maintenanceTypes'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 const segSx = (on: boolean) => ({
   height: 30, px: 1.25, gap: 0.75, borderRadius: '6px', fontSize: 13, fontWeight: 550,
@@ -16,7 +17,7 @@ const segSx = (on: boolean) => ({
 export default function MtTargetSwitch({ value, onChange, otherOverdue }: { value: MtTarget; onChange: (t: MtTarget) => void; otherOverdue: number }) {
   return (
     <Box role="group" aria-label="Cosa mostrare" sx={{ display: 'inline-flex', gap: '2px', p: '3px', border: '1px solid', borderColor: 'divider', borderRadius: '9px', bgcolor: 'background.paper', flex: 'none' }}>
-      {([['inventory', 'IT Asset', 'server'], ['device', 'Device', 'activity']] as const).map(([k, l, icon]) => {
+      {([['inventory', TARGET_LABEL.inventory, 'server'], ['device', TARGET_LABEL.device, 'activity']] as const).map(([k, l, icon]) => {
         const warn = k !== value && otherOverdue > 0
         return (
           <ButtonBase key={k} aria-pressed={value === k} onClick={() => { if (value !== k) onChange(k) }} sx={segSx(value === k)}>

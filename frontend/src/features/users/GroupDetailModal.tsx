@@ -10,6 +10,7 @@ import { LEVEL_TO_RWD, rwdLevelIndex, rwdToLevel } from '../../types/adminUsers'
 import { PermMatrix } from './PermMatrix'
 import { LEVEL_LABEL, archieModules, fullName, portalModules } from './usersModel'
 import { ExtraPermissions, LevelPicker, UserAvatar } from './usersUi'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 const BAND_HEAT: Record<RwdLevel, string> = { none: 'rgb(255 255 255 / .14)', read: 'rgb(255 255 255 / .38)', read_write: 'rgb(255 255 255 / .62)', full: '#fff' }
 const isAdmin = (u: AdminUserRow) => u.is_superuser || u.is_staff
@@ -210,8 +211,8 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
               helperText="Con quale lato i membri aprono Site Repository e Manutenzione (vale se l'utente non ne ha uno suo)"
               slotProps={{ select: { displayEmpty: true, SelectDisplayProps: { 'aria-label': 'Lato predefinito' } as React.HTMLAttributes<HTMLDivElement> }, inputLabel: { shrink: true } }}>
               <MenuItem value="">Nessuno</MenuItem>
-              <MenuItem value="inventory">IT Asset</MenuItem>
-              <MenuItem value="device">Device</MenuItem>
+              <MenuItem value="inventory">{TARGET_LABEL.inventory}</MenuItem>
+              <MenuItem value="device">{TARGET_LABEL.device}</MenuItem>
             </TextField>
             <Box sx={{ display: 'flex', gap: 1, mt: 1.75, flexWrap: 'wrap' }}>
               <Button variant="outlined" disabled={busy} startIcon={<CampoIcon name="copy" size={15} />} onClick={() => onDuplicate(group)}>Duplica…</Button>

@@ -14,6 +14,7 @@ import PlanDevicePicker from './PlanDevicePicker'
 import { usePublicSettings } from '../settings/publicSettings'
 import { scheduleText } from './mtModel'
 import { fetchAll } from '../../api/fetchAll'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 type Customer = { id: number; name: string; display_name?: string | null }
 type Lookup = { id: number; label: string; is_hw?: boolean }
@@ -75,8 +76,8 @@ function perYearText(f: Pick<Form, 'schedule_type' | 'interval_value' | 'interva
 }
 
 const KINDS: { value: MtTarget; icon: 'server' | 'activity'; title: string; kind: string; desc: string }[] = [
-  { value: 'inventory', icon: 'server', title: 'IT Asset', kind: 'Inventari per tipo', desc: 'Vale per tutti gli inventari del cliente dei tipi scelti, anche quelli aggiunti dopo.' },
-  { value: 'device', icon: 'activity', title: 'Device', kind: 'Scelti uno per uno', desc: "Solo i device seguiti del cliente. Il numero di interventi l'anno lo dà la cadenza." },
+  { value: 'inventory', icon: 'server', title: TARGET_LABEL.inventory, kind: 'Inventari per tipo', desc: 'Vale per tutti gli inventari del cliente dei tipi scelti, anche quelli aggiunti dopo.' },
+  { value: 'device', icon: 'activity', title: TARGET_LABEL.device, kind: 'Scelti uno per uno', desc: "Solo i device seguiti del cliente. Il numero di interventi l'anno lo dà la cadenza." },
 ]
 
 export default function PlanDialog({ open, plan, customers, onClose, onSaved, areas = [], myArea = null, defaultTarget = 'inventory' }: Props) {

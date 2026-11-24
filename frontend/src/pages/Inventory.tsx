@@ -34,6 +34,7 @@ import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMe
 import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { fetchAll } from '../api/fetchAll'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 type LookupItem = { id: number; label: string; key?: string }
 
@@ -665,7 +666,7 @@ export default function Inventory() {
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
-        title="Inventari"
+        title={TARGET_LABEL.inventory}
         actions={<Can perm={PERMS.inventory.inventory.add}><Button startIcon={<AddIcon />} variant="contained" onClick={() => void openCreate()}>Nuovo inventario</Button></Can>}
       />
       <InventoryKpis summary={summary} view={view} onView={setView} onType={(id) => setTypeId(typeId === id ? '' : id, filterOpts)} />

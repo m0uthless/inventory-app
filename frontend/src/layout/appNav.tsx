@@ -1,6 +1,7 @@
 import * as React from 'react'
 
 import { CampoIcon } from '../ui/campo/CampoIcon'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 /**
  * Navigazione del restyle "Campo sterile" (frontend/DESIGN.md › Navigation).
@@ -63,8 +64,8 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Site Repository', path: '/site-repository', icon: <CampoIcon name="layers" />,
         permAny: ['inventory.view_inventory', 'crm.view_customer', 'crm.view_site', 'crm.view_contact'],
         children: [
-          { label: 'IT Asset', path: '/inventory', perm: 'inventory.view_inventory' },
-          { label: 'Device', path: '/devices', perm: 'device.view_device' },
+          { label: TARGET_LABEL.inventory, path: '/inventory', perm: 'inventory.view_inventory' },
+          { label: TARGET_LABEL.device, path: '/devices', perm: 'device.view_device' },
         ],
       },
       { label: 'Clienti', path: '/customers', icon: <CampoIcon name="building" />, perm: 'crm.view_customer' },
@@ -135,9 +136,9 @@ const ROUTE_TITLES: Array<[prefix: string, title: string]> = [
   ['/customers', 'Clienti'],
   ['/sites', 'Siti'],
   ['/contacts', 'Contatti'],
-  ['/inventory', 'IT Asset'],
+  ['/inventory', TARGET_LABEL.inventory],
   ['/monitors', 'Monitor'],
-  ['/devices', 'Device'],
+  ['/devices', TARGET_LABEL.device],
   ['/maintenance', 'Manutenzione'],
   ['/issues', 'Issue'],
   ['/tasks', 'Task di area'],

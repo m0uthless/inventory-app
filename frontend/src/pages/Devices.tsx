@@ -19,6 +19,7 @@ import { CampoIcon, FilterOptionList, PageHead, TableBar, headerFilterGridSx, ty
 import DeviceDetailModal from '../features/devices/DeviceDetailModal'
 import DeviceDialog from '../features/devices/DeviceDialog'
 import { deviceLabel, type DeviceDetail, type DeviceListItem } from '../features/devices/types'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 const PATH = '/devices/' as const
 const MONO = { fontFamily: '"Geist Mono", ui-monospace, monospace', fontSize: 12.5 } as const
@@ -79,7 +80,7 @@ export default function Devices() {
   }
 
   const columns: GridColDef<DeviceListItem>[] = [
-    { field: 'type__name', headerName: 'Device', flex: 1.2, minWidth: 220, valueGetter: (_v, r) => deviceLabel(r), renderCell: (p) => cell(<><Box component="span" sx={{ display: 'inline-flex', flex: 'none', mr: 1, color: 'text.secondary' }}><CampoIcon name="activity" size={16} /></Box><Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{[p.row.type_name, p.row.manufacturer_name, p.row.model].filter(Boolean).join(' · ') || `Device #${p.row.id}`}</Box></>) },
+    { field: 'type__name', headerName: TARGET_LABEL.device, flex: 1.2, minWidth: 220, valueGetter: (_v, r) => deviceLabel(r), renderCell: (p) => cell(<><Box component="span" sx={{ display: 'inline-flex', flex: 'none', mr: 1, color: 'text.secondary' }}><CampoIcon name="activity" size={16} /></Box><Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{[p.row.type_name, p.row.manufacturer_name, p.row.model].filter(Boolean).join(' · ') || `Device #${p.row.id}`}</Box></>) },
     { field: 'customer__name', headerName: 'Cliente', flex: 1, minWidth: 160, renderCell: (p) => cell(p.row.customer_name) },
     { field: 'site__name', headerName: 'Sito', flex: 1, minWidth: 150, renderCell: (p) => cell(p.row.site_display_name || p.row.site_name) },
     { field: 'serial_number', headerName: 'Seriale', width: 140, renderCell: (p) => cell(<Box component="span" sx={MONO}>{p.row.serial_number}</Box>) },
@@ -97,7 +98,7 @@ export default function Devices() {
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title="Device" actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setCreating(true)}>Nuovo device</Button> : null} />
+      <PageHead title={TARGET_LABEL.device} actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setCreating(true)}>Nuovo device</Button> : null} />
       <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: -1, mb: 1.5 }}>
         I device seguiti da un vendor dell'elenco «Vendor». Gli altri device dei clienti col Portal si aggiungono assegnando il vendor dall'admin.
       </Typography>

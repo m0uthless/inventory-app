@@ -6,6 +6,7 @@ import PlanDialog from './PlanDialog'
 import { resetPublicSettingsCache } from '../settings/publicSettings'
 import { THEME_REGISTRY } from '../../theme/themeRegistry'
 import type { PlanRow } from '../../pages/maintenanceTypes'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 const theme = THEME_REGISTRY.default.build('light')
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
@@ -39,8 +40,8 @@ describe('PlanDialog · cosa copre', () => {
   it('in creazione chiede cosa copre il piano', () => {
     show()
     const g = screen.getByRole('radiogroup', { name: 'Cosa copre' })
-    expect(within(g).getByRole('radio', { name: /IT Asset/ })).toBeTruthy()
-    expect(within(g).getByRole('radio', { name: /Device/ })).toBeTruthy()
+    expect(within(g).getByRole('radio', { name: new RegExp(TARGET_LABEL.inventory) })).toBeTruthy()
+    expect(within(g).getByRole('radio', { name: new RegExp(TARGET_LABEL.device) })).toBeTruthy()
     expect(screen.getByText('Inventari per tipo')).toBeTruthy()
     expect(screen.getByText('Scelti uno per uno')).toBeTruthy()
   })

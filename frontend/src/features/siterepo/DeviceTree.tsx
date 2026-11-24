@@ -9,6 +9,7 @@ import type { DeviceListItem } from '../devices/types'
 import type { DeviceCustomerGroup, DeviceSite } from './deviceRepo'
 import { Chevron, countSx, focusInset, Highlight, NameCell } from './RepoTree'
 import type { RepoCustomer } from './types'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 /*
  * Site Repository in modalità Device (anteprima design-previews/srd-base.html): sotto ogni sito i device
@@ -38,7 +39,7 @@ const devCols = {
 export function DeviceHead() {
   return (
     <Box aria-hidden sx={{ ...devCols, height: 30, px: 1.5, fontSize: 11, fontWeight: 550, color: 'text.secondary', bgcolor: 'archie.surface2', borderBottom: '1px solid', borderColor: 'divider', '@media (max-width: 760px)': { display: 'none' } }}>
-      <span /><span>Device</span><span>Seriale</span><span>Vendor</span><span>Reparto</span><span>Stato</span>
+      <span /><span>{TARGET_LABEL.device}</span><span>Seriale</span><span>Vendor</span><span>Reparto</span><span>Stato</span>
     </Box>
   )
 }

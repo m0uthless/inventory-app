@@ -41,6 +41,7 @@ import RapportinoDialog from '../features/maintenance/RapportinoDialog'
 import { RESULT_LABEL, unsignedIds, type Result } from '../features/maintenance/mtModel'
 import { ResultBadge } from '../features/maintenance/mtUi'
 import type { EventRow } from './maintenanceTypes'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 // Elenco vuoto stabile mentre si caricano le scelte (stesso riferimento a ogni render).
 const NO_ROWS: never[] = []
@@ -213,7 +214,7 @@ export default function Rapportini() {
     { field: 'performed_at', headerName: 'Data', width: 128, renderCell: (p) => <Box sx={{ lineHeight: 1.25, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{dShort(p.row.performed_at)}<Box sx={{ fontSize: 12, color: 'text.secondary' }}>{daysLabel(p.row.performed_at)}</Box></Box> },
     { field: 'result', headerName: 'Esito', width: 132, sortable: false, renderCell: (p) => <ResultBadge result={p.row.result as Result} /> },
     { field: 'customer_name', headerName: 'Cliente · sito', width: 200, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.customer_name}</Box><Box sx={{ fontSize: 12, color: 'text.secondary', ...ellipsis }}>{p.row.site_name || '—'}</Box></Box> },
-    { field: 'inventory_name', headerName: dev ? 'Device' : 'Inventario', flex: 1, minWidth: 190, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.device ? p.row.device_label : p.row.inventory_name}</Box><Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'text.secondary', ...ellipsis }}>{p.row.device ? (p.row.device_serial ? `SN ${p.row.device_serial}` : '—') : p.row.inventory_knumber || p.row.inventory_hostname || '—'}</Box></Box> },
+    { field: 'inventory_name', headerName: dev ? TARGET_LABEL.device : TARGET_LABEL.inventory, flex: 1, minWidth: 190, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.device ? p.row.device_label : p.row.inventory_name}</Box><Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'text.secondary', ...ellipsis }}>{p.row.device ? (p.row.device_serial ? `SN ${p.row.device_serial}` : '—') : p.row.inventory_knumber || p.row.inventory_hostname || '—'}</Box></Box> },
     { field: 'plan_title', headerName: 'Piano', flex: 1, minWidth: 180, sortable: false, renderCell: (p) => <Box component="span" sx={{ fontSize: 13, ...ellipsis }}>{p.row.plan_title}</Box> },
     { field: 'tech_name', headerName: 'Tecnico', width: 160, sortable: false, renderCell: (p) => (p.row.result === 'not_planned' || !p.row.tech_name ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <Box component="span" sx={ellipsis}>{p.row.tech_name}</Box>) },
     {
@@ -264,7 +265,7 @@ export default function Rapportini() {
         { label: 'Esito', getValue: (r) => RESULT_LABEL[r.result as Result] ?? r.result },
         { label: 'Cliente', getValue: (r) => r.customer_name ?? '' },
         { label: 'Sito', getValue: (r) => r.site_name ?? '' },
-        { label: dev ? 'Device' : 'Inventario', getValue: (r) => (r.device ? r.device_label ?? '' : r.inventory_name ?? '') },
+        { label: dev ? TARGET_LABEL.device : TARGET_LABEL.inventory, getValue: (r) => (r.device ? r.device_label ?? '' : r.inventory_name ?? '') },
         ...(dev ? [{ label: 'Seriale', getValue: (r: EventRow) => r.device_serial ?? '' }] : []),
         { label: 'KNumber', getValue: (r) => r.inventory_knumber ?? '' },
         { label: 'Piano', getValue: (r) => r.plan_title ?? '' },

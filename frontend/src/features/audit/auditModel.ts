@@ -1,4 +1,5 @@
 import type { CampoIconName } from '../../ui/campo'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 // Registro Audit (restyle "Campo sterile", anteprima design-previews/au-base.html, variante A · Registro).
 
@@ -77,8 +78,8 @@ export const ENTITY: Record<string, { label: string; open?: string }> = {
   'crm.site': { label: 'Siti', open: 'il sito' },
   'crm.contact': { label: 'Contatti', open: 'il contatto' },
   'crm.customervpnaccess': { label: 'VPN cliente' },
-  'inventory.inventory': { label: 'Inventari', open: "l'inventario" },
-  'device.device': { label: 'Device' },
+  'inventory.inventory': { label: TARGET_LABEL.inventory, open: "l'inventario" },
+  'device.device': { label: TARGET_LABEL.device },
   'issues.issue': { label: 'Issue', open: 'la issue' },
   'core.areatask': { label: 'Task di area', open: 'il task' },
   'contracts.contract': { label: 'Contratti', open: 'il contratto' },

@@ -41,6 +41,7 @@ import { ObjCell } from '../features/maintenance/mtUi'
 import { DueCell, PlanCell, ResultBadge } from '../features/maintenance/mtUi'
 import SignedReportButton from '../features/maintenance/SignedReportButton'
 import type { TodoRow } from './maintenanceTypes'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 // Elenco vuoto stabile mentre si caricano le scelte (stesso riferimento a ogni render).
 const NO_ROWS: never[] = []
@@ -182,7 +183,7 @@ export default function Maintenance() {
       renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.customer_name}</Box><Box sx={{ fontSize: 12, color: 'text.secondary', ...ellipsis }}>{p.row.site_name || '—'}</Box></Box>,
     },
     {
-      field: 'inventory_name', headerName: dev ? 'Device' : 'Inventario', flex: 1, minWidth: 200, sortable: false,
+      field: 'inventory_name', headerName: dev ? TARGET_LABEL.device : TARGET_LABEL.inventory, flex: 1, minWidth: 200, sortable: false,
       renderCell: (p) => <ObjCell row={p.row} />,
     },
     { field: 'type_label', headerName: 'Tipo', width: 120, sortable: false, renderCell: (p) => (p.row.type_label ? <Box component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary' }}>{p.row.type_label}</Box> : '—') },
@@ -236,12 +237,12 @@ export default function Maintenance() {
         { label: 'Cliente', getValue: (r) => r.customer_name },
         { label: 'Sito', getValue: (r) => r.site_name ?? '' },
         ...(dev ? [
-          { label: 'Device', getValue: (r: TodoRow) => rowName(r) },
+          { label: TARGET_LABEL.device, getValue: (r: TodoRow) => rowName(r) },
           { label: 'Seriale', getValue: (r: TodoRow) => r.serial_number ?? '' },
           { label: 'Reparto', getValue: (r: TodoRow) => r.reparto ?? '' },
           { label: 'Sala', getValue: (r: TodoRow) => r.room ?? '' },
         ] : [
-          { label: 'Inventario', getValue: (r: TodoRow) => rowName(r) },
+          { label: TARGET_LABEL.inventory, getValue: (r: TodoRow) => rowName(r) },
           { label: 'KNumber', getValue: (r: TodoRow) => r.knumber ?? '' },
           { label: 'Hostname', getValue: (r: TodoRow) => r.hostname ?? '' },
         ]),

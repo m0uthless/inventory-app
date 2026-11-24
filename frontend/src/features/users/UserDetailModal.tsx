@@ -16,6 +16,7 @@ import { archieModules, fullName, levelSource, maxLevel, portalModules, roleTags
 import { ExtraPermissions, GroupTag, LevelPicker, ResetPasswordResultDialog, UserAvatar } from './usersUi'
 import { PermMatrix } from './PermMatrix'
 import { SHOW_PHILIPS } from './visibleProfiles'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 type CustomerOption = { id: number; label: string }
 type Profile = AdminUserRow['profile']
@@ -341,8 +342,8 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
                 <TextField select fullWidth value={prof.default_asset_side ?? ''} disabled={locked} onChange={(e) => setFlag('default_asset_side', e.target.value as AssetSide)}
                   slotProps={{ select: { displayEmpty: true, SelectDisplayProps: { 'aria-label': 'Lato predefinito' } as React.HTMLAttributes<HTMLDivElement> } }}>
                   <MenuItem value="">Come il gruppo</MenuItem>
-                  <MenuItem value="inventory">IT Asset</MenuItem>
-                  <MenuItem value="device">Device</MenuItem>
+                  <MenuItem value="inventory">{TARGET_LABEL.inventory}</MenuItem>
+                  <MenuItem value="device">{TARGET_LABEL.device}</MenuItem>
                 </TextField>
                 <Typography sx={help}>Con quale lato si aprono Site Repository e Manutenzione</Typography>
               </Box>

@@ -21,6 +21,7 @@ import {
 } from './types'
 import { fetchAll } from '../../api/fetchAll'
 import { CampoIcon, QuickField, QuickFields, QuickForm, SelectPill, TextPill } from '../../ui/campo'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 type SiteOption = { id: number; name?: string | null; display_name?: string | null }
 type CustomerOption = { id: number; name: string; display_name?: string | null }
@@ -164,7 +165,7 @@ export default function DeviceDialog({ open, customerId: fixedCustomer = null, d
     <QuickForm
       dialogLabel={mode === 'create' ? 'Nuovo device' : 'Modifica device'}
       open={open} onClose={onClose} mode={mode} saving={saving} canSubmit={!loading} onSubmit={() => void save()}
-      crumb={{ icon: <CampoIcon name="activity" size={14} />, label: 'Device' }}
+      crumb={{ icon: <CampoIcon name="activity" size={14} />, label: TARGET_LABEL.device }}
       submitLabel={mode === 'create' ? 'Crea device' : 'Salva modifiche'}
       title={{ value: form.model, onChange: (v) => set('model', v), placeholder: 'Modello, es. Ingenuity CT', label: 'Modello', error: errors.model }}
       description={{ value: form.note, onChange: (v) => set('note', v), placeholder: 'Note…', label: 'Note' }}

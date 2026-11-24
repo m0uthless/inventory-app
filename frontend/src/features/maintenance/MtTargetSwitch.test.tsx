@@ -8,6 +8,7 @@ import MtTargetSwitch from './MtTargetSwitch'
 import { useMtTarget, useStartSide } from './mtTarget'
 import { rowKey, rowName, rowSub, rowTarget } from './mtModel'
 import type { TodoRow } from '../../pages/maintenanceTypes'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 let granted = new Set<string>(['device.view_device'])
 let side: 'inventory' | 'device' | undefined = undefined
@@ -24,7 +25,7 @@ describe('MtTargetSwitch', () => {
   it('mostra le scadute solo sul lato non scelto', () => {
     const { rerender } = render(<MtTargetSwitch value="inventory" onChange={vi.fn()} otherOverdue={3} />)
     expect(screen.getByLabelText('3 scadute')).toBeTruthy()
-    expect(screen.getByRole('button', { name: /Device/ }).textContent).toContain('3')
+    expect(screen.getByRole('button', { name: new RegExp(TARGET_LABEL.device) }).textContent).toContain('3')
     rerender(<MtTargetSwitch value="inventory" onChange={vi.fn()} otherOverdue={0} />)
     expect(screen.queryByLabelText(/scadute/)).toBeNull()
   })
@@ -32,7 +33,7 @@ describe('MtTargetSwitch', () => {
   it('clic su Device chiama onChange', () => {
     const onChange = vi.fn()
     render(<MtTargetSwitch value="inventory" onChange={onChange} otherOverdue={0} />)
-    fireEvent.click(screen.getByRole('button', { name: /Device/ }))
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(TARGET_LABEL.device) }))
     expect(onChange).toHaveBeenCalledWith('device')
   })
 

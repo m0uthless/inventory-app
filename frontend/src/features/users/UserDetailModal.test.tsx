@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UserDetailModal from './UserDetailModal'
 import { THEME_REGISTRY } from '../../theme/themeRegistry'
 import type { AdminGroupRow, AdminUserRow, PermissionModule } from '../../types/adminUsers'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 const theme = THEME_REGISTRY.default.build('light')
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn() }))
@@ -92,7 +93,7 @@ describe('UserDetailModal', () => {
     const sel = screen.getByRole('combobox', { name: 'Lato predefinito' })
     expect(sel).toHaveTextContent('Come il gruppo')
     fireEvent.mouseDown(sel)
-    fireEvent.click(await screen.findByRole('option', { name: 'Device' }))
+    fireEvent.click(await screen.findByRole('option', { name: TARGET_LABEL.device }))
     fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
     expect(api.patch.mock.calls[0][1].profile.default_asset_side).toBe('device')
