@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viste contratti vive · ARCHIE</title>
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-400_600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c; --primary-hover: #18584c; --primary-ink: #fff;
+  --canvas: #eef2f1; --paper: #fff; --paper-2: #f5f8f7; --frame: #e3eae8;
+  --line: #d5dedb; --line-strong: #b9c7c3;
+  --ink: #15201e; --muted: #5b6b67; --faint: #66766f;
+  --field: #e2f0eb; --neutral: #edf1f0;
+  --success: #2e7d4f; --success-bg: #e3f3e9;
+  --warning: #9a5b00; --warning-bg: #fbefd9;
+  --error: #c2362b; --error-bg: #fbe5e2;
+  --info: #2f5f9e; --info-bg: #e5edf8;
+  --seq-1: #b5d4cb; --seq-2: #6aa898; --seq-3: #2f7f6d; --seq-4: #164d42;
+  --float: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+  --focus: 0 0 0 3px rgb(31 107 92 / .28);
+  /* Colori del flusso PO: gli stessi dei badge di stato */
+  --st-ins: #5b6b67; --st-ins-bg: #edf1f0;
+  --st-inv: var(--info); --st-inv-bg: var(--info-bg);
+  --st-ric: var(--warning); --st-ric-bg: var(--warning-bg);
+  --st-fat: var(--success); --st-fat-bg: var(--success-bg);
+  --st-all: var(--primary); --st-all-bg: var(--field);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --primary-hover: #7ccab7; --primary-ink: #0b1513;
+  --canvas: #0f1615; --paper: #151e1c; --paper-2: #1a2523; --frame: #121a19;
+  --line: #2a3734; --line-strong: #3b4b47;
+  --ink: #e4ecea; --muted: #93a4a0; --faint: #8a9b97;
+  --field: #183a33; --neutral: #1d2826;
+  --success: #6cc493; --success-bg: #173226;
+  --warning: #e0a54a; --warning-bg: #33280f;
+  --error: #f08a80; --error-bg: #3a1a17;
+  --info: #8db3e6; --info-bg: #19263a;
+  --seq-1: #164d42; --seq-2: #2f7f6d; --seq-3: #6aa898; --seq-4: #b5d4cb;
+  --st-ins: #93a4a0; --st-ins-bg: #1d2826;
+  --float: 0 16px 40px -12px rgb(0 0 0 / .6);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 400 13px/1.5 Geist, system-ui, sans-serif; color: var(--ink); background: var(--frame); overflow: hidden; }
+::selection { background: var(--field); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 0; box-shadow: var(--focus); border-radius: 6px; }
+.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; font-weight: 500; }
+
+/* ── Shell (come nell'app dopo la proposta D) ─────────── */
+.shell { display: grid; grid-template-columns: 232px 1fr; height: calc(100vh - 30px); }
+.side { background: var(--frame); padding: 10px 10px 16px; overflow: hidden; }
+.brand { display: flex; align-items: center; height: 32px; padding: 0 8px; margin-bottom: 8px; }
+.brand img { height: 30px; }
+:root[data-theme="dark"] .brand img { filter: brightness(1.7) saturate(.8); }
+.nav-g { font-size: 11px; font-weight: 550; color: var(--muted); padding: 10px 8px 4px; }
+.nav a { display: flex; align-items: center; gap: 11px; height: 32px; padding: 0 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-weight: 500; border: 1px solid transparent; }
+.nav a .i { color: var(--muted); }
+.nav a.on { background: var(--paper); border-color: var(--primary); font-weight: 600; }
+.nav a.on .i { color: var(--primary); }
+.main { display: grid; grid-template-rows: 52px 1fr; min-width: 0; }
+.top { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 0; background: var(--frame); }
+.tab { position: absolute; left: 0; bottom: -1px; z-index: 2; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 16px 0 24px; background: var(--canvas); border: 1px solid var(--line); border-bottom: 0; border-radius: 14px 14px 0 0; }
+.tab h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.015em; white-space: nowrap; }
+.tab::after { content: ""; position: absolute; right: -14px; bottom: 0; width: 14px; height: 14px; background: radial-gradient(circle at 100% 0, transparent 13px, var(--line) 13px, var(--line) 14px, var(--canvas) 14.5px); }
+.area-pick { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-2); color: var(--muted); font-size: 12px; font-weight: 550; cursor: pointer; }
+.area-pick b { color: var(--ink); font-weight: 650; }
+.search { position: absolute; left: 50%; transform: translateX(-50%); width: min(520px, 40vw); height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; color: var(--faint); }
+.search span { flex: 1; white-space: nowrap; overflow: hidden; }
+kbd { font: 550 11px Geist, sans-serif; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; background: var(--paper-2); }
+.top-end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; position: relative; }
+.icon-btn:hover { background: var(--paper-2); border-color: var(--line); color: var(--ink); }
+.dot { position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--error); border: 1.5px solid var(--frame); }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--seq-3); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 650; }
+.btn { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); font-weight: 550; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.sheet { background: var(--canvas); border-top: 1px solid var(--line); border-left: 1px solid var(--line); overflow: hidden; min-height: 0; }
+.scroll { height: 100%; overflow: auto; padding: 14px 24px 24px; }
+.foot { height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 248px; background: var(--frame); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.year { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 2px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); font-weight: 650; }
+.year button { width: 26px; height: 26px; border: 0; background: transparent; border-radius: 5px; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+
+/* ── Pannello e viste ──────────────────────────────────── */
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.views { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); min-height: 76px; }
+.vt-list { display: flex; align-items: stretch; }
+.vt {
+  --c: var(--st-all); --c-bg: var(--st-all-bg);
+  position: relative; display: grid; align-content: center; gap: 1px; padding: 10px 18px 12px 16px; min-width: 0;
+  border: 0; border-right: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; overflow: hidden; isolation: isolate;
+  transition: background-color .18s ease;
+}
+.vt[data-st="ins"] { --c: var(--st-ins); --c-bg: var(--st-ins-bg); }
+.vt[data-st="inv"] { --c: var(--st-inv); --c-bg: var(--st-inv-bg); }
+.vt[data-st="ric"] { --c: var(--st-ric); --c-bg: var(--st-ric-bg); }
+.vt[data-st="fat"] { --c: var(--st-fat); --c-bg: var(--st-fat-bg); }
+.vt:hover { background: var(--paper-2); }
+.vt .l { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 550; color: var(--muted); white-space: nowrap; }
+.vt .n { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.vt .n b { font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.vt .n small { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vt .n small strong { color: var(--ink); font-weight: 650; }
+.vt[aria-selected="true"] .l { color: var(--ink); font-weight: 650; }
+.vt::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--primary); transform: scaleX(0); transform-origin: left; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+.vt[aria-selected="true"]::after { transform: scaleX(1); }
+.aside { margin-left: auto; display: grid; align-content: center; padding: 10px 12px 10px 16px; font-size: 12px; color: var(--muted); min-width: 250px; }
+.aside .lb { font-weight: 550; }
+.aside .lb b { color: var(--ink); font-weight: 650; }
+.distr { display: flex; gap: 2px; height: 6px; margin: 6px 0 4px; }
+.distr span { border-radius: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11.5px; }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.legend b { color: var(--ink); margin-left: 3px; }
+.tools { display: flex; align-items: center; gap: 2px; padding: 0 10px 0 4px; }
+
+/* Elementi delle varianti: spenti finché la variante non li accende */
+.ticks, .bar, .wm, .arrow, .nudge { display: none; }
+
+/* ═ A · Flusso: le tacche del badge di stato e una freccia fra un passo e l'altro ═ */
+[data-v~="flow"] .ticks { display: inline-flex; gap: 2px; }
+.ticks i { width: 5px; height: 9px; border-radius: 1.5px; background: var(--c); opacity: .22; }
+.ticks i.on { opacity: 1; }
+[data-v~="flow"] .vt[data-st] { padding-right: 26px; }
+[data-v~="wm"] .vt { padding-right: 34px; }
+/* La freccia sta fra due viste (larga 0), sopra a entrambe */
+[data-v~="flow"] .arrow { display: block; position: relative; width: 0; z-index: 5; align-self: center; }
+.arrow span { position: absolute; left: -11px; top: -11px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); color: var(--faint); }
+.arrow .i { width: 12px; height: 12px; }
+[data-v~="flow"] .vt .n b { color: var(--c); }
+[data-v~="flow"] .vt[data-st="ins"] .n b, [data-v~="flow"] .vt:not([data-st]) .n b { color: var(--ink); }
+
+/* ═ B · Barra d'importo: sotto ogni stato la sua quota in euro; insieme fanno l'avanzamento ═ */
+[data-v~="bar"] .bar { display: block; position: absolute; left: 16px; right: 18px; bottom: 9px; height: 4px; border-radius: 2px; background: var(--neutral); overflow: hidden; }
+[data-v~="bar"] .bar span { display: block; height: 100%; width: var(--w); background: var(--c); border-radius: 2px; transform-origin: left; }
+[data-v~="bar"] .vt { padding-bottom: 20px; }
+[data-v~="bar"] .aside .distr, [data-v~="bar"] .aside .legend { display: none; }
+
+/* ═ C · Filigrana: il simbolo dello stato grande, in trasparenza, nell'angolo ═ */
+[data-v~="wm"] .wm { display: block; position: absolute; right: 8px; top: 50%; width: 40px; height: 40px; margin-top: -20px; color: var(--c); opacity: .09; z-index: -1; stroke-width: 1.4; transition: opacity .2s ease, transform .45s cubic-bezier(.34,1.56,.64,1); }
+[data-v~="wm"] .vt:hover .wm { opacity: .2; transform: translate(-8px, -4px) rotate(-12deg) scale(1.18); }
+[data-v~="wm"] .vt[aria-selected="true"] .wm { opacity: .18; }
+
+/* ═ D · Tinta di stato: la vista scelta prende la tinta del suo stato; chi aspetta troppo pulsa ═ */
+[data-v~="tint"] .vt[aria-selected="true"] { background: var(--c-bg); }
+[data-v~="tint"] .vt[aria-selected="true"]::after { background: var(--c); }
+[data-v~="tint"] .vt[aria-selected="true"] .n b { color: var(--c); }
+[data-v~="tint"] .vt[data-st="ins"][aria-selected="true"] .n b { color: var(--ink); }
+[data-v~="tint"] .nudge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 650; color: var(--warning); background: var(--warning-bg); border-radius: 4px; padding: 0 5px; margin-left: 2px; }
+.nudge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* ═ Movimento all'apertura: numeri che contano e barre che crescono ═ */
+.grow .bar span { animation: grow .9s cubic-bezier(.2,.8,.2,1) both; }
+.grow .distr span { animation: grow .9s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .grow .bar span, .grow .distr span { animation: none; } .vt::after, .wm { transition: none; } }
+
+/* ── Tabella ───────────────────────────────────────────── */
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th { height: 36px; background: var(--paper-2); color: var(--muted); font-size: 12px; font-weight: 550; text-align: left; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { height: 40px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+tr:hover td { background: var(--paper-2); }
+td.r, th.r { text-align: right; }
+td b { font-weight: 650; }
+.sub { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+td.two { line-height: 1.3; }
+.sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 7px; }
+.typ { font-size: 11.5px; font-weight: 550; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--muted); }
+.typ.x { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); background: var(--success-bg); }
+.st { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px 0 7px; border-radius: 5px; font-size: 12px; font-weight: 550; }
+.st .tk { display: inline-flex; gap: 2px; }
+.st .tk i { width: 6px; height: 10px; border-radius: 2px; background: currentColor; opacity: .25; }
+.st .tk i.on { opacity: 1; }
+.st.ins { background: var(--st-ins-bg); color: var(--st-ins); }
+.st.inv { background: var(--st-inv-bg); color: var(--st-inv); }
+.st.ric { background: var(--st-ric-bg); color: var(--st-ric); }
+.st.fat { background: var(--st-fat-bg); color: var(--st-fat); }
+.muted { color: var(--muted); }
+
+/* ── Barra dell'anteprima ──────────────────────────────── */
+.pv { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--float); max-width: calc(100vw - 32px); overflow-x: auto; }
+.pv button { height: 30px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-weight: 550; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.pv button:hover { background: var(--paper-2); color: var(--ink); }
+.pv button[aria-pressed="true"] { background: var(--field); color: var(--ink); font-weight: 650; }
+.pv .lbl { font-size: 11px; font-weight: 600; color: var(--muted); padding: 0 6px 0 8px; }
+.pv .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; flex: none; }
+.note { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 49; width: min(780px, calc(100vw - 32px)); background: var(--ink); color: var(--paper); border-radius: 8px; padding: 8px 14px; font-size: 12.5px; line-height: 1.45; box-shadow: var(--float); }
+.note b { font-weight: 650; }
+.note[hidden] { display: none; }
+
+/* ── Contratti: stati del ciclo di vita ───────────────── */
+.vt[data-st="boz"] { --c: var(--st-ins); --c-bg: var(--st-ins-bg); }
+.vt[data-st="run"] { --c: var(--success); --c-bg: var(--success-bg); }
+.vt[data-st="att"] { --c: var(--warning); --c-bg: var(--warning-bg); }
+.vt[data-st="exp"] { --c: var(--error); --c-bg: var(--error-bg); }
+.vt[data-st="clo"] { --c: var(--faint); --c-bg: var(--neutral); }
+[data-v~="flow"] .vt[data-st="boz"] .n b, [data-v~="flow"] .vt[data-st="clo"] .n b { color: var(--ink); }
+[data-v~="tint"] .vt[data-st="boz"][aria-selected="true"] .n b, [data-v~="tint"] .vt[data-st="clo"][aria-selected="true"] .n b { color: var(--ink); }
+.nudge.err { color: var(--error); background: var(--error-bg); }
+/* «Chiusi» fuori dal flusso: un piccolo stacco prima */
+[data-v~="flow"] .vt[data-st="clo"] { margin-left: 10px; border-left: 1px solid var(--line); }
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; }
+.seg button { height: 26px; padding: 0 12px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-weight: 550; font-size: 12.5px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--field); color: var(--primary); font-weight: 650; }
+.tabseg { padding: 2px; }
+.tabseg button { height: 24px; padding: 0 10px; font-size: 12px; }
+.ctl { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ctl .btn { margin-left: auto; }
+/* Prossime scadenze come una linea dei prossimi 90 giorni */
+.track { position: relative; height: 14px; margin: 7px 0 3px; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 1px; background: var(--neutral); }
+.track .today { position: absolute; left: 0; top: 0; width: 2px; height: 14px; border-radius: 1px; background: var(--ink); }
+.track .p { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; border: 2px solid var(--paper); background: var(--muted); }
+.track .p.att { background: var(--warning); }
+.track .p.exp { background: var(--error); }
+.grow .track .p { animation: pop .5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+.aside { min-width: 120px; flex: 1 1 0; max-width: 300px; overflow: hidden; }
+.aside .lb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aside .first { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aside .first b { color: var(--ink); font-weight: 650; }
+/* Periodo del contratto nella tabella */
+.period { position: relative; display: block; height: 3px; border-radius: 2px; background: var(--neutral); width: 90px; }
+.period i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; width: var(--p); background: var(--c, var(--muted)); }
+.period b { position: absolute; top: -3px; left: var(--p); width: 9px; height: 9px; margin-left: -4px; border-radius: 50%; background: var(--paper); border: 2px solid var(--c, var(--muted)); }
+.cst { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 5px; font-size: 12px; font-weight: 550; }
+.cst.run { background: var(--success-bg); color: var(--success); } .cst.att { background: var(--warning-bg); color: var(--warning); }
+.cst.exp { background: var(--error-bg); color: var(--error); } .cst.boz, .cst.clo { background: var(--neutral); color: var(--muted); }
+.dsub { display: block; font-size: 11.5px; line-height: 1.2; }
+.dsub.att { color: var(--warning); font-weight: 650; } .dsub.exp { color: var(--error); font-weight: 650; } .dsub.n { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .grow .track .p { animation: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="chevD" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="chevL" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="chevR" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="columns" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="bag" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <!-- Simboli della filigrana -->
+  <symbol id="w-all" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+  <symbol id="w-ins" viewBox="0 0 24 24"><path d="M14.5 2 22 9.5 9 22.5H1.5V15Z"/><path d="m11.5 5 7.5 7.5"/></symbol>
+  <symbol id="w-inv" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="w-ric" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></symbol>
+  <symbol id="w-fat" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="w-boz" viewBox="0 0 24 24"><path d="M14.5 2 22 9.5 9 22.5H1.5V15Z"/><path d="m11.5 5 7.5 7.5"/></symbol>
+  <symbol id="w-run" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></symbol>
+  <symbol id="w-att" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="w-exp" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="w-clo" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="side" aria-label="Navigazione principale">
+    <div class="brand"><img src="shared/img/archie-logo.svg" alt="archie"></div>
+    <nav class="nav">
+      <div class="nav-g">Amministrazione</div>
+      <a href="#" class="on" aria-current="page"><svg class="i"><use href="#file"/></svg>Contratti</a>
+      <a href="pov-base.html"><svg class="i"><use href="#bag"/></svg>Purchase Order</a>
+      <a href="#"><svg class="i"><use href="#file"/></svg>Rimborso spese</a>
+      <a href="#"><svg class="i"><use href="#file"/></svg>Piano ferie</a>
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div class="tab"><h1>Contratti</h1><span class="seg tabseg" role="group" aria-label="Sezione"><button aria-pressed="true">Elenco</button><button>Valore</button></span></div>
+      <div class="search" role="search"><svg class="i"><use href="#search"/></svg><span>Cerca clienti, siti, inventari, issue…</span><kbd>Ctrl K</kbd></div>
+      <div class="top-end">
+        <button class="btn btn-primary"><svg class="i"><use href="#plus"/></svg>Nuovo contratto</button>
+        <button class="icon-btn" aria-label="Notifiche, 2 non lette"><svg class="i"><use href="#bell"/></svg><span class="dot"></span></button>
+        <span class="av">AR</span>
+      </div>
+    </header>
+    <div class="sheet"><div class="scroll">
+      
+      <section class="panel" aria-label="Elenco contratti">
+        <div class="views">
+          <div class="vt-list" role="tablist" aria-label="Viste" data-views></div>
+          <div class="aside" data-aside></div>
+          <div class="tools">
+            <button class="icon-btn" aria-label="Venditori" title="Venditori"><svg class="i"><use href="#users"/></svg></button>
+            <button class="icon-btn" aria-label="Esporta le righe visibili"><svg class="i"><use href="#download"/></svg></button>
+            <button class="icon-btn" aria-label="Cerca nella tabella"><svg class="i"><use href="#search"/></svg></button>
+            <button class="icon-btn" aria-label="Colonne"><svg class="i"><use href="#columns"/></svg></button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th style="width:120px">Codice</th><th>Contratto</th><th style="width:170px">Cliente</th><th style="width:100px">Tipo</th><th style="width:150px">Venditore</th><th style="width:116px">Periodo</th><th style="width:120px">Fine ↑</th><th class="r" style="width:110px">Valore</th><th style="width:122px">Stato</th></tr></thead>
+          <tbody data-rows></tbody>
+        </table>
+      </section>
+    </div></div>
+  </div>
+</div>
+<footer class="foot"><b>SVILUPPO</b><span>© 2026 · Biotron S.p.A.</span><span style="margin-left:auto">v1.2.0</span></footer>
+
+<div class="note" data-note role="status" aria-live="polite"></div>
+<div class="pv" role="toolbar" aria-label="Controlli anteprima">
+  <span class="lbl">Proposta</span>
+  <button data-preset="oggi">Oggi</button>
+  <button data-preset="a">A · Ciclo di vita</button>
+  <button data-preset="b">B · Barra di valore</button>
+  <button data-preset="c">C · Filigrana</button>
+  <button data-preset="d">D · Tinta di stato</button>
+  <button data-preset="e">E · Insieme</button>
+  <button data-preset="f">F · Filigrana + tinta</button>
+  <span class="sep"></span>
+  <button data-replay title="Rivedi l'apertura">Rivedi l'apertura</button>
+  <button data-theme-toggle aria-label="Cambia tema chiaro/scuro" title="Tema"><svg class="i" style="vertical-align:-3px"><use href="#moon"/></svg></button>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const ico = (id, cls = 'i') => `<svg class="${cls}"><use href="#${id}"/></svg>`;
+  const eur = (n) => '€ ' + new Intl.NumberFormat('it-IT').format(n);
+  const html = document.documentElement;
+
+  // Dati del dev (24 contratti); il valore per stato è d'esempio.
+  const ST = { boz: { n: 4, amt: 99500 }, run: { n: 12, amt: 475234 }, att: { n: 1, amt: 20000 }, exp: { n: 2, amt: 51500 }, clo: { n: 5, amt: 227000 } };
+  const ACTIVE = ST.run.amt + ST.att.amt + ST.exp.amt;
+  const FLOW = ['boz', 'run', 'att', 'exp'];
+  const VIEWS_APP = ['all', 'att', 'exp', 'run', 'boz', 'clo'];
+  const VIEWS_FLOW = ['all', 'boz', 'run', 'att', 'exp', 'clo'];
+  const V = {
+    all: { label: 'Tutti', n: 24, ctx: `<strong>${eur(ACTIVE)}</strong> in corso`, wm: 'w-all' },
+    boz: { label: 'Bozze', n: ST.boz.n, ctx: 'da firmare', st: 'boz', wm: 'w-boz' },
+    run: { label: 'In corso', n: ST.run.n, ctx: eur(ST.run.amt), st: 'run', wm: 'w-run' },
+    att: { label: 'Da rinnovare', n: ST.att.n, ctx: 'avviso partito', st: 'att', wm: 'w-att', nudge: 'rinnova' },
+    exp: { label: 'Scaduti', n: ST.exp.n, ctx: 'ancora attivi', st: 'exp', wm: 'w-exp', nudge: 'sistema', nudgeErr: true },
+    clo: { label: 'Chiusi', n: ST.clo.n, ctx: '', st: 'clo', wm: 'w-clo' },
+  };
+  const BAR_TOTAL = Object.values(ST).reduce((a, b) => a + b.amt, 0);
+  // Prossime scadenze (giorni da oggi) per la linea dei 90 giorni
+  const NEXT = [[13, 'att', 'Azienda Ospedaliera Scaligera', '7 dic'], [37, 'run', 'QA-Cliente-183602', '31 dic'], [67, 'run', 'Azienda Ospedaliera Estense', '30 gen'], [107, 'run', 'Azienda Sanitaria Felsinea', '11 mar']];
+  const ROWS = [
+    ['CT-2025-003', 'Assistenza — Istituto Ortopedico', 'Istituto Ortopedico Colli', 'Assistenza', 'Roberto Sala', 100, '18 nov 2026', '6 giorni fa', 'exp', '47.000,00 €', 'exp', 'Scaduto'],
+    ['CT-2025-022', 'Assistenza — Poliambulatorio', 'Poliambulatorio Riviera', 'Assistenza', 'Roberto Sala', 100, '18 nov 2026', '6 giorni fa', 'exp', '4.500,00 €', 'exp', 'Scaduto'],
+    ['CT-2025-020', 'Assistenza — Istituto Diagnostico', 'Istituto Diagnostico Euganeo', 'Assistenza', 'Agenzia Medica Nord', 0, '23 nov 2026', '', 'n', '36.500,00 €', 'boz', 'Bozza'],
+    ['CT-2025-017', 'Assistenza — Azienda Ospedaliera', 'Azienda Ospedaliera Scaligera', 'Assistenza', 'Francesca Gori', 96, '7 dic 2026', 'tra 13 giorni', 'att', '20.000,00 €', 'att', 'Da rinnovare'],
+    ['QA-CTR-183602', 'QA-Contratto-183602', 'QA-Cliente-183602', 'Assistenza', 'QA-Venditore-183', 88, '31 dic 2026', 'tra 37 giorni', 'n', '1.234,56 €', 'run', 'In corso'],
+    ['CT-2024-018', 'Noleggio — Azienda Ospedaliera', 'Azienda Ospedaliera Estense', 'Noleggio', 'Francesca Gori', 85, '30 gen 2027', 'tra 2 mesi', 'n', '62.750,00 €', 'run', 'In corso'],
+    ['CT-2024-002', 'Licenza — Azienda Sanitaria', 'Azienda Sanitaria Felsinea', 'Licenza', 'Roberto Sala', 80, '11 mar 2027', 'tra 4 mesi', 'n', '81.500,00 €', 'run', 'In corso'],
+    ['CT-2025-006', 'Assistenza — AUSL Romagna', 'AUSL Romagna Adriatica', 'Assistenza', 'Francesca Gori', 60, '28 set 2027', 'tra 10 mesi', 'n', '64.250,00 €', 'run', 'In corso'],
+    ['CT-2024-009', 'Assistenza — Casa di Cura', 'Casa di Cura Villa Arcoveggio', 'Assistenza', 'Agenzia Medica Nord', 0, '28 ott 2027', '', 'n', '7.500,00 €', 'boz', 'Bozza'],
+    ['CT-2025-019', 'Licenza — Azienda Ospedaliera', 'Azienda Ospedaliera Scaligera', 'Licenza', 'Francesca Gori', 40, '30 dic 2027', 'tra 13 mesi', 'n', '51.000,00 €', 'run', 'In corso'],
+    ['CT-2025-011', 'Assistenza — Centro Diagnostico', 'Centro Diagnostico Secchia', 'Assistenza', 'Agenzia Medica Nord', 0, '27 gen 2028', '', 'n', '35.500,00 €', 'boz', 'Bozza'],
+    ['CT-2024-001', 'Assistenza — Azienda Sanitaria', 'Azienda Sanitaria Felsinea', 'Assistenza', 'Francesca Gori', 100, '18 set 2026', '', 'n', '32.000,00 €', 'clo', 'Chiuso'],
+    ['CT-2025-021', 'Noleggio — Istituto Diagnostico', 'Istituto Diagnostico Euganeo', 'Noleggio', 'Francesca Gori', 100, '7 ott 2026', '', 'n', '20.250,00 €', 'clo', 'Chiuso'],
+    ['CT-2024-012', 'Assistenza — Ospedale Trebbia', 'Ospedale Trebbia', 'Assistenza', 'Agenzia Medica Nord', 100, '16 ott 2026', '', 'n', '50.500,00 €', 'clo', 'Chiuso'],
+  ];
+  const COL = { run: 'var(--success)', att: 'var(--warning)', exp: 'var(--error)', boz: 'var(--muted)', clo: 'var(--line-strong)' };
+  const ticks = (step, cls = 'ticks') => `<span class="${cls}" aria-hidden="true">${[0, 1, 2, 3].map((j) => `<i class="${j <= step ? 'on' : ''}"></i>`).join('')}</span>`;
+
+  const PRESETS = {
+    oggi: { v: '', note: '' },
+    a: { v: 'flow', note: "<b>A · Ciclo di vita.</b> Le viste si mettono nell'ordine della vita di un contratto: Bozze → In corso → Da rinnovare → Scaduti, con le tacche del passo e il numero nel colore dello stato; «Chiusi» resta a parte, dopo uno stacco. Cambia l'ordine delle viste rispetto a oggi." },
+    b: { v: 'bar', note: "<b>B · Barra di valore.</b> Sotto ogni stato la sua quota del valore dei contratti. A destra le prossime scadenze diventano una linea dei prossimi 90 giorni: un pallino per contratto, arancio se l'avviso di rinnovo è partito. All'apertura barre e pallini compaiono in sequenza." },
+    c: { v: 'wm', note: "<b>C · Filigrana.</b> Il simbolo di ogni stato (matita, calendario, frecce del rinnovo, avviso, archivio) grande e tenue nell'angolo della vista." },
+    d: { v: 'tint', note: "<b>D · Tinta di stato.</b> La vista scelta prende la tinta del suo stato; «Da rinnovare» porta «rinnova» e «Scaduti» porta «sistema» (sono ancora attivi: vanno rinnovati o chiusi)." },
+    f: { v: 'wm tint', note: "<b>F · Filigrana + tinta.</b> Il simbolo di ogni stato in trasparenza nella vista, la vista scelta nella tinta del suo stato con «rinnova» e «sistema»; a destra restano le prossime scadenze in elenco, con la data in arancio se l'avviso di rinnovo è partito. L'ordine delle viste resta quello di oggi. Elenco/Valore sale nella linguetta accanto al titolo e Venditori diventa un'icona fra gli strumenti: la riga sopra la tabella sparisce." },
+    e: { v: 'flow bar wm tint', note: "<b>E · Insieme.</b> Ciclo di vita, barre di valore, linea delle scadenze, filigrana e tinta della vista scelta." },
+  };
+  const st = { preset: 'f', view: 'att', theme: null };
+  try { Object.assign(st, JSON.parse(localStorage.getItem('ctv-base') || '{}')); } catch {}
+  const save = () => { try { localStorage.setItem('ctv-base', JSON.stringify(st)); } catch {} };
+
+  function render(animate) {
+    const pr = PRESETS[st.preset];
+    html.dataset.v = pr.v;
+    const flow = pr.v.includes('flow');
+    const order = flow ? VIEWS_FLOW : VIEWS_APP;
+    $('[data-views]').innerHTML = order.map((k) => {
+      const v = V[k]; const step = FLOW.indexOf(k);
+      const arrow = flow && step >= 0 && step < FLOW.length - 1 ? `<span class="arrow" aria-hidden="true"><span>${ico('chevR')}</span></span>` : '';
+      return `<button class="vt" role="tab" aria-selected="${k === st.view}" data-k="${k}" ${v.st ? `data-st="${v.st}"` : ''}>
+        <span class="l">${step >= 0 ? ticks(step) : ''}${v.label}${v.nudge ? `<span class="nudge${v.nudgeErr ? ' err' : ''}">${v.nudge}</span>` : ''}</span>
+        <span class="n"><b data-count="${v.n}">${v.n}</b>${v.ctx ? `<small>${v.ctx}</small>` : ''}</span>
+        ${v.st ? `<span class="bar" style="--w:${Math.max(4, Math.round((ST[v.st].amt / BAR_TOTAL) * 100))}%"><span></span></span>` : ''}
+        ${ico(v.wm, 'i wm')}
+      </button>${arrow}`;
+    }).join('');
+    const showTrack = pr.v.includes('bar');
+    $('[data-aside]').innerHTML = showTrack ? `
+      <span class="lb">Scadenze · 90 giorni</span>
+      <div class="track"><span class="today" title="Oggi"></span>${NEXT.filter((x) => x[0] <= 90).map(([d, s, c, dt], i) => `<span class="p ${s}" style="left:${(d / 90) * 100}%;animation-delay:${150 + i * 90}ms" title="${c} · ${dt}"></span>`).join('')}</div>
+      <span class="first">il primo <b>${NEXT[0][3]}</b> · ${NEXT[0][2]}</span>`
+      : `<span class="lb">Prossime scadenze</span>${NEXT.slice(0, 2).map(([d, s, c, dt]) => `<span class="first" style="display:flex;justify-content:space-between;gap:8px"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis"><b>${c}</b></span><span style="color:${s === 'att' ? 'var(--warning)' : 'var(--muted)'};font-weight:${s === 'att' ? 650 : 400}">${dt}</span></span>`).join('')}`;
+    const rows = st.view === 'all' ? ROWS : ROWS.filter((r) => r[10] === st.view);
+    $('[data-rows]').innerHTML = rows.map(([code, t, cu, ty, ven, p, end, rel, rk, val, s, sl]) => `<tr>
+      <td class="mono">${code}</td><td><b>${t}</b></td><td>${cu}</td><td>${ty}</td><td>${ven}</td>
+      <td><span class="period" style="--p:${p}%;--c:${COL[s]}"><i></i>${p ? '<b></b>' : ''}</span></td>
+      <td class="two">${end}${rel ? `<span class="dsub ${rk}">${rel}</span>` : ''}</td>
+      <td class="r">${val}</td><td><span class="cst ${s}">${sl}</span></td></tr>`).join('');
+    $$('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === st.preset)));
+    const note = $('[data-note]'); note.innerHTML = pr.note; note.hidden = !pr.note;
+    if (animate) play();
+  }
+
+  function play() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !st.preset || st.preset === 'oggi') return;
+    const panel = $('.panel'); panel.classList.remove('grow'); void panel.offsetWidth; panel.classList.add('grow');
+    $$('[data-count]').forEach((el) => {
+      const to = Number(el.dataset.count); const t0 = performance.now(); const dur = 700;
+      const step = (t) => { const p = Math.min(1, (t - t0) / dur); el.textContent = String(Math.round(to * (1 - Math.pow(1 - p, 3)))); if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-preset],[data-k],[data-theme-toggle],[data-replay]'); if (!t) return;
+    if (t.dataset.preset) { st.preset = t.dataset.preset; save(); render(true); return; }
+    if (t.dataset.k) { st.view = t.dataset.k; save(); render(false); return; }
+    if (t.hasAttribute('data-replay')) { render(true); return; }
+    if (t.hasAttribute('data-theme-toggle')) { st.theme = html.dataset.theme === 'dark' ? 'light' : 'dark'; html.dataset.theme = st.theme; save(); }
+  });
+  if (st.theme) html.dataset.theme = st.theme;
+  render(true);
+})();
+</script>
+</body>
+</html>

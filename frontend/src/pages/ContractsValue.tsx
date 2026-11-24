@@ -11,7 +11,7 @@ export default function ContractsValue() {
   const scope: ValueScope = scopeParam === 'all' ? 'all' : 'active'
   return (
     <Box>
-      <PageHead title="Contratti" inline={<ContractsNav current="value" />} actions={<ScopeSwitch value={scope} onChange={(v) => setScopeParam(v === 'all' ? 'all' : '')} />} />
+      <PageHead title="Contratti" tab={<ContractsNav current="value" />} actions={<ScopeSwitch value={scope} onChange={(v) => setScopeParam(v === 'all' ? 'all' : '')} />} />
       <ContractValueView scope={scope} />
       <Typography sx={{ mt: 2, fontSize: 12, color: 'text.secondary' }}>Il valore è il totale dei contratti, non diviso per anno.</Typography>
     </Box>

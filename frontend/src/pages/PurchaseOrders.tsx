@@ -9,6 +9,7 @@ import {
   Typography,
   useMediaQuery,
 } from '@mui/material'
+import type { Theme } from '@mui/material/styles'
 
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
@@ -41,7 +42,7 @@ import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import PurchaseOrderTransitionDialog, {
   type TransitionExtraFields,
 } from '../features/purchaseorders/PurchaseOrderTransitionDialog'
-import { PurchaseOrderProgressAside, eurK, usePoYearStats } from '../features/purchaseorders/PurchaseOrderKpis'
+import { PoYearWidget, eurK, usePoYearStats } from '../features/purchaseorders/PurchaseOrderKpis'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
 import { useAuth } from '../auth/AuthProvider'
@@ -856,6 +857,15 @@ export default function PurchaseOrders() {
     return () => { alive = false }
   }, [detail, canAudit])
   const yearStats = usePoYearStats(effectiveYear, kindFilter === 'all' ? null : kindFilter, rows, areaChoice)
+  const prevYearStats = usePoYearStats(effectiveYear - 1, kindFilter === 'all' ? null : kindFilter, rows, areaChoice)
+  const mdUp = useMediaQuery((t: Theme) => t.breakpoints.up('md'))
+  // Quota in euro dell'anno di ogni stato (barretta sotto il numero della vista).
+  const poShare = (k: 'inserito' | 'inviato' | 'ricevuto' | 'fatturato') => {
+    if (!yearStats) return undefined
+    const b = yearStats.byStatus
+    const tot = b.inserito.amount + b.inviato.amount + b.ricevuto.amount + b.fatturato.amount
+    return tot ? b[k].amount / tot : 0
+  }
   const openColumnsRef = React.useRef<((el: HTMLElement) => void) | null>(null)
   const { exporting, exportCsv } = useExportCsv()
   const exportVisible = () => {
@@ -1067,7 +1077,8 @@ export default function PurchaseOrders() {
       <PageHead
         title="Purchase Order"
         tab={<MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} />}
-        inline={
+        // Su desktop l'anno si sceglie dal widget a destra delle viste; qui resta solo sul telefono.
+        inline={mdUp ? undefined :
           <Box role="group" aria-label="Anno" sx={{ display: 'inline-flex', alignItems: 'center', height: 30, border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper', px: '2px' }}>
             <IconButton size="small" aria-label="Anno precedente" onClick={() => setYear(effectiveYear - 1, { patch: { page: 1 }, keepOpen: false })} sx={{ width: 26, height: 26 }}>
               <ChevronLeftIcon fontSize="small" />
@@ -1091,13 +1102,19 @@ export default function PurchaseOrders() {
           value={poView}
           onChange={setPoView}
           numbers
-          aside={<PurchaseOrderProgressAside year={effectiveYear} summary={summary} stats={yearStats} onView={setPoView} />}
+          flow
+          asideKeep
+          aside={<PoYearWidget year={effectiveYear} onYear={(y) => setYear(y, { patch: { page: 1 }, keepOpen: false })} summary={summary} stats={yearStats} prevStats={prevYearStats}
+            kind={kindFilter === 'all' ? null : kindFilter} areaChoice={areaChoice} />}
           tabs={[
-            { key: 'all', label: 'Tutti', count: yearStats ? yearStats.byStatus.inserito.n + yearStats.byStatus.inviato.n + yearStats.byStatus.ricevuto.n + yearStats.byStatus.fatturato.n : null, ctx: summary ? <><b>{eurK(Number(summary.total_amount))}</b></> : null },
-            { key: 'send', label: 'Da inviare', count: yearStats?.byStatus.inserito.n ?? summary?.to_send, ctx: yearStats ? eurK(yearStats.byStatus.inserito.amount) : null },
-            { key: 'wait', label: 'In attesa del PO', count: yearStats?.byStatus.inviato.n, ctx: yearStats ? (yearStats.oldestSentDays != null ? <>da <b>{yearStats.oldestSentDays}</b> gg</> : eurK(yearStats.byStatus.inviato.amount)) : null },
-            { key: 'inv', label: 'Da fatturare', count: yearStats?.byStatus.ricevuto.n, ctx: yearStats ? eurK(yearStats.byStatus.ricevuto.amount) : null },
-            { key: 'done', label: 'Fatturati', count: yearStats?.byStatus.fatturato.n, ctx: yearStats ? eurK(yearStats.byStatus.fatturato.amount) : null },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: yearStats ? yearStats.byStatus.inserito.n + yearStats.byStatus.inviato.n + yearStats.byStatus.ricevuto.n + yearStats.byStatus.fatturato.n : null, ctx: summary ? <><b>{eurK(Number(summary.total_amount))}</b></> : null },
+            // Proposta E dell'anteprima pov-base: i quattro passi del flusso, con tacche, frecce, quota in euro dell'anno, filigrana e tinta.
+            { key: 'send', label: 'Da inviare', state: 'neutral', step: 0, icon: 'pencil', share: poShare('inserito'), count: yearStats?.byStatus.inserito.n ?? summary?.to_send, ctx: yearStats ? eurK(yearStats.byStatus.inserito.amount) : null },
+            { key: 'wait', label: 'In attesa del PO', state: 'info', step: 1, icon: 'send', share: poShare('inviato'), count: yearStats?.byStatus.inviato.n,
+              nudge: (yearStats?.oldestSentDays ?? 0) >= 21 ? { label: 'sollecita', tone: 'warning' } : undefined,
+              ctx: yearStats ? (yearStats.oldestSentDays != null ? <>da <b>{yearStats.oldestSentDays}</b> gg</> : eurK(yearStats.byStatus.inviato.amount)) : null },
+            { key: 'inv', label: 'Da fatturare', state: 'warning', step: 2, icon: 'hourglass', share: poShare('ricevuto'), count: yearStats?.byStatus.ricevuto.n, ctx: yearStats ? eurK(yearStats.byStatus.ricevuto.amount) : null },
+            { key: 'done', label: 'Fatturati', state: 'success', step: 3, icon: 'checkCircle', share: poShare('fatturato'), count: yearStats?.byStatus.fatturato.n, ctx: yearStats ? eurK(yearStats.byStatus.fatturato.amount) : null },
           ]}
         />
         <EntityListCard

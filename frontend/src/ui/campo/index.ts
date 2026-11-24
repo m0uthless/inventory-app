@@ -1,6 +1,6 @@
 export { PageHead, PageTabTitle } from './PageHead'
 export { ScopeSwitch, type ScopeOption } from './ScopeSwitch'
-export { ViewTabs, ViewAsideLabel, ViewAsideBreakdown, type ViewTab } from './ViewTabs'
+export { ViewTabs, ViewAsideLabel, ViewAsideBreakdown, type ViewTab, type ViewState } from './ViewTabs'
 export { AreaMenu, type AreaMenuOption } from './AreaMenu'
 export { KpiStrip, KpiTile, SegmentBar, Meter, KpiFlag, KpiTopList } from './KpiStrip'
 export { HeaderFilter, FilterHeader, FilterOptionList, FilterTokens, headerFilterGridSx, type FilterOption, type ActiveFilter } from './HeaderFilter'

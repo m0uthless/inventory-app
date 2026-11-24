@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Box, Button, Stack, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, Stack, Tooltip, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import AutorenewIcon from '@mui/icons-material/Autorenew'
 import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined'
@@ -30,10 +30,11 @@ import { buildQuery } from '@shared/utils/nav'
 import { useAuth } from '../auth/AuthProvider'
 import { Can } from '../auth/Can'
 import { PERMS } from '../auth/perms'
-import { CampoIcon, FilterOptionList, PageHead, SaveViewDialog, TableBar, ViewTabs, headerFilterGridSx, useSavedViews, useUndoToast, type ActiveFilter } from '../ui/campo'
+import { CampoIcon, FilterOptionList, PageHead, SaveViewDialog, TableBar, ViewTabs, headerFilterGridSx, useSavedViews, useUndoToast, type ActiveFilter, type CampoIconName, type ViewState as ViewTone } from '../ui/campo'
 import ContractDialog from '../features/contracts/ContractDialog'
 import ContractDetailCard, { type ContractPatch } from '../features/contracts/ContractDetailCard'
 import { ContractDeadlinesAside, useContractStats } from '../features/contracts/ContractKpis'
+import { eurK } from '../features/purchaseorders/PurchaseOrderKpis'
 import ContractRenewDialog from '../features/contracts/ContractRenewDialog'
 import SellersDialog from '../features/contracts/SellersDialog'
 import ContractsNav from '../features/contracts/ContractsNav'
@@ -100,6 +101,15 @@ function renderContractCard(): MobileCardRenderFn<ContractListItem> {
       <PeriodBar start={row.start_date} end={row.end_date} reminder={row.reminder_date} state={row.expiry_state} />
     </Box>
   )
+}
+
+const CONTRACT_VIEW_LOOK: Record<ContractView, { state?: ViewTone; icon: CampoIconName }> = {
+  all: { icon: 'layers' },
+  att: { state: 'warning', icon: 'refresh' },
+  exp: { state: 'error', icon: 'warning' },
+  run: { state: 'success', icon: 'calendarCheck' },
+  draft: { state: 'neutral', icon: 'pencil' },
+  canc: { state: 'muted', icon: 'archive' },
 }
 
 export default function Contracts() {
@@ -488,8 +498,7 @@ export default function Contracts() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Contratti"
-        inline={canViewValue ? <ContractsNav current="list" /> : undefined}
-        actions={canViewSellers ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="users" size={16} />} onClick={() => setSellersOpen(true)}>Venditori</Button> : null}
+        tab={canViewValue ? <ContractsNav current="list" /> : undefined}
         primary={<Can perm={PERMS.contracts.contract.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo contratto</Button></Can>
         }
       />
@@ -506,15 +515,22 @@ export default function Contracts() {
               run: stats.by_expiry.ok, draft: stats.by_status.bozza, canc: stats.by_status.chiuso,
             } as Record<ContractView, number>)[v.key] : undefined,
               tone: v.key === 'exp' ? 'alert' as const : v.key === 'att' ? 'warn' as const : undefined,
-              ctx: !stats ? null : v.key === 'all' ? (stats.active_value !== undefined ? <><b>{formatEuro(stats.active_value)}</b> in corso</> : <><b>{stats.active}</b> attivi</>)
+              // Proposta F dell'anteprima ctv-base: filigrana dello stato, tinta della vista scelta e richiami.
+              ...CONTRACT_VIEW_LOOK[v.key],
+              nudge: v.key === 'att' && stats?.by_expiry.renew ? { label: 'rinnova', tone: 'warning' as const }
+                : v.key === 'exp' && stats?.by_expiry.expired ? { label: 'sistema', tone: 'error' as const } : undefined,
+              ctx: !stats ? null : v.key === 'all' ? (stats.active_value !== undefined ? <><b>{eurK(Number(stats.active_value))}</b> in corso</> : <><b>{stats.active}</b> attivi</>)
                 : v.key === 'att' ? 'avviso partito' : v.key === 'exp' ? (stats.by_expiry.expired ? 'ancora attivi' : null) : null })),
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={
-            <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}
-              sx={{ color: 'primary.main', fontWeight: 550, display: { xs: 'none', sm: 'inline-flex' } }}>
-              Salva vista
-            </Button>
+            <>
+            {canViewSellers ? (
+              <Tooltip title="Venditori"><IconButton aria-label="Venditori" onClick={() => setSellersOpen(true)} sx={{ width: 32, height: 32 }}><CampoIcon name="users" /></IconButton></Tooltip>
+            ) : null}
+            {/* Solo il «+»: la scritta toglieva spazio alle prossime scadenze. */}
+            <Tooltip title="Salva vista"><IconButton aria-label="Salva vista" onClick={() => setSaveOpen(true)} sx={{ width: 32, height: 32, color: 'primary.main', display: { xs: 'none', sm: 'inline-flex' } }}><CampoIcon name="plus" /></IconButton></Tooltip>
+            </>
           }
         />
         <SaveViewDialog open={saveOpen} onClose={() => setSaveOpen(false)}
