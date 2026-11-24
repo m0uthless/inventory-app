@@ -10,7 +10,7 @@ import { parseAmount } from '../contracts/contractModel'
 import { Committente } from './PoBadges'
 import {
   DOCUMENT_SLOT_LABEL, STATUS_LABEL, STATUS_ORDER, formatEuro, nextStatus, prevStatus,
-  type DocumentSlot, type PurchaseOrderDetail, type PurchaseOrderKind,
+  canEditPoArea, type DocumentSlot, type PurchaseOrderDetail, type PurchaseOrderKind,
 } from './types'
 import { fmtNumber } from '@shared/utils/number'
 
@@ -33,7 +33,7 @@ export type PoEvent = {
 const PO_FIELD: Record<string, string> = {
   status: 'lo stato', kind: 'il tipo', offer_date: "la data dell'offerta", purchase_order: 'il numero PO', invoice_number: 'il numero fattura',
   amount: "l'importo", days: 'le giornate', daily_rate: 'la tariffa', costs_incurred: 'i costi sostenuti', description: 'la descrizione',
-  notes: 'le note', client_name: 'il committente', customer: 'il cliente collegato', amount_mode: "la modalità dell'importo", followed_by: 'chi lo segue',
+  notes: 'le note', client_name: 'il committente', customer: 'il cliente collegato', amount_mode: "la modalità dell'importo", followed_by: 'chi lo segue', area: "l'area",
 }
 const poVal = (k: string, v: unknown) => {
   if (v == null || v === '') return '—'
@@ -53,7 +53,7 @@ function describePoEvent(e: PoEvent): React.ReactNode {
     if (k === 'document_added') txt = <>ha caricato <b>{String(to ?? '').replace(/^\w+: /, '')}</b></>
     else if (k === 'document_removed') txt = <>ha eliminato <b>{String(from ?? '').replace(/^\w+: /, '')}</b></>
     else if (/_document$/.test(k)) txt = <>ha caricato <b>{String(to ?? '')}</b></>
-    else if (k === 'description' || k === 'notes' || k === 'followed_by') txt = <>ha modificato {PO_FIELD[k]}</>
+    else if (k === 'description' || k === 'notes' || k === 'followed_by' || k === 'area') txt = <>ha modificato {PO_FIELD[k]}</>
     else txt = <>ha cambiato {PO_FIELD[k] ?? k} da <b>{poVal(k, from)}</b> a <b>{poVal(k, to)}</b></>
     return <React.Fragment key={k}>{i ? '; ' : ''}{txt}</React.Fragment>
   })
@@ -61,7 +61,7 @@ function describePoEvent(e: PoEvent): React.ReactNode {
 
 export type PoPatch = Partial<{
   kind: PurchaseOrderKind; offer_date: string; purchase_order: string; invoice_number: string; costs_incurred: string | null
-  description: string; amount: string; notes: string; followed_by: number | null
+  description: string; amount: string; notes: string; followed_by: number | null; area: number | null
 }>
 export type PoUser = { id: number; label: string }
 
@@ -76,6 +76,10 @@ type Props = {
   /** Persone che possono seguire il PO. */
   users: PoUser[]
   meId?: number | null
+  /** Aree fra cui scegliere, la tua area e se sei superuser (per la sola lettura dei PO di altre aree). */
+  areas?: { id: number; label: string }[]
+  myArea?: number | null
+  isSuperuser?: boolean
   position?: string
   onPrev?: () => void
   onNext?: () => void
@@ -103,10 +107,10 @@ const dIt = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('it
 const num = (v?: string | null) => (v == null || v === '' ? null : Number(v))
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
 
-type Draft = { description: string; kind: string; offer_date: string; purchase_order: string; invoice_number: string; amount: string; costs_incurred: string; notes: string }
+type Draft = { description: string; kind: string; offer_date: string; purchase_order: string; invoice_number: string; amount: string; costs_incurred: string; notes: string; area: string }
 const toDraft = (d: PurchaseOrderDetail): Draft => ({
   description: d.description ?? '', kind: d.kind, offer_date: d.offer_date ?? '', purchase_order: d.purchase_order ?? '', invoice_number: d.invoice_number ?? '',
-  amount: d.amount ?? '', costs_incurred: d.costs_incurred ?? '', notes: d.notes ?? '',
+  amount: d.amount ?? '', costs_incurred: d.costs_incurred ?? '', notes: d.notes ?? '', area: d.area != null ? String(d.area) : '',
 })
 
 export default function PurchaseOrderDetailCard(p: Props) {
@@ -120,7 +124,8 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
   const fileRefs = React.useRef<Partial<Record<DocumentSlot, HTMLInputElement | null>>>({})
   const [now] = React.useState(() => Date.now())
   const deleted = Boolean(d.deleted_at)
-  const editable = p.canChange && !deleted
+  // PO di un'altra area: in sola lettura (come i piani di manutenzione).
+  const editable = p.canChange && !deleted && canEditPoArea(d.area, p.myArea, p.isSuperuser)
   const lockedMoney = !d.is_editable
 
   // ── Modifica ────────────────────────────────────────────────────
@@ -135,7 +140,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
     if ((amount != null && !Number.isFinite(amount)) || (costs != null && !Number.isFinite(costs))) { toast.error('Importo o costi non validi.'); return }
     const value: Record<keyof Draft, unknown> = {
       description: draft.description.trim(), kind: draft.kind, offer_date: draft.offer_date, purchase_order: draft.purchase_order.trim(), invoice_number: draft.invoice_number.trim(),
-      amount: amount != null ? amount.toFixed(2) : '0.00', costs_incurred: costs != null ? costs.toFixed(2) : null, notes: draft.notes,
+      amount: amount != null ? amount.toFixed(2) : '0.00', costs_incurred: costs != null ? costs.toFixed(2) : null, notes: draft.notes, area: draft.area ? Number(draft.area) : null,
     }
     setBusy(true)
     try { await p.onPatch(Object.fromEntries(changed.map((k) => [k, value[k]])) as PoPatch, 'Purchase Order aggiornato'); setEditing(false) } finally { setBusy(false) }
@@ -357,6 +362,8 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
               </Box>
               <RecordValue label="Committente"><Committente name={d.client_name} color={p.committenteColor} /></RecordValue>
               <RecordValue label="Cliente">{cust || null}</RecordValue>
+              {editing && p.areas?.length ? <RecordSelect label="Area" value={draft.area} onChange={set('area')} dirty={isDirty('area')} options={[{ value: '', label: 'Senza area' }, ...p.areas.map((a) => ({ value: String(a.id), label: a.label }))]} />
+                : <RecordValue label="Area">{d.area_label || null}</RecordValue>}
               {editing ? <RecordSelect label="Tipo" value={draft.kind} onChange={set('kind')} dirty={isDirty('kind')} options={[{ value: 'ordinario', label: 'Ordinario' }, { value: 'extra', label: 'Extra' }]} />
                 : <RecordValue label="Tipo">{d.kind_label || d.kind}</RecordValue>}
               <RecordField editing={editing} type="date" label="Data offerta" value={v.offer_date} onChange={set('offer_date')} dirty={isDirty('offer_date')} show={dIt} />

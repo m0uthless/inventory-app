@@ -17,11 +17,12 @@ const base = {
   notes: '', followed_by: null, followed_by_name: null,
 } as unknown as PurchaseOrderDetail
 
-const show = (detail: PurchaseOrderDetail = base) => {
+const AREAS = [{ id: 3, label: 'Radiologia' }, { id: 4, label: 'Cardiologia' }]
+const show = (detail: PurchaseOrderDetail = base, extra: { myArea?: number | null; isSuperuser?: boolean } = {}) => {
   const onPatch = vi.fn().mockResolvedValue(undefined)
   const onAdvance = vi.fn()
   render(<ThemeProvider theme={theme}><MemoryRouter>
-    <PurchaseOrderDetailCard detail={detail} loading={false} committenteColor="#3f7fbf" canChange canDelete events={[]} users={[{ id: 7, label: 'Anna Ferri' }]} meId={5}
+    <PurchaseOrderDetailCard detail={detail} loading={false} committenteColor="#3f7fbf" canChange canDelete events={[]} users={[{ id: 7, label: 'Anna Ferri' }]} meId={5} areas={AREAS} {...extra}
       onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onPatch={onPatch} onAdvance={onAdvance} onRevert={vi.fn()}
       uploadingSlot={null} deletingDocId={null} onUploadDocument={vi.fn()} onDeleteDocument={vi.fn()} />
   </MemoryRouter></ThemeProvider>)
@@ -53,5 +54,28 @@ describe('PurchaseOrderDetailCard', () => {
     fireEvent.change(screen.getByLabelText('Numero PO'), { target: { value: 'PO-2026-00871' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
     await waitFor(() => expect(onPatch).toHaveBeenCalledWith({ purchase_order: 'PO-2026-00871' }, 'Purchase Order aggiornato'))
+  })
+
+  it("mostra l'area e la modifica invia `area`", async () => {
+    const { onPatch } = show({ ...base, area: 3, area_label: 'Radiologia' } as PurchaseOrderDetail, { myArea: 3 })
+    expect(await screen.findByText('Radiologia')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Modifica' }))
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Area' }))
+    fireEvent.click(screen.getByRole('option', { name: 'Cardiologia' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(onPatch).toHaveBeenCalledWith({ area: 4 }, 'Purchase Order aggiornato'))
+  })
+
+  it("un PO di un'altra area è in sola lettura", async () => {
+    show({ ...base, area: 3, area_label: 'Radiologia' } as PurchaseOrderDetail, { myArea: 4 })
+    expect(await screen.findByRole('button', { name: 'Seguito da: cambia' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    expect(screen.getByRole('menuitem', { name: 'Modifica' })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('il superuser modifica anche i PO di altre aree', async () => {
+    show({ ...base, area: 3, area_label: 'Radiologia' } as PurchaseOrderDetail, { myArea: 4, isSuperuser: true })
+    expect(await screen.findByRole('button', { name: 'Seguito da: cambia' })).toBeEnabled()
   })
 })

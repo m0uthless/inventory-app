@@ -41,6 +41,8 @@ import PurchaseOrderKpis, { usePoYearStats } from '../features/purchaseorders/Pu
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
 import { useAuth } from '../auth/AuthProvider'
+import MtAreaSwitch from '../features/maintenance/MtAreaSwitch'
+import { defaultMtArea, makeAreaChoice, mtAreaParams, type MtAreaChoice } from '../features/maintenance/areaChoice'
 import { Can } from '../auth/Can'
 import {
   emptySelectionModel,
@@ -111,6 +113,8 @@ const KIND_FILTER_OPTIONS: { value: KindFilterValue; label: string }[] = [
 // dentro il componente (useMemo su statusTokens = useStatusTokens()), così
 // i colori seguono il tema attivo.
 const MONTHS = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre']
+
+const poAreaStore = makeAreaChoice('po_area_choice')
 
 function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrderRow>[] {
   const custLabel = (row: PurchaseOrderRow) => row.customer_name || row.customer_code || row.customer_placeholder || ''
@@ -189,6 +193,13 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
       renderCell: (p) => <Box component="span" sx={{ color: p.value ? 'text.primary' : 'text.disabled' }}>{(p.value as string) || '—'}</Box>,
     },
     {
+      field: 'area_label',
+      headerName: 'Area',
+      width: 120,
+      sortable: false,
+      renderCell: (p) => <Box component="span" sx={{ color: p.value ? 'text.primary' : 'text.disabled' }}>{(p.value as string) || '—'}</Box>,
+    },
+    {
       field: 'costs_incurred',
       headerName: 'Costi',
       width: 100,
@@ -226,6 +237,17 @@ export default function PurchaseOrders() {
   const { me, hasPerm } = useAuth()
   const canChange = hasPerm(PERMS.purchaseorders.entry.change)
   const canDelete = hasPerm(PERMS.purchaseorders.entry.delete)
+  const myArea = me?.profile?.leave_area ?? null
+  const canSeeAllAreas = Boolean(me?.is_superuser) || hasPerm('purchaseorders.view_all_areas')
+  const [areaChoice, setAreaChoiceState] = React.useState<MtAreaChoice>(() => poAreaStore.read() ?? defaultMtArea(myArea))
+  const setAreaChoice = (c: MtAreaChoice) => { setAreaChoiceState(c); poAreaStore.save(c); grid.onPaginationModelChange({ ...grid.paginationModel, page: 0 }) }
+  const [areas, setAreas] = React.useState<{ id: number; label: string }[]>([])
+  React.useEffect(() => {
+    let alive = true
+    api.get<{ results: { id: number; label: string }[] } | { id: number; label: string }[]>('/leave-areas/', { params: { page_size: 100 } })
+      .then((r) => { if (alive) setAreas(Array.isArray(r.data) ? r.data : r.data.results ?? []) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
   const toast = useToast()
   const navigate = useNavigate()
   const loc = useLocation()
@@ -326,6 +348,7 @@ export default function PurchaseOrders() {
         onlyDeleted: grid.onlyDeleted,
         extra: {
           year: effectiveYear,
+          ...mtAreaParams(areaChoice),
           ...(kindFilter !== 'all' ? { kind: kindFilter } : {}),
           ...(VIEW_STATUS[poView] ? { status: VIEW_STATUS[poView] } : {}),
           ...(colQ.month ? { month: colQ.month } : {}),
@@ -347,6 +370,7 @@ export default function PurchaseOrders() {
       kindFilter,
       poView,
       colQ,
+      areaChoice,
     ],
   )
 
@@ -879,9 +903,9 @@ export default function PurchaseOrders() {
     setDlgMode('create')
     setDlgId(null)
     setDlgErrors({})
-    setForm(emptyForm())
+    setForm(emptyForm(myArea))
     setDlgOpen(true)
-  }, [])
+  }, [myArea])
 
   React.useEffect(() => {
     const st = (loc.state as OpenCreateState | null | undefined) ?? null
@@ -916,6 +940,7 @@ export default function PurchaseOrders() {
       amount: detail.amount ?? '',
       costs_incurred: detail.costs_incurred ?? '',
       notes: detail.notes ?? '',
+      area: detail.area ?? '',
     })
 
     setDlgOpen(true)
@@ -960,6 +985,7 @@ export default function PurchaseOrders() {
       amount: form.amount_mode === 'fisso' ? Number(form.amount) : 0,
       costs_incurred: form.costs_incurred === '' ? null : Number(form.costs_incurred),
       notes: form.notes.trim(),
+      area: form.area === '' ? null : Number(form.area),
     }
 
     setDlgSaving(true)
@@ -1017,6 +1043,8 @@ export default function PurchaseOrders() {
         }
       />
       <PurchaseOrderKpis year={effectiveYear} summary={summary} stats={yearStats} loading={summaryLoading} view={poView} onView={setPoView} />
+
+      <Box sx={{ mb: 1.5 }}><MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} /></Box>
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
@@ -1117,6 +1145,9 @@ export default function PurchaseOrders() {
           events={poEvents}
           users={poUsers}
           meId={me?.id ?? null}
+          areas={areas}
+          myArea={myArea}
+          isSuperuser={Boolean(me?.is_superuser)}
           onOpenCustomer={() => { if (detail?.customer) navigate(`/customers${buildQuery({ open: detail.customer })}`) }}
           position={drawerIndex >= 0 ? `${drawerIndex + 1} di ${rows.length}` : undefined}
           onPrev={drawerIndex > 0 ? () => openDrawer(rows[drawerIndex - 1].id, true) : undefined}
@@ -1184,6 +1215,7 @@ export default function PurchaseOrders() {
         saving={dlgSaving}
         errors={dlgErrors}
         customers={customers}
+        areas={areas}
         form={form}
         isEditable={dlgMode === 'create' ? true : (detail?.is_editable ?? true)}
         onClose={() => setDlgOpen(false)}

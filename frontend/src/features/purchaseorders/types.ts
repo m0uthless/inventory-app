@@ -119,6 +119,10 @@ export type PurchaseOrderRow = {
   followed_by?: number | null
   followed_by_name?: string | null
 
+  /** Area del PO (null = senza area). */
+  area?: number | null
+  area_label?: string | null
+
   created_by?: number | null
   created_by_username?: string | null
   created_at?: string
@@ -143,9 +147,16 @@ export type PurchaseOrderForm = {
   amount: string
   costs_incurred: string
   notes: string
+  /** Area (''= senza area). */
+  area: number | ''
 }
 
-export function emptyForm(): PurchaseOrderForm {
+/** Come `can_edit_po` del server: un PO con un'area lo modificano solo i membri di quell'area (o il superuser). */
+export function canEditPoArea(area: number | null | undefined, myArea: number | null | undefined, isSuperuser?: boolean): boolean {
+  return area == null || Boolean(isSuperuser) || (myArea != null && myArea === area)
+}
+
+export function emptyForm(myArea: number | null = null): PurchaseOrderForm {
   return {
     offer_date: todayISO(),
     description: '',
@@ -161,6 +172,7 @@ export function emptyForm(): PurchaseOrderForm {
     amount: '',
     costs_incurred: '',
     notes: '',
+    area: myArea ?? '',
   }
 }
 
