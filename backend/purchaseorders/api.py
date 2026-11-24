@@ -5,7 +5,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, Min, Q, Sum
+from django.db.models import Count, Min, Prefetch, Q, Sum
 from django.db.models.functions import ExtractMonth
 from django.utils import timezone
 from django_filters import rest_framework as filters
@@ -33,9 +33,12 @@ from .models import (
     PurchaseOrderDocument,
     PurchaseOrderDocumentKind,
     PurchaseOrderEntry,
+    PurchaseOrderReportRequest,
+    PurchaseOrderReportRequestStatus,
     PurchaseOrderStatus,
     PurchaseOrderType,
 )
+from . import report_requests
 from .visibility import can_edit_po, visible_po_q
 
 DOCUMENT_ALLOWED_EXTENSIONS = ["pdf"]
@@ -109,6 +112,9 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
     is_invoiced         = serializers.BooleanField(read_only=True)
     is_editable         = serializers.BooleanField(read_only=True)
     is_customer_placeholder = serializers.BooleanField(read_only=True)
+    report_status       = serializers.SerializerMethodField()
+    signed_report       = serializers.SerializerMethodField()
+    report_request      = serializers.SerializerMethodField()
 
     # Punto 9: lista di documenti (0..N per tipo), non più un singolo file per
     # tipo. Sola lettura qui: l'upload passa dall'azione dedicata `documents`.
@@ -134,6 +140,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
             "notes",
             "followed_by", "followed_by_name",
             "area", "area_label",
+            "report_status", "signed_report", "report_request",
             "created_by", "created_by_username",
             "created_at", "updated_at", "deleted_at",
         ]
@@ -147,6 +154,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
             "is_customer_placeholder",
             "documents",
             "followed_by_name", "area_label",
+            "report_status", "signed_report", "report_request",
             "created_by", "created_by_username",
             "created_at", "updated_at", "deleted_at",
         ]
@@ -156,6 +164,52 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
         if not u:
             return None
         return (f"{u.first_name} {u.last_name}".strip() or u.username)
+
+    def _active_report(self, obj):
+        cached = getattr(obj, "_active_reports", None)
+        if cached is None:
+            cached = list(obj.signed_reports.filter(deleted_at__isnull=True))
+        return cached[0] if cached else None
+
+    def _open_request(self, obj):
+        cached = getattr(obj, "_open_requests", None)
+        if cached is None:
+            cached = list(obj.report_requests.filter(status=PurchaseOrderReportRequestStatus.OPEN).select_related("assigned_to", "requested_by"))
+        return cached[0] if cached else None
+
+    def get_report_status(self, obj):
+        if self._active_report(obj):
+            return "signed"
+        return "requested" if self._open_request(obj) else None
+
+    def get_signed_report(self, obj):
+        rep = self._active_report(obj)
+        if rep is None:
+            return None
+        return {
+            "id": rep.id,
+            "company": rep.company,
+            "company_label": rep.get_company_display(),
+            "number": rep.number,
+            "signed_at": rep.signed_at,
+            "customer_signer_name": rep.customer_signer_name,
+            "pdf_url": build_action_url(
+                request=self.context.get("request"),
+                relative_path=f"/api/purchase-order-entries/{obj.pk}/signed-report/pdf/",
+            ),
+        }
+
+    def get_report_request(self, obj):
+        req = self._open_request(obj)
+        if req is None:
+            return None
+        return {
+            "id": req.id,
+            "assigned_to": req.assigned_to_id,
+            "assigned_to_name": report_requests.user_label(req.assigned_to) or None,
+            "requested_by_name": report_requests.user_label(req.requested_by) or None,
+            "requested_at": req.created_at,
+        }
 
     def validate_followed_by(self, value):
         if value is not None and not value.is_active:
@@ -245,6 +299,7 @@ class PurchaseOrderEntryFilter(filters.FilterSet):
     month            = filters.NumberFilter(field_name="offer_date", lookup_expr="month")
     followed_by      = filters.NumberFilter(field_name="followed_by_id")
     area             = filters.CharFilter(method="filter_area")
+    report           = filters.CharFilter(method="filter_report")
 
     class Meta:
         model  = PurchaseOrderEntry
@@ -274,12 +329,33 @@ class PurchaseOrderEntryFilter(filters.FilterSet):
             return queryset.filter(area_id=int(v))
         return queryset
 
+    def filter_report(self, queryset, name, value):
+        # ?report=signed|requested|none (il firmato nel Cestino conta come assente)
+        v = (value or "").strip()
+        signed_ids = _active_reports_qs().filter(purchase_order__isnull=False).values("purchase_order_id")
+        requested_ids = PurchaseOrderReportRequest.objects.filter(
+            status=PurchaseOrderReportRequestStatus.OPEN,
+        ).values("entry_id")
+        if v == "signed":
+            return queryset.filter(pk__in=signed_ids)
+        if v == "requested":
+            return queryset.filter(pk__in=requested_ids).exclude(pk__in=signed_ids)
+        if v == "none":
+            return queryset.exclude(pk__in=signed_ids).exclude(pk__in=requested_ids)
+        return queryset
+
     def filter_invoiced(self, queryset, name, value):
         if value is True:
             return queryset.exclude(invoice_number="")
         if value is False:
             return queryset.filter(invoice_number="")
         return queryset
+
+
+def _active_reports_qs():
+    from maintenance.models import MaintenanceReport
+
+    return MaintenanceReport.objects.filter(deleted_at__isnull=True)
 
 
 # ─── ViewSet ─────────────────────────────────────────────────────────────────
@@ -332,6 +408,13 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
             "customer", "created_by", "updated_by", "followed_by", "area",
         ).prefetch_related(
             "documents", "documents__uploaded_by",
+            Prefetch("signed_reports", queryset=_active_reports_qs(), to_attr="_active_reports"),
+            Prefetch(
+                "report_requests",
+                queryset=PurchaseOrderReportRequest.objects.filter(status=PurchaseOrderReportRequestStatus.OPEN)
+                .select_related("assigned_to", "requested_by"),
+                to_attr="_open_requests",
+            ),
         ).filter(visible_po_q(self.request.user))
         return apply_soft_delete_filters(qs, request=self.request, action_name=getattr(self, "action", ""))
 
@@ -348,11 +431,16 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
 
     def perform_update(self, serializer):
         self._check_area(serializer.instance)
+        before = serializer.instance.followed_by_id
         super().perform_update(serializer)
+        entry = serializer.instance
+        if entry.followed_by_id != before:
+            report_requests.reassign_open_request(entry)
 
     def perform_destroy(self, instance):
         self._check_area(instance)
         super().perform_destroy(instance)
+        report_requests.cancel_open_request(instance)
 
     @action(detail=True, methods=["post"], permission_classes=[CanRestoreModelPermission])
     def restore(self, request, pk=None):
@@ -640,3 +728,86 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
             request=request,
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    # ── Rapporto d'intervento: richiesta e rapportino firmato ─────────────────
+
+    _REPORT_PERMS = [permissions.IsAuthenticated, IsInternalOrPortalDedicatedApp]
+
+    def _report_editor(self, request):
+        """PO dell'azione, dopo i controlli di modifica (permesso del PO e area)."""
+        if not self._has_change_perm(request):
+            raise PermissionDenied("Permesso negato.")
+        obj = self.get_object()
+        self._check_area(obj)
+        return obj
+
+    @action(detail=True, methods=["post"], url_path="request-report", permission_classes=_REPORT_PERMS)
+    def request_report(self, request, pk=None):
+        obj = self._report_editor(request)
+        req = report_requests.open_request(obj, request.user)
+        log_event(
+            actor=request.user, action="update", instance=obj,
+            changes={"report_request": {"from": None, "to": f"richiesto a {report_requests.user_label(req.assigned_to)}"}},
+            request=request,
+        )
+        obj = self.get_queryset().get(pk=obj.pk)
+        return Response(self.get_serializer(obj).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="cancel-report-request", permission_classes=_REPORT_PERMS)
+    def cancel_report_request(self, request, pk=None):
+        obj = self._report_editor(request)
+        req = obj.report_requests.filter(status=PurchaseOrderReportRequestStatus.OPEN).first()
+        if req is None:
+            return Response({"detail": "Non c'è nessuna richiesta aperta."}, status=status.HTTP_400_BAD_REQUEST)
+        report_requests.cancel_request(req, request.user)
+        log_event(
+            actor=request.user, action="update", instance=obj,
+            changes={"report_request": {"from": "richiesta aperta", "to": "annullata"}},
+            request=request,
+        )
+        obj = self.get_queryset().get(pk=obj.pk)
+        return Response(self.get_serializer(obj).data)
+
+    @action(detail=True, methods=["get"], url_path="signed-report/pdf")
+    def signed_report_pdf(self, request, pk=None):
+        obj = self.get_object()
+        rep = obj.signed_reports.filter(deleted_at__isnull=True).first()
+        if rep is None or not rep.pdf_field:
+            return Response({"detail": "Nessun rapportino firmato."}, status=status.HTTP_404_NOT_FOUND)
+        return protected_media_response(
+            file_field=rep.pdf_field, disposition="inline",
+            filename=rep.pdf_field.name.rsplit("/", 1)[-1], mime_type="application/pdf",
+        )
+
+    @action(detail=True, methods=["post"], url_path="signed-report/trash", permission_classes=_REPORT_PERMS)
+    def signed_report_trash(self, request, pk=None):
+        obj = self._report_editor(request)
+        rep = obj.signed_reports.filter(deleted_at__isnull=True).first()
+        if rep is None:
+            return Response({"detail": "Nessun rapportino firmato."}, status=status.HTTP_404_NOT_FOUND)
+        rep.soft_delete()
+        log_event(
+            actor=request.user, action="update", instance=obj,
+            changes={"signed_report": {"from": f"{rep.get_company_display()} n. {rep.number}", "to": "nel Cestino"}},
+            request=request,
+        )
+        obj = self.get_queryset().get(pk=obj.pk)
+        return Response(self.get_serializer(obj).data)
+
+    @action(detail=True, methods=["post"], url_path="signed-report/restore", permission_classes=_REPORT_PERMS)
+    def signed_report_restore(self, request, pk=None):
+        obj = self._report_editor(request)
+        if obj.signed_reports.filter(deleted_at__isnull=True).exists():
+            return Response({"detail": "Il PO ha già un altro rapportino firmato."}, status=status.HTTP_409_CONFLICT)
+        rep = obj.signed_reports.filter(deleted_at__isnull=False).order_by("-deleted_at").first()
+        if rep is None:
+            return Response({"detail": "Nessun rapportino nel Cestino."}, status=status.HTTP_404_NOT_FOUND)
+        rep.deleted_at = None
+        rep.save(update_fields=["deleted_at", "updated_at"])
+        log_event(
+            actor=request.user, action="update", instance=obj,
+            changes={"signed_report": {"from": "nel Cestino", "to": f"{rep.get_company_display()} n. {rep.number}"}},
+            request=request,
+        )
+        obj = self.get_queryset().get(pk=obj.pk)
+        return Response(self.get_serializer(obj).data)
