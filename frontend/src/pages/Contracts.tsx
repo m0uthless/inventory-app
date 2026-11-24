@@ -30,7 +30,7 @@ import { buildQuery } from '@shared/utils/nav'
 import { useAuth } from '../auth/AuthProvider'
 import { Can } from '../auth/Can'
 import { PERMS } from '../auth/perms'
-import { CampoIcon, FilterOptionList, PageHead, SaveViewDialog, TableBar, ViewTabs, headerFilterGridSx, useSavedViews, useUndoToast, type ActiveFilter, type CampoIconName, type ViewState as ViewTone } from '../ui/campo'
+import { CampoIcon, FilterOptionList, PageHead, SaveViewDialog, SaveViewButton, TableBar, ViewTabs, headerFilterGridSx, useSavedViews, useUndoToast, type ActiveFilter, type CampoIconName, type ViewState as ViewTone } from '../ui/campo'
 import ContractDialog from '../features/contracts/ContractDialog'
 import ContractDetailCard, { type ContractPatch } from '../features/contracts/ContractDetailCard'
 import { ContractDeadlinesAside, useContractStats } from '../features/contracts/ContractKpis'
@@ -528,8 +528,7 @@ export default function Contracts() {
             {canViewSellers ? (
               <Tooltip title="Venditori"><IconButton aria-label="Venditori" onClick={() => setSellersOpen(true)} sx={{ width: 32, height: 32 }}><CampoIcon name="users" /></IconButton></Tooltip>
             ) : null}
-            {/* Solo il «+»: la scritta toglieva spazio alle prossime scadenze. */}
-            <Tooltip title="Salva vista"><IconButton aria-label="Salva vista" onClick={() => setSaveOpen(true)} sx={{ width: 32, height: 32, color: 'primary.main', display: { xs: 'none', sm: 'inline-flex' } }}><CampoIcon name="plus" /></IconButton></Tooltip>
+            <SaveViewButton onClick={() => setSaveOpen(true)} />
             </>
           }
         />

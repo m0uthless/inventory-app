@@ -54,3 +54,9 @@ def test_has_due(ctx):
     client, a, b, c = ctx
     assert ids(client, has_due="true") == {b.id}
     assert ids(client, has_due="false") == {a.id, c.id}
+
+
+def test_unassigned(ctx):
+    client, a, b, c = ctx
+    assert ids(client, unassigned="true") == {b.id, c.id}
+    assert ids(client, unassigned="false") == {a.id}

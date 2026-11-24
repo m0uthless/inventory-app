@@ -372,6 +372,8 @@ class IssueFilter(filters.FilterSet):
     servicenow_q = filters.CharFilter(field_name="servicenow_id", lookup_expr="icontains")
     assigned_q  = filters.CharFilter(method="filter_assigned_q")
     has_due     = filters.BooleanFilter(field_name="due_date", lookup_expr="isnull", exclude=True)
+    # Vista «Senza assegnatario» della pagina Issue.
+    unassigned  = filters.BooleanFilter(field_name="assigned_to", lookup_expr="isnull")
 
     class Meta:
         model  = Issue

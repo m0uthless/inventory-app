@@ -325,12 +325,12 @@ export default function Rapportini() {
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs value={view} onChange={setView} numbers aside={techAside} tabs={[
-          { key: 'all', label: 'Tutti', count: stats?.total, ctx: stats ? <><b>{stats.month}</b> a {MONTH()}</> : null },
-          { key: 'follow', label: 'KO e parziali', count: stats?.follow_up, tone: 'warn', ctx: 'da ripassare' },
-          { key: 'nopdf', label: 'Senza PDF', count: stats?.no_pdf, ctx: 'da allegare' },
-          { key: 'signed', label: 'Firmati' },
-          { key: 'np', label: 'Non previste', count: stats?.not_planned, ctx: 'fuori piano' },
-          ...(canReset || canRestore ? [{ key: 'trash', label: 'Nel Cestino' }] : []),
+          { key: 'all', label: 'Tutti', icon: 'layers', count: stats?.total, ctx: stats ? <><b>{stats.month}</b> a {MONTH()}</> : null },
+          { key: 'follow', label: 'KO e parziali', state: 'warning', icon: 'warning', count: stats?.follow_up, tone: 'warn', ctx: 'da ripassare' },
+          { key: 'nopdf', label: 'Senza PDF', state: 'info', icon: 'file', count: stats?.no_pdf, ctx: 'da allegare', nudge: stats?.no_pdf ? { label: 'allega', tone: 'warning' } : undefined },
+          { key: 'signed', label: 'Firmati', state: 'success', icon: 'pencil' },
+          { key: 'np', label: 'Non previste', state: 'muted', icon: 'x', count: stats?.not_planned, ctx: 'fuori piano' },
+          ...(canReset || canRestore ? [{ key: 'trash', label: 'Nel Cestino', state: 'muted' as const, icon: 'trash' as const }] : []),
         ]} />
         {selected.size ? (
           <Box role="toolbar" aria-label="Rapportini selezionati" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', p: '8px 14px', bgcolor: 'archie.field', borderBottom: '1px solid', borderColor: 'archie.fieldLine' }}>

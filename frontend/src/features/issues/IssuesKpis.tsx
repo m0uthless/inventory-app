@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useTheme } from '@mui/material/styles'
 import { api } from '@shared/api/client'
 import { SegmentBar, ViewAsideLabel } from '../../ui/campo'
 
@@ -19,6 +20,7 @@ export type IssueCounts = {
   dueToday: number
   dueWeek: number
   mine: number
+  unassigned: number
   byPriority: Record<'critical' | 'high' | 'medium' | 'low', number>
 }
 
@@ -63,12 +65,13 @@ export function useIssueCounts(reloadKey: number, meId?: number, areaListKey = '
       count({ ...active, due_after: addDays(0), due_before: addDays(0) }),
       count({ ...active, due_after: addDays(1), due_before: addDays(7) }),
       meId ? count({ ...active, assigned_to: meId }) : Promise.resolve(0),
+      count({ ...active, unassigned: true }),
       count({ ...active, priority: 'critical' }),
       count({ ...active, priority: 'high' }),
       count({ ...active, priority: 'medium' }),
       count({ ...active, priority: 'low' }),
-    ]).then(([overdue, dueToday, dueWeek, mine, critical, high, medium, low]) => {
-      if (alive) setC({ overdue, dueToday, dueWeek, mine, byPriority: { critical, high, medium, low } })
+    ]).then(([overdue, dueToday, dueWeek, mine, unassigned, critical, high, medium, low]) => {
+      if (alive) setC({ overdue, dueToday, dueWeek, mine, unassigned, byPriority: { critical, high, medium, low } })
     }).catch(() => {})
     return () => { alive = false }
   }, [reloadKey, meId, areaListKey])
@@ -102,13 +105,16 @@ export function useIssueSummary(reloadKey: number, summaryArea?: string) {
 
 /** Indicatore a destra delle viste: issue attive per priorità (clic filtra). */
 export function IssuePriorityAside({ counts, priority, onPick }: { counts: IssueCounts | null; priority: string[]; onPick: (p: string) => void }) {
+  const theme = useTheme()
   if (!counts) return null
+  // Stessi colori delle etichette della priorità nella tabella.
+  const col = { critical: theme.palette.error.main, high: theme.palette.warning.main, medium: theme.palette.info.main, low: theme.palette.archie.borderStrong }
   const prio = [
-    { key: 'critical', label: 'Critica', value: counts.byPriority.critical, display: String(counts.byPriority.critical) },
-    { key: 'high', label: 'Alta', value: counts.byPriority.high, display: String(counts.byPriority.high) },
-    { key: 'medium', label: 'Media', value: counts.byPriority.medium, display: String(counts.byPriority.medium) },
-    { key: 'low', label: 'Bassa', value: counts.byPriority.low, display: String(counts.byPriority.low) },
+    { key: 'critical', color: col.critical, label: 'Critica', value: counts.byPriority.critical, display: String(counts.byPriority.critical) },
+    { key: 'high', color: col.high, label: 'Alta', value: counts.byPriority.high, display: String(counts.byPriority.high) },
+    { key: 'medium', color: col.medium, label: 'Media', value: counts.byPriority.medium, display: String(counts.byPriority.medium) },
+    { key: 'low', color: col.low, label: 'Bassa', value: counts.byPriority.low, display: String(counts.byPriority.low) },
   ]
   const dimmed = priority.length ? new Set(prio.map((p) => p.key).filter((k) => !priority.includes(k))) : undefined
-  return <><ViewAsideLabel>Attive per priorità</ViewAsideLabel><SegmentBar parts={prio} onPick={onPick} dimmed={dimmed} darkFirst compact /></>
+  return <><ViewAsideLabel>Attive per priorità</ViewAsideLabel><SegmentBar parts={prio} onPick={onPick} dimmed={dimmed} compact /></>
 }

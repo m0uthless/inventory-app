@@ -66,6 +66,8 @@ const P = {
   archive: 'M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8 M10 12h4',
   calendarCheck: 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M16 2v4 M8 2v4 M3 10h18 M9 16l2 2 4-4',
   trendUp: 'M22 7l-8.5 8.5-5-5L2 17 M16 7h6v6',
+  alarm: 'M12 5a8 8 0 1 1 0 16a8 8 0 0 1 0-16z M12 9v4l2 2 M5 3 2 6 M22 6l-3-3',
+  userPlus: 'M12 4a4 4 0 1 1 0 8a4 4 0 0 1 0-8z M4 21a8 8 0 0 1 11-7.4 M19 15v6 M16 18h6',
   trendDown: 'M22 17l-8.5-8.5-5 5L2 7 M16 17h6v-6',
 } as const
 

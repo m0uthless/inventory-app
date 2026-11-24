@@ -54,3 +54,29 @@ export function IssuePriorityMark({ priority, compact }: { priority: string; com
     </Box>
   )
 }
+
+/** Colore di ogni livello di priorità (anteprima itv-base, «Priorità a colori»): critica rossa, alta arancio, media azzurra, bassa grigia. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const PRIORITY_TONE: Record<string, { fg: string; bg: string }> = {
+  critical: { fg: 'error.main', bg: 'error.light' },
+  high: { fg: 'warning.main', bg: 'warning.light' },
+  medium: { fg: 'info.main', bg: 'info.light' },
+  low: { fg: 'text.secondary', bg: 'archie.neutralBg' },
+}
+
+/** Priorità come piccola etichetta nel colore del suo livello, con le tacche (per le tabelle di Issue e Task di area). */
+export function PriorityChip({ priority }: { priority: string }) {
+  const n = BARS[priority] ?? 0
+  const t = PRIORITY_TONE[priority] ?? PRIORITY_TONE.low
+  return (
+    <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, height: 22, pl: 0.75, pr: 1, borderRadius: '5px', fontSize: 12, fontWeight: priority === 'low' ? 550 : 600, whiteSpace: 'nowrap', color: t.fg, bgcolor: t.bg }}>
+      <Box component="span" aria-hidden sx={{ display: 'inline-flex', alignItems: 'flex-end', gap: '2px', height: 12 }}>
+        {[1, 2, 3, 4].map((i) => (
+          <Box key={i} component="i" sx={{ width: 3, height: 3 + i * 2.25, borderRadius: '1px', bgcolor: 'currentColor', opacity: i <= n ? 1 : 0.25 }} />
+        ))}
+      </Box>
+      {PRIORITY_META[priority]?.label ?? priority}
+    </Box>
+  )
+}
+

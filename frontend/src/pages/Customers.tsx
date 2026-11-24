@@ -40,7 +40,7 @@ import CustomerDetailModal from '../features/customers/CustomerDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
 import { CustomerExpiryAside, useCustomerSummary } from '../features/customers/CustomerKpis'
 import { daysTo, dIt, EXPIRING_DAYS, ExpiryMark } from '../features/customers/customerUi'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import LanOutlinedIcon from '@mui/icons-material/LanOutlined'
 
@@ -655,10 +655,7 @@ export default function Customers() {
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={
-            <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}
-              sx={{ color: 'primary.main', fontWeight: 550, display: { xs: 'none', sm: 'inline-flex' } }}>
-              Salva vista
-            </Button>
+            <SaveViewButton onClick={() => setSaveOpen(true)} />
           }
         />
         <SaveViewDialog open={saveOpen} onClose={() => setSaveOpen(false)}

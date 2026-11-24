@@ -24,13 +24,13 @@ import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { AreaMenu, PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
-import { IssuePriorityMark } from '../features/issues/IssueBadges'
+import { AreaMenu, PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, DueChip, PersonDot, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
+import { IssuePriorityMark, PriorityChip } from '../features/issues/IssueBadges'
 import AreaTaskDetail from '../features/areatasks/AreaTaskDetail'
 import AreaTaskDialog from '../features/areatasks/AreaTaskDialog'
 import ConvertToIssueDialog from '../features/areatasks/ConvertToIssueDialog'
 import { AreaTaskStatusAside, useAreaTaskStats } from '../features/areatasks/AreaTaskKpis'
-import { TaskDue, TaskStatusBadge, ddmmyyyy } from '../features/areatasks/taskUi'
+import { TaskDue, TaskStatusBadge, ddmmyyyy, isOpenTask } from '../features/areatasks/taskUi'
 import {
   NEXT_STATUS, PRIORITY_META, STATUS_META,
   createEmptyTaskForm, extractFieldErrors, formToPayload,
@@ -297,7 +297,7 @@ export default function AreaTasks() {
   // ── Colonne: stessa resa delle Issue ───────────────────────────────────────
   const columns = React.useMemo<GridColDef<AreaTaskRow>[]>(() => [
     { field: 'id', headerName: 'ID', width: 62, sortable: false, renderCell: ({ row }) => <Typography component="span" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: 'text.secondary' }}>#{row.id}</Typography> },
-    { field: 'priority', headerName: 'Priorità', width: 91, sortable: false, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><IssuePriorityMark priority={row.priority} /></Box> },
+    { field: 'priority', headerName: 'Priorità', width: 108, sortable: false, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><PriorityChip priority={row.priority} /></Box> },
     { field: 'status', headerName: 'Stato', width: 132, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><TaskStatusBadge status={row.status} /></Box> },
     {
       field: 'title', headerName: 'Titolo', flex: 1, minWidth: 240,
@@ -315,10 +315,10 @@ export default function AreaTasks() {
     },
     { field: 'area_label', headerName: 'Area', width: 120, sortable: false, renderCell: ({ row }) => <Typography noWrap sx={{ fontSize: 13 }}>{row.area_label}</Typography> },
     {
-      field: 'assigned_to_name', headerName: 'Assegnato a', width: 140, sortable: false,
-      renderCell: ({ row }) => row.assigned_to_name ? <Typography noWrap sx={{ fontSize: 13 }}>{row.assigned_to_name}</Typography> : <Typography sx={{ fontSize: 13, color: 'text.disabled' }}>Da assegnare</Typography>,
+      field: 'assigned_to_name', headerName: 'Assegnato a', width: 150, sortable: false,
+      renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}><PersonDot id={row.assigned_to} name={row.assigned_to_name} emptyLabel="Da assegnare" /></Box>,
     },
-    { field: 'due_date', headerName: 'Scadenza', width: 123, renderCell: ({ row }) => <Typography variant="body2" component="span"><TaskDue task={row} /></Typography> },
+    { field: 'due_date', headerName: 'Scadenza', width: 150, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><DueChip date={row.due_date} open={isOpenTask(row)} lateWord="scaduto" /></Box> },
     { field: 'created_at', headerName: 'Creato', width: 110, renderCell: ({ row }) => <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{ddmmyyyy(row.created_at)}</Typography> },
   ], [])
 
@@ -422,19 +422,16 @@ export default function AreaTasks() {
           aside={<AreaTaskStatusAside s={stats} statusPick={fStatus}
             onStatusPick={(k) => { setSavedId(null); setViewRaw('', { patch: { page: 1, stato: fStatus.length === 1 && fStatus[0] === k ? '' : k }, keepOpen: true }) }} />}
           tabs={[
-            { key: 'open', label: 'Aperti', count: stats?.open, ctx: stats ? <><b>{stats.created_week}</b> nuovi in 7 gg</> : null },
-            { key: 'mine', label: 'I miei', count: stats?.mine, ctx: stats ? <><b>{stats.mine_in_progress}</b> in corso</> : null },
-            { key: 'late', label: 'Scaduti', count: stats?.overdue, tone: stats?.overdue ? 'alert' : undefined, ctx: stats ? (stats.due_today ? <><b>{stats.due_today}</b> oggi</> : <><b>{stats.due_week}</b> entro 7 gg</>) : null },
-            { key: 'nobody', label: 'Da assegnare', count: stats?.unassigned, ctx: 'nessuno li segue' },
-            { key: 'done', label: 'Completati', count: stats?.done_recent, ctx: <>in {giorni(hideDays)}</> },
-            { key: 'all', label: 'Tutti', count: stats ? stats.open + stats.done_recent : undefined },
+            { key: 'open', label: 'Aperti', state: 'info', icon: 'task', count: stats?.open, ctx: stats ? <><b>{stats.created_week}</b> nuovi in 7 gg</> : null },
+            { key: 'mine', label: 'I miei', icon: 'user', count: stats?.mine, ctx: stats ? <><b>{stats.mine_in_progress}</b> in corso</> : null },
+            { key: 'late', label: 'Scaduti', state: 'error', icon: 'clock', count: stats?.overdue, tone: stats?.overdue ? 'alert' : undefined, ctx: stats ? (stats.due_today ? <><b>{stats.due_today}</b> oggi</> : <><b>{stats.due_week}</b> entro 7 gg</>) : null },
+            { key: 'nobody', label: 'Da assegnare', state: 'warning', icon: 'userPlus', count: stats?.unassigned, ctx: 'nessuno li segue', nudge: stats?.unassigned ? { label: 'assegna', tone: 'warning' } : undefined },
+            { key: 'done', label: 'Completati', state: 'success', icon: 'checkCircle', count: stats?.done_recent, ctx: <>in {giorni(hideDays)}</> },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: stats ? stats.open + stats.done_recent : undefined },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={
-            <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}
-              sx={{ color: 'primary.main', fontWeight: 550, display: { xs: 'none', sm: 'inline-flex' } }}>
-              Salva vista
-            </Button>
+            <SaveViewButton onClick={() => setSaveOpen(true)} />
           }
         />
         <SaveViewDialog open={saveOpen} onClose={() => setSaveOpen(false)}
