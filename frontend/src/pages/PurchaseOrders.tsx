@@ -5,6 +5,7 @@ import {
   Button,
   IconButton,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material'
 
@@ -15,6 +16,8 @@ import RestoreFromTrashIcon from '@mui/icons-material/RestoreFromTrash'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import UndoIcon from '@mui/icons-material/Undo'
+import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined'
+import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 
@@ -188,26 +191,47 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     {
       field: 'followed_by_name',
       headerName: 'Seguito da',
-      width: 150,
+      width: 136,
       sortable: false,
       renderCell: (p) => <Box component="span" sx={{ color: p.value ? 'text.primary' : 'text.disabled' }}>{(p.value as string) || '—'}</Box>,
     },
     {
       field: 'area_label',
       headerName: 'Area',
-      width: 120,
+      width: 104,
       sortable: false,
-      renderCell: (p) => <Box component="span" sx={{ color: p.value ? 'text.primary' : 'text.disabled' }}>{(p.value as string) || '—'}</Box>,
+      renderCell: (p) => p.value
+        ? <Box component="span" sx={{ display: 'inline-block', alignSelf: 'center', lineHeight: 1.7, px: 0.75, borderRadius: '6px', fontSize: 12, fontWeight: 550, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.value as string}</Box>
+        : <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>,
     },
     {
       field: 'report_status',
       headerName: 'Rapportino',
-      width: 160,
+      width: 104,
+      align: 'center',
+      headerAlign: 'center',
       sortable: false,
       renderCell: (p) => {
         const r = p.row as PurchaseOrderRow
-        if (r.report_status === 'signed' && r.signed_report) return <Box component="span" sx={{ color: 'success.main', fontWeight: 550 }}>Firmato n. {r.signed_report.number}</Box>
-        if (r.report_status === 'requested') return <Box component="span" sx={{ color: 'warning.main', fontWeight: 550 }}>Richiesto{r.report_request?.assigned_to_name ? ` · ${r.report_request.assigned_to_name}` : ''}</Box>
+        if (r.report_status === 'signed' && r.signed_report) {
+          const sr = r.signed_report
+          return (
+            <Tooltip title={`Firmato · ${sr.company_label} n. ${sr.number} — apri il PDF`}>
+              <IconButton size="small" aria-label={`Rapportino firmato n. ${sr.number}: apri il PDF`} sx={{ color: 'success.main' }}
+                onClick={(e) => { e.stopPropagation(); if (sr.pdf_url) window.open(sr.pdf_url, '_blank', 'noopener') }}>
+                <PictureAsPdfOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )
+        }
+        if (r.report_status === 'requested') {
+          const who = r.report_request?.assigned_to_name
+          return (
+            <Tooltip title={`Richiesto${who ? ` · ${who}` : ''}`}>
+              <HourglassEmptyIcon fontSize="small" aria-label={`Rapportino richiesto${who ? ` a ${who}` : ''}`} sx={{ color: 'warning.main' }} />
+            </Tooltip>
+          )
+        }
         return null
       },
     },
