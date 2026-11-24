@@ -101,11 +101,9 @@ class InstrumentRowSerializer(serializers.Serializer):
     serial = serializers.CharField(max_length=MAX_ROW_CHARS, allow_blank=True, required=False, default="")
 
 
-class SignedReportInputSerializer(serializers.Serializer):
+class ReportFormSerializer(serializers.Serializer):
+    """Campi del modulo comuni a rapportini di manutenzione e su PO."""
     client_uuid = serializers.UUIDField()
-    # Evento: plan, inventory|device, performed_at, tech validati da MaintenanceEventSerializer.
-    result = serializers.ChoiceField(choices=[("ok", "OK"), ("ko", "KO"), ("partial", "Parziale")])
-
     company = serializers.ChoiceField(choices=ReportCompany.choices)
     intervention_type = serializers.ChoiceField(choices=InterventionType.choices)
     request_text = serializers.CharField(max_length=MAX_TEXT_CHARS)
@@ -127,15 +125,23 @@ class SignedReportInputSerializer(serializers.Serializer):
     customer_signature = PngSignatureField()
 
     def validate(self, attrs):
-        from maintenance.api.events import MaintenanceEventSerializer
-
         if attrs["place"] == InterventionPlace.OTHER and not attrs["place_other"].strip():
             raise serializers.ValidationError({"place_other": "Indica il luogo dell'intervento."})
         if attrs["place"] != InterventionPlace.OTHER:
             attrs["place_other"] = ""
         attrs["instruments"] = [dict(r) for r in attrs["instruments"] if any(v.strip() for v in r.values())]
         attrs["spare_parts"] = [s for s in attrs["spare_parts"] if s.strip()]
+        return attrs
 
+
+class SignedReportInputSerializer(ReportFormSerializer):
+    # Evento: plan, inventory|device, performed_at, tech validati da MaintenanceEventSerializer.
+    result = serializers.ChoiceField(choices=[("ok", "OK"), ("ko", "KO"), ("partial", "Parziale")])
+
+    def validate(self, attrs):
+        from maintenance.api.events import MaintenanceEventSerializer
+
+        attrs = super().validate(attrs)
         raw = self.initial_data
         event_data = {k: raw.get(k) for k in EVENT_FIELDS if raw.get(k) is not None}
         event_data["result"] = attrs["result"]
@@ -176,8 +182,48 @@ def _device_text(event: MaintenanceEvent) -> str:
     return " · ".join(p for p in parts if p) or (device_label(event.device) if event.device_id else "")
 
 
+def build_signed_report(data, *, saved_files: list, **target) -> MaintenanceReport:
+    """Crea il `MaintenanceReport` con firme e numero condiviso (da chiamare in una transazione).
+    `target` porta event|purchase_order e i campi di istantanea; i file salvati finiscono in
+    `saved_files` per la pulizia in caso di errore."""
+    company = data["company"]
+    stem = uuid.uuid4().hex
+    report = MaintenanceReport(
+        company=company, number=allocate_number(company), client_uuid=data["client_uuid"],
+        intervention_type=data["intervention_type"], request_text=data["request_text"],
+        request_date=data["request_date"], work_done=data["work_done"],
+        instruments=data["instruments"], spare_parts=data["spare_parts"],
+        place=data["place"], place_other=data["place_other"],
+        start_time=data["start_time"], end_time=data["end_time"],
+        hours_text=data["hours_text"], km=data["km"],
+        customer_signer_name=data["customer_signer_name"].strip(),
+        signed_at=timezone.now(), **target,
+    )
+    report.tech_signature.save(f"firma_tecnico_{stem}.png", ContentFile(data["tech_signature"]), save=False)
+    saved_files.append(report.tech_signature)
+    report.customer_signature.save(f"firma_cliente_{stem}.png", ContentFile(data["customer_signature"]), save=False)
+    saved_files.append(report.customer_signature)
+    report.save()
+    return report
+
+
+def cleanup_files(saved_files) -> None:
+    for f in saved_files:
+        try:
+            f.storage.delete(f.name)
+        except Exception:  # pragma: no cover - pulizia best effort
+            logger.warning("Rapportino firmato: file %s non rimosso", f.name)
+
+
 def _existing(client_uuid, user):
-    report = MaintenanceReport.objects.select_related("event").filter(client_uuid=client_uuid).first()
+    report = (
+        MaintenanceReport.objects.select_related("event")
+        .filter(client_uuid=client_uuid, event__isnull=False).first()
+    )
+    if report is None:
+        if MaintenanceReport.objects.filter(client_uuid=client_uuid).exists():
+            raise Conflict()  # uuid di un rapportino su PO
+        return None
     if report is None:
         return None
     if report.created_by_id != user.id:
@@ -201,28 +247,14 @@ def create_signed_report(user, data, request=None) -> tuple[MaintenanceEvent, bo
     try:
         with transaction.atomic():
             event = MaintenanceEvent.objects.create(**event_attrs, created_by=user)
-            company = data["company"]
-            number = allocate_number(company)
-            stem = uuid.uuid4().hex
-            report = MaintenanceReport(
-                event=event, performed_at=event.performed_at, company=company, number=number, client_uuid=data["client_uuid"],
-                intervention_type=data["intervention_type"], request_text=data["request_text"],
-                request_date=data["request_date"], work_done=data["work_done"],
-                instruments=data["instruments"], spare_parts=data["spare_parts"],
-                place=data["place"], place_other=data["place_other"],
-                start_time=data["start_time"], end_time=data["end_time"],
-                hours_text=data["hours_text"], km=data["km"],
+            report = build_signed_report(
+                data, saved_files=saved_files, event=event, performed_at=event.performed_at,
                 customer_name=event.plan.customer.name,
                 customer_address=_customer_address(event.inventory if event.inventory_id else event.device),
                 device_text=_device_text(event), tech_name=str(event.tech) if event.tech_id else "",
-                customer_signer_name=data["customer_signer_name"].strip(),
-                signed_at=timezone.now(), created_by=user,
+                created_by=user,
             )
-            report.tech_signature.save(f"firma_tecnico_{stem}.png", ContentFile(data["tech_signature"]), save=False)
-            saved_files.append(report.tech_signature)
-            report.customer_signature.save(f"firma_cliente_{stem}.png", ContentFile(data["customer_signature"]), save=False)
-            saved_files.append(report.customer_signature)
-            report.save()
+            company, number = report.company, report.number
 
             pdf = build_report_pdf(report)
             event.pdf_file.save(f"rapportino_{company}_{number}.pdf", ContentFile(pdf), save=False)
@@ -237,11 +269,7 @@ def create_signed_report(user, data, request=None) -> tuple[MaintenanceEvent, bo
                 subject=f"rapportino firmato {ReportCompany(company).label} n. {number}",
             )
     except Exception as exc:
-        for f in saved_files:
-            try:
-                f.storage.delete(f.name)
-            except Exception:  # pragma: no cover - pulizia best effort
-                logger.warning("Rapportino firmato: file %s non rimosso", f.name)
+        cleanup_files(saved_files)
         if isinstance(exc, IntegrityError):
             # Doppio invio concorrente con lo stesso client_uuid: vince il primo.
             existing = _existing(data["client_uuid"], user)

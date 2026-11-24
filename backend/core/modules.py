@@ -56,7 +56,7 @@ MODULES: tuple[Module, ...] = (
     Module("drive", "Drive", ("drive-folders", "drive-files"), search_kinds=("drive_folder", "drive_file")),
     Module("contracts", "Contratti", ("contracts", "sellers"), notification_types=("contract_renewal",)),
     Module(
-        "purchase_orders", "Purchase Order", ("purchase-order-entries",),
+        "purchase_orders", "Purchase Order", ("purchase-order-entries", "po-report-requests"),
         notification_types=("po_report_request", "po_report_signed"),
     ),
     Module(

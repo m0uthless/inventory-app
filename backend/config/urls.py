@@ -80,6 +80,7 @@ from expenses.api import (
     TechnicianKmRateViewSet,
 )
 from purchaseorders.api import PurchaseOrderEntryViewSet
+from purchaseorders.api_report_requests import PoReportRequestViewSet
 from contracts.api import ContractViewSet, SellerViewSet
 from text2sql.api import Text2SqlViewSet
 
@@ -162,6 +163,7 @@ router.register(r"expense-km-rates", TechnicianKmRateViewSet, basename="expense-
 
 # Purchase Order
 router.register(r"purchase-order-entries", PurchaseOrderEntryViewSet, basename="purchase-order-entry")
+router.register(r"po-report-requests", PoReportRequestViewSet, basename="po-report-request")
 
 # Contratti
 router.register(r"contracts", ContractViewSet, basename="contract")
