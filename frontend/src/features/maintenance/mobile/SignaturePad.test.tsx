@@ -86,6 +86,45 @@ describe('SignaturePad', () => {
     expect(sh).toBeLessThan(120)
   })
 
+  describe('telefono in verticale', () => {
+    const origW = window.innerWidth
+    const origH = window.innerHeight
+    beforeEach(() => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 })
+    })
+    afterEach(() => {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: origW })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: origH })
+    })
+
+    it('ruota il riquadro di 90° e dà al canvas il lato lungo come larghezza', () => {
+      // Sullo schermo il canvas ruotato è alto e stretto: 360 × 760.
+      HTMLCanvasElement.prototype.getBoundingClientRect = vi.fn(() => ({ left: 15, top: 60, width: 360, height: 760, right: 375, bottom: 820, x: 15, y: 60, toJSON: () => ({}) }))
+      render(<SignaturePad title="Firma" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+      const dpr = window.devicePixelRatio || 1
+      expect(document.querySelector('[data-rotated]')?.getAttribute('data-rotated')).toBe('true')
+      expect(canvas().width).toBe(Math.round(760 * dpr))
+      expect(canvas().height).toBe(Math.round(360 * dpr))
+    })
+
+    it('un tratto lungo lo schermo diventa orizzontale nella firma', () => {
+      class PE extends MouseEvent { pointerId: number; constructor(t: string, i?: PointerEventInit) { super(t, i); this.pointerId = i?.pointerId ?? 1 } }
+      vi.stubGlobal('PointerEvent', PE)
+      HTMLCanvasElement.prototype.getBoundingClientRect = vi.fn(() => ({ left: 15, top: 60, width: 360, height: 760, right: 375, bottom: 820, x: 15, y: 60, toJSON: () => ({}) }))
+      render(<SignaturePad title="Firma" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+      // Dito che scende lungo lo schermo vicino al bordo destro: per chi gira il telefono
+      // è una riga orizzontale in alto.
+      fireEvent.pointerDown(canvas(), { clientX: 365, clientY: 100, pointerId: 1 })
+      for (let i = 1; i <= 20; i++) fireEvent.pointerMove(canvas(), { clientX: 365, clientY: 100 + i * 30, pointerId: 1 })
+      fireEvent.pointerUp(canvas(), { clientX: 365, clientY: 700, pointerId: 1 })
+      ctx.drawImage.mockClear()
+      fireEvent.click(confirmBtn())
+      const [, , , sw, sh] = ctx.drawImage.mock.calls[0] as number[]
+      expect(sw).toBeGreaterThan(sh * 5)
+    })
+  })
+
   it('Annulla chiama onCancel', () => {
     const onCancel = vi.fn()
     render(<SignaturePad title="Firma" subtitle="Cliente" onConfirm={vi.fn()} onCancel={onCancel} />)

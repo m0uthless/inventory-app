@@ -11,7 +11,7 @@ import { daysLabel, dShort } from '../contracts/contractModel'
 import type { EventRow, TodoRow } from '../../pages/maintenanceTypes'
 import { dueStateOf, nextDueAfter, RESULT_LABEL, rowName, scheduleText, type Result } from './mtModel'
 import { ResultBadge } from './mtUi'
-import PhoneLinkDialog from './PhoneLinkDialog'
+import SignedReportButton from './SignedReportButton'
 
 /*
  * Finestra di una scadenza (piano × inventario), anteprima design-previews/mtw-base.html › Scadenze:
@@ -41,8 +41,8 @@ export default function TodoDetailCard(p: Props) {
   const r = p.row
   const navigate = useNavigate()
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
-  const [phoneOpen, setPhoneOpen] = React.useState(false)
   const isDev = r.target === 'device'
+  const phonePath = `/m/rapportino/${r.plan_id}/${r.target}/${isDev ? r.device_id : r.inventory_id}`
   const noun = isDev ? 'device' : 'inventario'
   const name = rowName(r)
   const events = useList<EventRow>('/maintenance-events/', { ...(isDev ? { device: r.device_id } : { inventory: r.inventory_id }), ordering: '-performed_at', page_size: 50 }, p.reloadKey)
@@ -70,17 +70,16 @@ export default function TodoDetailCard(p: Props) {
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>
+        {p.canRegister ? <SignedReportButton path={phonePath} variant="outlined" icon={<CampoIcon name="phone" size={16} />} sx={bandButtonSx} /> : null}
         {p.canRegister ? <Button variant="outlined" startIcon={<CheckIcon sx={{ fontSize: 16 }} />} onClick={p.onRegister} sx={{ ...bandButtonSx, ...bandSolidSx }}>Registra rapportino</Button> : null}
         <Tooltip title="Altre azioni"><IconButton aria-label="Altre azioni" onClick={(e) => setMenu(e.currentTarget)} sx={{ color: 'rgb(255 255 255 / .85)', '&:hover': { bgcolor: 'rgb(255 255 255 / .14)' } }}><CampoIcon name="more" /></IconButton></Tooltip>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
           <MenuItem disabled={!p.canEditDue} onClick={() => { setMenu(null); p.onEditDue() }}><ListItemIcon><CampoIcon name="calendar" size={16} /></ListItemIcon>Modifica la scadenza…</MenuItem>
           <MenuItem disabled={!p.canRegister} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Non prevista in questo ciclo</MenuItem>
-          {p.canRegister ? <MenuItem onClick={() => { setMenu(null); setPhoneOpen(true) }}><ListItemIcon><CampoIcon name="phone" size={16} /></ListItemIcon>Compila sul telefono</MenuItem> : null}
           <MenuItem onClick={() => { setMenu(null); p.onOpenPlan() }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
           <MenuItem onClick={() => { setMenu(null); openInventory() }}><ListItemIcon><CampoIcon name={isDev ? 'activity' : 'server'} size={16} /></ListItemIcon>{isDev ? 'Apri la scheda del device' : "Apri l'inventario"}</MenuItem>
         </Menu>
       </>}>
-      {p.canRegister ? <PhoneLinkDialog open={phoneOpen} onClose={() => setPhoneOpen(false)} path={`/m/rapportino/${r.plan_id}/${r.target}/${isDev ? r.device_id : r.inventory_id}`} /> : null}
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>

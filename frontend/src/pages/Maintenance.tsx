@@ -39,6 +39,7 @@ import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
 import { mtTargetQuery, useMtTarget } from '../features/maintenance/mtTarget'
 import { ObjCell } from '../features/maintenance/mtUi'
 import { DueCell, PlanCell, ResultBadge } from '../features/maintenance/mtUi'
+import SignedReportButton from '../features/maintenance/SignedReportButton'
 import type { TodoRow } from './maintenanceTypes'
 
 // Elenco vuoto stabile mentre si caricano le scelte (stesso riferimento a ogni render).
@@ -302,6 +303,7 @@ export default function Maintenance() {
         actions={
           <>
             <ModeSwitch mode={mode} onMode={setMode} />
+            {canRegister ? <SignedReportButton path="/m/rapportino" variant="outlined" icon={<CampoIcon name="phone" size={16} />} /> : null}
             {canRegister ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpRows(selectedList.length ? selectedList : [])}>Registra rapportino</Button> : null}
           </>
         }

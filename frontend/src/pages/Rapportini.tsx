@@ -31,6 +31,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
 import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { daysLabel, dShort } from '../features/contracts/contractModel'
+import SignedReportButton from '../features/maintenance/SignedReportButton'
 import SectionNav from '../features/maintenance/MaintenanceNav'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
 import { mtTargetQuery, useMtTarget, useOtherOverdue } from '../features/maintenance/mtTarget'
@@ -295,7 +296,10 @@ export default function Rapportini() {
       <PageHead
         title="Manutenzione"
         inline={<><SectionNav current="events" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={otherOverdue} /> : null}</>}
-        actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpOpen(true)}>Registra rapportino</Button> : null}
+        actions={canAdd ? <>
+          <SignedReportButton path="/m/rapportino" variant="outlined" icon={<CampoIcon name="phone" size={16} />} />
+          <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpOpen(true)}>Registra rapportino</Button>
+        </> : null}
       />
       <KpiStrip label="Indicatori rapportini">
         <KpiTile label={`Rapportini a ${MONTH()}`} value={stats ? stats.month : '—'} sub={stats ? <><b>{stats.month_ok}</b>&nbsp;OK · <b>{stats.month - stats.month_ok}</b>&nbsp;con esito diverso</> : null} />

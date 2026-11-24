@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { Box, Button, Dialog, Stack, Typography, useTheme } from '@mui/material'
 
@@ -24,6 +24,12 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
   const strokes = useRef<Array<Array<{ x: number; y: number }>>>([])
   const drawing = useRef(false)
   const [ready, setReady] = useState(false)
+  // Telefono in verticale: tutto il riquadro è ruotato di 90° e si firma sul lato lungo
+  // (il tecnico gira il telefono). I tratti restano nelle coordinate del riquadro, quindi
+  // la firma esportata esce orizzontale. In orizzontale non si ruota nulla.
+  const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }))
+  const rotated = viewport.h > viewport.w
+  const rotatedRef = useRef(rotated)
 
   const style = (ctx: CanvasRenderingContext2D) => {
     ctx.lineWidth = LINE_WIDTH
@@ -59,9 +65,11 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
     if (!el) return
     const dpr = window.devicePixelRatio || 1
     const rect = el.getBoundingClientRect()
-    size.current = { w: Math.max(1, rect.width), h: Math.max(1, rect.height) }
-    el.width = Math.max(1, Math.round(rect.width * dpr))
-    el.height = Math.max(1, Math.round(rect.height * dpr))
+    // Ruotato di 90°: il riquadro sullo schermo ha i lati scambiati rispetto al canvas.
+    const [w, h] = rotatedRef.current ? [rect.height, rect.width] : [rect.width, rect.height]
+    size.current = { w: Math.max(1, w), h: Math.max(1, h) }
+    el.width = Math.max(1, Math.round(w * dpr))
+    el.height = Math.max(1, Math.round(h * dpr))
     el.getContext('2d')?.setTransform(dpr, 0, 0, dpr, 0, 0)
     redraw()
   }, [redraw])
@@ -80,6 +88,22 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
   }, [measure])
 
   useEffect(() => {
+    const onViewport = () => setViewport({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', onViewport)
+    window.addEventListener('orientationchange', onViewport)
+    return () => {
+      window.removeEventListener('resize', onViewport)
+      window.removeEventListener('orientationchange', onViewport)
+    }
+  }, [])
+
+  // Al cambio di verso il riquadro si ridisegna con i lati giusti.
+  useLayoutEffect(() => {
+    rotatedRef.current = rotated
+    measure()
+  }, [rotated, measure])
+
+  useEffect(() => {
     if (typeof ResizeObserver !== 'undefined') return
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
@@ -87,6 +111,10 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
 
   const pos = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
+    if (rotatedRef.current) {
+      // rotate(90deg): l'asse x del riquadro scende sullo schermo, l'asse y va verso sinistra.
+      return { x: (e.clientY - r.top) / size.current.w, y: (r.right - e.clientX) / size.current.h }
+    }
     return { x: (e.clientX - r.left) / size.current.w, y: (e.clientY - r.top) / size.current.h }
   }
 
@@ -150,7 +178,15 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
 
   return (
     <Dialog fullScreen open onClose={onCancel}>
-      <Stack sx={{ height: '100%', bgcolor: 'background.default' }}>
+      <Stack
+        data-rotated={rotated ? 'true' : 'false'}
+        sx={rotated
+          ? {
+              position: 'absolute', top: 0, left: viewport.w, width: viewport.h, height: viewport.w,
+              transformOrigin: 'top left', transform: 'rotate(90deg)', bgcolor: 'background.default',
+            }
+          : { height: '100%', bgcolor: 'background.default' }}
+      >
         <Box sx={{ px: 2, py: 1.5 }}>
           <Typography variant="h6">{title}</Typography>
           {subtitle ? <Typography variant="body2" color="text.secondary">{subtitle}</Typography> : null}
