@@ -249,7 +249,7 @@ def _draw_header(s: _Sheet, report, company: CompanyProfile):
     s.vline(TOP_RIGHT, 8.5, 26)
     s.vline(TOP_SPLIT, 8.5 + BAND_H, 26)
     s.text(LEFT + 9, 23.5, str(report.number), ("Courier", 22), s.accent)
-    s.text(TOP_SPLIT + 4, 21.5, _fmt_date(report.event.performed_at), ("Helvetica", 11))
+    s.text(TOP_SPLIT + 4, 21.5, _fmt_date(report.performed_at), ("Helvetica", 11))
 
     if report.company == ReportCompany.BIOTRON:
         name, _, suffix = company.header_lines[0].partition(" ")
@@ -485,7 +485,7 @@ def _continuation_header(s: _Sheet, report, company: CompanyProfile, page: int):
     s.band(LEFT, RIGHT, 12.0, "", accent=True, height=7.0)
     title = f"Continuazione — Rapporto n. {report.number}"
     s.text(LEFT + 2, 17.0, title, ("Helvetica-Bold", 11), Color(1, 1, 1))
-    s.text(RIGHT - 2, 17.0, f"{company.label} · {_fmt_date(report.event.performed_at)}",
+    s.text(RIGHT - 2, 17.0, f"{company.label} · {_fmt_date(report.performed_at)}",
            ("Helvetica", 8.5), Color(1, 1, 1), align="right")
     s.text(RIGHT, 292.0, f"Rapporto n. {report.number} · continuazione {page}", ("Helvetica", 7), LINE, align="right")
 

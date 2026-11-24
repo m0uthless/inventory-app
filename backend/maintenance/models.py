@@ -258,8 +258,14 @@ class ReportCounter(models.Model):
 
 
 class MaintenanceReport(TimeStampedModel):
-    """Rapportino di intervento firmato dal telefono, uno per evento di manutenzione."""
-    event = models.OneToOneField(MaintenanceEvent, on_delete=models.PROTECT, related_name="report")
+    """Rapportino di intervento firmato dal telefono: su un evento di manutenzione oppure su un PO."""
+    event = models.OneToOneField(MaintenanceEvent, null=True, blank=True, on_delete=models.PROTECT, related_name="report")
+    purchase_order = models.ForeignKey(
+        "purchaseorders.PurchaseOrderEntry", null=True, blank=True, on_delete=models.PROTECT, related_name="signed_reports",
+    )
+    performed_at = models.DateField()
+    # Solo per i rapportini su PO: quelli di manutenzione tengono il PDF in MaintenanceEvent.pdf_file.
+    pdf_file = models.FileField(upload_to="maintenance_reports/", blank=True)
     company = models.CharField(max_length=32, choices=ReportCompany.choices)
     number = models.PositiveIntegerField()
     client_uuid = models.UUIDField(unique=True)
@@ -297,7 +303,26 @@ class MaintenanceReport(TimeStampedModel):
         verbose_name_plural = "Rapportini firmati"
         constraints = [
             models.UniqueConstraint(fields=["company", "number"], name="uq_maint_report_company_number"),
+            models.CheckConstraint(
+                condition=(models.Q(event__isnull=False, purchase_order__isnull=True)
+                           | models.Q(event__isnull=True, purchase_order__isnull=False)),
+                name="ck_maint_report_one_target",
+            ),
+            models.UniqueConstraint(
+                fields=["purchase_order"],
+                condition=models.Q(purchase_order__isnull=False, deleted_at__isnull=True),
+                name="uq_po_active_report",
+            ),
         ]
+
+    def save(self, *args, **kwargs):
+        if self.performed_at is None and self.event_id:
+            self.performed_at = self.event.performed_at
+        super().save(*args, **kwargs)
+
+    @property
+    def pdf_field(self):
+        return self.event.pdf_file if self.event_id else self.pdf_file
 
     def __str__(self):
         return f"Rapportino {self.company} n. {self.number}"

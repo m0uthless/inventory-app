@@ -28,7 +28,7 @@ class MaintenanceNotificationAdmin(ImportExportModelAdmin):
 
 @admin.register(MaintenanceReport)
 class MaintenanceReportAdmin(admin.ModelAdmin):
-    list_display = ("id", "company", "number", "event", "customer_name", "signed_at")
+    list_display = ("id", "company", "number", "event", "purchase_order", "customer_name", "signed_at")
     list_filter = ("company", "intervention_type")
     search_fields = ("customer_name", "tech_name", "number")
 

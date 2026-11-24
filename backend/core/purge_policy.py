@@ -95,6 +95,15 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
             blockers.append({"label": "rapportini firmati", "count": 1})
         return blockers
 
+    from purchaseorders.models import PurchaseOrderEntry
+
+    if isinstance(obj, PurchaseOrderEntry):
+        # Anche con il rapportino nel Cestino: i firmati non si eliminano mai definitivamente.
+        count = obj.signed_reports.count()
+        if count:
+            blockers.append({"label": "rapportini firmati", "count": int(count)})
+        return blockers
+
     if isinstance(obj, Customer):
         _append_blocker(blockers, "siti", obj.sites)
         _append_blocker(blockers, "contatti", obj.contacts)

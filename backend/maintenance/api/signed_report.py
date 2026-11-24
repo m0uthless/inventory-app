@@ -205,7 +205,7 @@ def create_signed_report(user, data, request=None) -> tuple[MaintenanceEvent, bo
             number = allocate_number(company)
             stem = uuid.uuid4().hex
             report = MaintenanceReport(
-                event=event, company=company, number=number, client_uuid=data["client_uuid"],
+                event=event, performed_at=event.performed_at, company=company, number=number, client_uuid=data["client_uuid"],
                 intervention_type=data["intervention_type"], request_text=data["request_text"],
                 request_date=data["request_date"], work_done=data["work_done"],
                 instruments=data["instruments"], spare_parts=data["spare_parts"],
