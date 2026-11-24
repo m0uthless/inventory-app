@@ -200,6 +200,16 @@ export default function SignaturePad({ title, subtitle, onConfirm, onCancel }: P
             onPointerUp={onUp}
             onPointerCancel={onUp}
           />
+          {/* Indicazioni sopra e sotto: solo a schermo, non entrano nella firma esportata. */}
+          <Typography data-hint="top" sx={{ position: 'absolute', top: 10, left: 0, right: 0, textAlign: 'center', fontSize: 13, color: '#8a9692', pointerEvents: 'none', userSelect: 'none' }}>
+            Firma qui con il dito
+          </Typography>
+          <Box data-hint="bottom" sx={{ position: 'absolute', left: 24, right: 24, bottom: 14, pointerEvents: 'none', userSelect: 'none' }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1, borderBottom: '1.5px dashed #b9c3bf', pb: 0.25 }}>
+              <Box component="span" sx={{ fontSize: 20, lineHeight: 1, color: '#8a9692' }}>×</Box>
+            </Box>
+            <Typography sx={{ mt: 0.5, textAlign: 'center', fontSize: 12, color: '#8a9692' }}>{subtitle || 'Firma sopra la linea'}</Typography>
+          </Box>
         </Box>
         <Stack direction="row" spacing={1} sx={{ p: 2, justifyContent: 'space-between' }}>
           <Button onClick={onCancel}>Annulla</Button>

@@ -125,10 +125,17 @@ describe('SignaturePad', () => {
     })
   })
 
+  it('mostra le indicazioni sopra e sotto, con il nome di chi firma, senza intercettare il dito', () => {
+    render(<SignaturePad title="Firma del cliente" subtitle="Anna Verdi" onConfirm={vi.fn()} onCancel={vi.fn()} />)
+    expect(screen.getByText('Firma qui con il dito')).toBeTruthy()
+    expect(screen.getAllByText('Anna Verdi').length).toBe(2)
+    for (const h of document.querySelectorAll('[data-hint]')) expect(getComputedStyle(h).pointerEvents).toBe('none')
+  })
+
   it('Annulla chiama onCancel', () => {
     const onCancel = vi.fn()
     render(<SignaturePad title="Firma" subtitle="Cliente" onConfirm={vi.fn()} onCancel={onCancel} />)
-    expect(screen.getByText('Cliente')).toBeTruthy()
+    expect(screen.getAllByText('Cliente').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'Annulla' }))
     expect(onCancel).toHaveBeenCalled()
   })
