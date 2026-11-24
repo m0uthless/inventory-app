@@ -326,7 +326,6 @@ export default function Trash() {
               columns,
               loading,
               rowCount,
-              rowHeight: 56,
               getRowId: (r: TrashRow) => r.rid,
               columnVisibilityModel: { kind: tab === 'all' },
               emptyState: grid.search.trim()

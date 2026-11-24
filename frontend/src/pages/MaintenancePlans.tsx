@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Box, Button, Stack, Typography } from '@mui/material'
+import { Box, Button, Stack, Typography, useMediaQuery } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import type { GridColDef } from '@mui/x-data-grid'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
@@ -67,7 +67,7 @@ function Coverage({ p }: { p: PlanRow }) {
   const over = p.overdue_count ?? 0
   const pct = covered ? Math.round((done / covered) * 100) : 0
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: '84px auto', alignItems: 'center', gap: 1, fontSize: 12, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: '60px auto', alignItems: 'center', gap: 1, fontSize: 12, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
       <Box sx={{ height: 6, borderRadius: 3, bgcolor: 'archie.neutralBg', overflow: 'hidden' }}>
         <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 3, bgcolor: pct === 100 ? 'success.main' : over ? 'error.main' : (t) => t.palette.archie.seq[2] }} />
       </Box>
@@ -175,24 +175,34 @@ export default function MaintenancePlans() {
   })()
 
   // ── Colonne, filtri, esportazione ──
-  const columns = React.useMemo<GridColDef<PlanRow>[]>(() => [
-    { field: 'title', headerName: 'Piano', flex: 1, minWidth: 220, renderCell: (p) => <Box component="span" sx={{ fontWeight: 550, ...ellipsis }}>{p.row.title}</Box> },
-    { field: 'customer_name', headerName: 'Cliente', width: 190, sortable: false, renderCell: (p) => <Box component="span" sx={ellipsis}>{p.row.customer_name}</Box> },
-    { field: 'area_label', headerName: 'Area', width: 120, sortable: false, renderCell: (p) => <Box component="span" sx={{ ...ellipsis, color: p.row.area_label ? 'text.primary' : 'text.disabled' }}>{p.row.area_label || '—'}</Box> },
+  // Sotto i 1440 px la colonna Tipi/Copre esce dall'elenco (resta nella finestra del piano).
+  const narrow = useMediaQuery('(max-width:1439.95px)')
+  const columns = React.useMemo<GridColDef<PlanRow>[]>(() => ([
+    { field: 'title', headerName: 'Piano', flex: 1, minWidth: 160, renderCell: (p) => <Box component="span" sx={{ fontWeight: 550, ...ellipsis }}>{p.row.title}</Box> },
+    // Cliente e area in una colonna (come «Seguito da · area» nei PO): la tabella non scorre in orizzontale.
     {
-      field: 'inventory_type_labels', headerName: dev ? 'Copre' : 'Tipi', width: 200, sortable: false,
+      field: 'customer_name', headerName: 'Cliente · area', flex: 0.8, minWidth: 170, sortable: false,
+      renderCell: (p) => (
+        <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
+          <Box sx={ellipsis}>{p.row.customer_name}</Box>
+          {p.row.area_label ? <Box component="span" sx={{ display: 'inline-block', mt: 0.25, lineHeight: 1.6, px: 0.75, borderRadius: '6px', fontSize: 11, fontWeight: 550, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%', ...ellipsis, verticalAlign: 'top' }}>{p.row.area_label}</Box> : null}
+        </Box>
+      ),
+    },
+    {
+      field: 'inventory_type_labels', headerName: dev ? 'Copre' : 'Tipi', width: 150, sortable: false,
       renderCell: (p) => p.row.target === 'device'
         ? <Box component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.field', color: 'primary.main', whiteSpace: 'nowrap' }}>{p.row.covered_count ?? 0} device</Box>
         : <Box sx={{ display: 'flex', gap: 0.5, minWidth: 0, overflow: 'hidden' }}>{(p.row.inventory_type_labels ?? []).map((t) => <Box key={t} component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary', whiteSpace: 'nowrap' }}>{t}</Box>)}</Box>,
     },
     {
-      field: 'schedule_type', headerName: 'Cadenza', width: 190, sortable: false,
+      field: 'schedule_type', headerName: 'Cadenza', width: 188, sortable: false,
       renderCell: (p) => <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12.5, whiteSpace: 'nowrap', '& svg': { color: 'text.secondary' } }}><CampoIcon name={p.row.schedule_type === 'fixed_date' ? 'calendar' : 'restore'} size={14} />{scheduleText(p.row)}</Box>,
     },
-    { field: 'covered_count', headerName: 'Copertura', width: 190, sortable: false, renderCell: (p) => <Coverage p={p.row} /> },
-    { field: 'next_due_date', headerName: 'Prossima scadenza', width: 150, renderCell: (p) => (planStateOf(p.row) === 'arch' || !p.row.next_due_date ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <DueCell due={p.row.next_due_date} />) },
-    { field: 'is_active', headerName: 'Stato', width: 130, sortable: false, renderCell: (p) => <PlanStateBadge state={planStateOf(p.row)} /> },
-  ], [dev])
+    { field: 'covered_count', headerName: 'Copertura', width: 176, sortable: false, renderCell: (p) => <Coverage p={p.row} /> },
+    { field: 'next_due_date', headerName: 'Prossima scadenza', width: 136, renderCell: (p) => (planStateOf(p.row) === 'arch' || !p.row.next_due_date ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <DueCell due={p.row.next_due_date} />) },
+    { field: 'is_active', headerName: 'Stato', width: 128, sortable: false, renderCell: (p) => <PlanStateBadge state={planStateOf(p.row)} /> },
+  ] as GridColDef<PlanRow>[]).filter((c) => !narrow || c.field !== 'inventory_type_labels'), [dev, narrow])
 
   const filterConfig = React.useMemo<Record<string, ColumnFilterConfig>>(() => ({
     customer_name: {

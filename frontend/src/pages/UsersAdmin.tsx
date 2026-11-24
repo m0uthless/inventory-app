@@ -156,7 +156,6 @@ export default function UsersAdmin() {
               columns,
               loading,
               rowCount: grid.rowCount,
-              rowHeight: 54,
               paginationModel: grid.paginationModel,
               onPaginationModelChange: grid.onPaginationModelChange,
               sortModel: grid.sortModel,

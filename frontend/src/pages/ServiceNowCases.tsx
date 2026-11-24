@@ -243,7 +243,6 @@ export default function ServiceNowCases() {
             columns,
             loading,
             rowCount,
-            rowHeight: 48,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,

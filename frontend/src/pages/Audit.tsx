@@ -249,7 +249,6 @@ export default function Audit() {
             columns,
             loading,
             rowCount,
-            rowHeight: 52,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,

@@ -1142,7 +1142,6 @@ export default function PurchaseOrders() {
             onRowOpen: openDrawer,
             onRowContextMenu: handleRowContextMenu,
             getRowClassName: (row) => (selectedId === row.id ? 'Mui-selected' : undefined),
-            rowHeight: 50,
             columnSearch: {
               open: colSearchOpen,
               fields: {

@@ -170,7 +170,6 @@ export default function Monitor() {
             columns,
             loading,
             rowCount,
-            rowHeight: 52,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,

@@ -120,7 +120,6 @@ export default function Devices() {
             columns,
             loading,
             rowCount,
-            rowHeight: 44,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,
