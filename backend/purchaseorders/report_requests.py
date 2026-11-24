@@ -28,12 +28,11 @@ def can_receive(user) -> bool:
     return bool(user.is_superuser or user.has_perm("core.access_archie"))
 
 
-def _customer_label(entry) -> str:
-    if entry.customer_placeholder:
-        return entry.customer_placeholder
+def customer_label(entry) -> str:
+    """Ragione sociale del cliente: anagrafica, altrimenti segnaposto, altrimenti vuoto."""
     if entry.customer_id:
-        return entry.customer.display_name or entry.customer.name
-    return entry.client_name
+        return entry.customer.name
+    return entry.customer_placeholder or ""
 
 
 def _po_label(entry) -> str:
@@ -41,7 +40,7 @@ def _po_label(entry) -> str:
 
 
 def _subtitle(entry) -> str:
-    return f"{_customer_label(entry)} · {_po_label(entry)}"
+    return f"{customer_label(entry) or entry.client_name} · {_po_label(entry)}"
 
 
 def _drop_notifications(req, *, only_unread: bool) -> None:
@@ -61,7 +60,7 @@ def _notify_technician(req) -> None:
         defaults={
             "title": "Rapporto d'intervento da fare",
             "subtitle": _subtitle(req.entry),
-            "link": f"/m/rapportino/po/{req.entry_id}",
+            "link": f"/m/rapportino/po/{req.id}",
             "event_date": timezone.localdate(),
             "is_read": False,
             "read_at": None,

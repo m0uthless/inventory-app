@@ -3,6 +3,7 @@ import datetime
 import uuid
 
 import pytest
+from django.utils import timezone
 from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
@@ -131,8 +132,8 @@ def test_sign_creates_report_numbers_notification():
     assert r.data["number"] == 500 and r.data["pdf_url"].endswith(f"/api/po-report-requests/{req.id}/pdf/")
     rep = MaintenanceReport.objects.get(pk=r.data["id"])
     assert rep.purchase_order == entry and rep.event is None and rep.tech_name == "Mario Rossi"
-    assert rep.customer_name == "Biotron" or rep.customer_name  # segnaposto/committente
-    assert rep.performed_at == datetime.date.today() or rep.performed_at
+    assert rep.customer_name == ""  # né anagrafica né segnaposto: mai il committente
+    assert rep.performed_at == timezone.localdate()
     assert rep.pdf_file
     req.refresh_from_db()
     assert req.status == "done" and req.report == rep
@@ -179,16 +180,6 @@ def test_idempotency_and_conflicts():
     assert _sign(_c(other), req_c, client_uuid=u).status_code == 409
 
 
-def test_maintenance_uuid_is_conflict_not_crash():
-    from maintenance.models import MaintenanceReport as MR
-    tech = _u()
-    entry, req = _po(tech)
-    # rapportino su un altro PO con quell'uuid
-    e2, req2 = _po(_u())
-    r = _sign(_c(req2.assigned_to), req2)
-    assert _sign(_c(tech), req, client_uuid=str(MR.objects.get(pk=r.data["id"]).client_uuid)).status_code == 409
-
-
 def test_device_text_required_and_validation():
     tech = _u()
     _, req = _po(tech)
@@ -212,15 +203,37 @@ def test_module_off_404_for_non_superuser():
     assert c.get(f"{BASE}{req.id}/").status_code == 200
 
 
-def test_maintenance_endpoint_with_po_report_uuid_is_409_not_crash():
-    from maintenance.tests.test_signed_report import URL as MURL
+from maintenance.tests.test_signed_report import (  # noqa: E402
+    URL as MURL, _client as _mclient, _payload as _mpayload, _user as _muser, w,  # noqa: F401
+)
+
+
+def test_maintenance_endpoint_with_po_report_uuid_is_409(w):
     tech = _u()
     _, req = _po(tech)
     r = _sign(_c(tech), req)
     u = str(MaintenanceReport.objects.get(pk=r.data["id"]).client_uuid)
-    tech.user_permissions.add(Permission.objects.get(content_type__app_label="maintenance", codename="add_maintenanceevent"))
-    tech = type(tech).objects.get(pk=tech.pk)
-    resp = _c(tech).post(MURL, {"client_uuid": u, "plan": 1, "result": "ok", "company": "biotron", "intervention_type": "contract",
-                                "request_text": "x", "work_done": "x", "place": "on_site", "customer_signer_name": "x",
-                                "tech_signature": SIG, "customer_signature": SIG}, format="json")
-    assert resp.status_code in (400, 409)
+    resp = _mclient(_muser()).post(MURL, _mpayload(w, client_uuid=u), format="json")
+    assert resp.status_code == 409
+
+
+def test_po_endpoint_with_maintenance_report_uuid_is_409(w):
+    mu = _muser()
+    ok = _mclient(mu).post(MURL, _mpayload(w), format="json")
+    assert ok.status_code == 201, ok.data
+    u = str(MaintenanceReport.objects.get(event__isnull=False).client_uuid)
+    tech = _u()
+    _, req = _po(tech)
+    assert _sign(_c(tech), req, client_uuid=u).status_code == 409
+
+
+def test_trashed_report_not_served_nor_retried():
+    tech = _u()
+    _, req = _po(tech)
+    u = str(uuid.uuid4())
+    r = _sign(_c(tech), req, client_uuid=u)
+    assert r.status_code == 201
+    assert _c(tech).get(f"{BASE}{req.id}/pdf/").status_code == 200
+    MaintenanceReport.objects.filter(pk=r.data["id"]).update(deleted_at=timezone.now())
+    assert _c(tech).get(f"{BASE}{req.id}/pdf/").status_code == 404
+    assert _sign(_c(tech), req, client_uuid=u).status_code == 409

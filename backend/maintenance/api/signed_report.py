@@ -224,8 +224,6 @@ def _existing(client_uuid, user):
         if MaintenanceReport.objects.filter(client_uuid=client_uuid).exists():
             raise Conflict()  # uuid di un rapportino su PO
         return None
-    if report is None:
-        return None
     if report.created_by_id != user.id:
         raise Conflict()
     return report.event

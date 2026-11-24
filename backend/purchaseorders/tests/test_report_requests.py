@@ -74,7 +74,7 @@ def test_request_notifies_follower_with_link():
     assert req.status == "open" and req.assigned_to == tech and req.requested_by == c.user
     n = Notification.objects.get(recipient=tech, notification_type="po_report_request")
     assert n.source_key == str(req.id)
-    assert n.link == f"/m/rapportino/po/{po.id}"
+    assert n.link == f"/m/rapportino/po/{req.id}"
     assert n.event_date == timezone.localdate()
     assert n.title == "Rapporto d'intervento da fare"
     assert "PO-77" in n.subtitle

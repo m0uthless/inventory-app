@@ -69,7 +69,7 @@ def _detail(req) -> dict:
     return {
         "id": req.id,
         "po_number": entry.purchase_order,
-        "customer_name": svc._customer_label(entry),
+        "customer_name": svc.customer_label(entry),
         "customer_address": "",
         "description": entry.description,
         "requested_at": req.created_at,
@@ -102,7 +102,7 @@ class PoReportRequestViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet)
     @action(detail=True, methods=["get"], url_path="pdf")
     def pdf(self, request, pk=None):
         req = self._mine([_DONE]).filter(pk=pk).first()
-        if req is None or req.report is None or not req.report.pdf_file:
+        if req is None or req.report is None or req.report.deleted_at is not None or not req.report.pdf_file:
             raise NotFound()
         name = req.report.pdf_file.name.rsplit("/", 1)[-1]
         return protected_media_response(
@@ -140,7 +140,7 @@ def _existing(req, data, user):
     other = MaintenanceReport.objects.filter(client_uuid=data["client_uuid"]).first()
     if other is None:
         return None
-    if not _same(other, req, user):
+    if other.deleted_at is not None or not _same(other, req, user):
         raise Conflict()
     return other
 
@@ -163,7 +163,7 @@ def _create(request, req_id, data):
                 raise Conflict("Il PO ha già un rapportino firmato.")
             report = build_signed_report(
                 data, saved_files=saved_files, purchase_order=entry, performed_at=data["performed_at"],
-                customer_name=svc._customer_label(entry), customer_address="",
+                customer_name=svc.customer_label(entry), customer_address="",
                 device_text=data["device_text"].strip(), tech_name=svc.user_label(user), created_by=user,
             )
             pdf = build_report_pdf(report)
