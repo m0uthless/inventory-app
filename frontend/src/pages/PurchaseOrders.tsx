@@ -200,6 +200,18 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
       renderCell: (p) => <Box component="span" sx={{ color: p.value ? 'text.primary' : 'text.disabled' }}>{(p.value as string) || '—'}</Box>,
     },
     {
+      field: 'report_status',
+      headerName: 'Rapportino',
+      width: 160,
+      sortable: false,
+      renderCell: (p) => {
+        const r = p.row as PurchaseOrderRow
+        if (r.report_status === 'signed' && r.signed_report) return <Box component="span" sx={{ color: 'success.main', fontWeight: 550 }}>Firmato n. {r.signed_report.number}</Box>
+        if (r.report_status === 'requested') return <Box component="span" sx={{ color: 'warning.main', fontWeight: 550 }}>Richiesto{r.report_request?.assigned_to_name ? ` · ${r.report_request.assigned_to_name}` : ''}</Box>
+        return null
+      },
+    },
+    {
       field: 'costs_incurred',
       headerName: 'Costi',
       width: 100,
@@ -287,7 +299,7 @@ export default function PurchaseOrders() {
   const setPoView = (v: string) => setPoViewRaw(v === 'all' ? '' : v, { patch: { page: 1 }, keepOpen: false })
 
   // Ricerca per colonna (riga sotto le intestazioni, aperta dalla lente).
-  const EMPTY_COLQ = { month: '', client: '', description: '', kind: '', status: '', ref: '' }
+  const EMPTY_COLQ = { month: '', client: '', description: '', kind: '', status: '', ref: '', report: '' }
   const [colSearchOpen, setColSearchOpen] = React.useState(false)
   const [colQ, setColQ] = React.useState(EMPTY_COLQ)
   const colQActive = Object.values(colQ).some(Boolean)
@@ -357,6 +369,7 @@ export default function PurchaseOrders() {
           ...(colQ.kind ? { kind: colQ.kind } : {}),
           ...(colQ.status ? { status: colQ.status } : {}),
           ...(colQ.ref ? { ref_q: colQ.ref } : {}),
+          ...(colQ.report ? { report: colQ.report } : {}),
         },
       }),
     [
@@ -1111,6 +1124,7 @@ export default function PurchaseOrders() {
                 kind: { value: colQ.kind, onChange: setCol('kind'), options: [{ value: 'ordinario', label: KIND_LABEL.ordinario }, { value: 'extra', label: KIND_LABEL.extra }] },
                 status: { value: colQ.status, onChange: setCol('status'), options: STATUS_ORDER.map((k) => ({ value: k, label: STATUS_LABEL[k] })) },
                 purchase_order: { value: colQ.ref, onChange: setCol('ref'), placeholder: 'PO o fattura' },
+                report: { value: colQ.report, onChange: setCol('report'), allLabel: 'Tutti', options: [{ value: 'signed', label: 'Firmato' }, { value: 'requested', label: 'Richiesto' }, { value: 'none', label: 'Senza rapportino' }] },
               },
             },
             sx: { ...headerFilterGridSx, cursor: 'pointer' },
@@ -1167,6 +1181,7 @@ export default function PurchaseOrders() {
           deletingDocId={deletingDocId}
           onUploadDocument={uploadDocument}
           onDeleteDocument={deleteDocument}
+          onReportChanged={() => { if (detail) { void loadDetail(detail.id, undefined, true); reloadList() } }}
         />
       ) : null}
 

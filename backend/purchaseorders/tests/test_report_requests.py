@@ -206,6 +206,19 @@ def test_signed_report_in_trash_counts_as_absent():
     assert row["report_status"] is None and row["signed_report"] is None
 
 
+def test_has_trashed_report_flag():
+    trashed_only, active_too, none = _po(), _po(), _po()
+    _report(trashed_only, deleted_at=timezone.now())
+    _report(active_too, deleted_at=timezone.now())
+    _report(active_too)
+    c = _client()
+    flags = {r["id"]: r["has_trashed_report"] for r in c.get(URL).data["results"]}
+    assert flags[trashed_only.id] is True
+    assert flags[active_too.id] is False  # ne ha uno attivo: niente da ripristinare
+    assert flags[none.id] is False
+    assert c.get(f"{URL}{trashed_only.id}/").data["has_trashed_report"] is True
+
+
 def test_only_editors_request_and_cancel():
     bo = LeaveArea.objects.create(key="bo_t", label="Bologna")
     rn = LeaveArea.objects.create(key="rn_t", label="Romagna")

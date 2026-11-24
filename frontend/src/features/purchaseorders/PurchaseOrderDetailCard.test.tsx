@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ThemeProvider } from '@mui/material/styles'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import PurchaseOrderDetailCard from './PurchaseOrderDetailCard'
 import { THEME_REGISTRY } from '../../theme/themeRegistry'
 import type { PurchaseOrderDetail } from './types'
 
 const theme = THEME_REGISTRY.default.build('light')
+const apiMock = vi.hoisted(() => ({ post: vi.fn() }))
+vi.mock('@shared/api/client', () => ({ api: apiMock }))
 vi.mock('@shared/ui/toast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 
 const base = {
@@ -19,14 +21,15 @@ const base = {
 
 const AREAS = [{ id: 3, label: 'Radiologia' }, { id: 4, label: 'Cardiologia' }]
 const show = (detail: PurchaseOrderDetail = base, extra: { myArea?: number | null; isSuperuser?: boolean } = {}) => {
+  const onReportChanged = vi.fn()
   const onPatch = vi.fn().mockResolvedValue(undefined)
   const onAdvance = vi.fn()
   render(<ThemeProvider theme={theme}><MemoryRouter>
     <PurchaseOrderDetailCard detail={detail} loading={false} committenteColor="#3f7fbf" canChange canDelete events={[]} users={[{ id: 7, label: 'Anna Ferri' }]} meId={5} areas={AREAS} {...extra}
       onClose={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onPatch={onPatch} onAdvance={onAdvance} onRevert={vi.fn()}
-      uploadingSlot={null} deletingDocId={null} onUploadDocument={vi.fn()} onDeleteDocument={vi.fn()} />
+      uploadingSlot={null} deletingDocId={null} onUploadDocument={vi.fn()} onDeleteDocument={vi.fn()} onReportChanged={onReportChanged} />
   </MemoryRouter></ThemeProvider>)
-  return { onPatch, onAdvance }
+  return { onPatch, onAdvance, onReportChanged }
 }
 
 describe('PurchaseOrderDetailCard', () => {
@@ -77,5 +80,60 @@ describe('PurchaseOrderDetailCard', () => {
   it('il superuser modifica anche i PO di altre aree', async () => {
     show({ ...base, area: 3, area_label: 'Radiologia' } as PurchaseOrderDetail, { myArea: 4, isSuperuser: true })
     expect(await screen.findByRole('button', { name: 'Seguito da: cambia' })).toBeEnabled()
+  })
+
+  describe('rapporto d\'intervento', () => {
+    beforeEach(() => { apiMock.post.mockReset() })
+    const followed = { ...base, followed_by: 7, followed_by_name: 'Mario Rossi' } as PurchaseOrderDetail
+
+    it('senza «Seguito da» il pulsante è disabilitato e spiega perché', async () => {
+      show()
+      expect(await screen.findByRole('button', { name: "Richiedi rapporto d'intervento" })).toBeDisabled()
+      expect(screen.getByText('Prima scegli chi segue il PO.')).toBeInTheDocument()
+    })
+
+    it('«Richiedi…» chiama request-report e poi aggiorna il PO', async () => {
+      apiMock.post.mockResolvedValue({ data: {} })
+      const { onReportChanged } = show(followed)
+      fireEvent.click(await screen.findByRole('button', { name: "Richiedi rapporto d'intervento" }))
+      await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/purchase-order-entries/142/request-report/'))
+      await waitFor(() => expect(onReportChanged).toHaveBeenCalled())
+    })
+
+    it('con la richiesta aperta mostra «Richiesto · nome» e «Annulla la richiesta»', async () => {
+      apiMock.post.mockResolvedValue({ data: {} })
+      show({ ...followed, report_status: 'requested', report_request: { id: 1, assigned_to: 7, assigned_to_name: 'Mario Rossi', requested_by_name: 'Anna Ferri', requested_at: '2026-11-24T09:00:00Z' } } as PurchaseOrderDetail)
+      expect(await screen.findByText('Richiesto · Mario Rossi')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: "Richiedi rapporto d'intervento" })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Annulla la richiesta' }))
+      await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/purchase-order-entries/142/cancel-report-request/'))
+    })
+
+    it('con il firmato mostra numero e PDF, niente «Richiedi»; il Cestino chiede conferma', async () => {
+      apiMock.post.mockResolvedValue({ data: {} })
+      show({ ...followed, report_status: 'signed', signed_report: { id: 9, company: 'biotron', company_label: 'Biotron', number: 12, signed_at: '2026-11-24T10:00:00Z', customer_signer_name: 'Luigi', pdf_url: '/api/purchase-order-entries/142/signed-report/pdf/' } } as PurchaseOrderDetail)
+      expect(await screen.findByText('Firmato · Biotron n. 12')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Apri il PDF' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: "Richiedi rapporto d'intervento" })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Sposta nel Cestino' }))
+      expect(apiMock.post).not.toHaveBeenCalled()
+      await screen.findByRole('dialog')
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sposta nel Cestino' }))
+      await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/purchase-order-entries/142/signed-report/trash/'))
+    })
+
+    it('un rapportino nel Cestino si ripristina', async () => {
+      apiMock.post.mockResolvedValue({ data: {} })
+      show({ ...followed, has_trashed_report: true } as PurchaseOrderDetail)
+      fireEvent.click(await screen.findByRole('button', { name: 'Ripristina il rapportino' }))
+      await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith('/purchase-order-entries/142/signed-report/restore/'))
+    })
+
+    it('senza permesso di modifica nessuna azione', async () => {
+      show({ ...followed, area: 3, area_label: 'Radiologia', has_trashed_report: true } as PurchaseOrderDetail, { myArea: 4 })
+      await screen.findByText("Rapporto d'intervento")
+      expect(screen.queryByRole('button', { name: "Richiedi rapporto d'intervento" })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Ripristina il rapportino' })).not.toBeInTheDocument()
+    })
   })
 })

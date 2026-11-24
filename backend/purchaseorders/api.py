@@ -115,6 +115,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
     report_status       = serializers.SerializerMethodField()
     signed_report       = serializers.SerializerMethodField()
     report_request      = serializers.SerializerMethodField()
+    has_trashed_report  = serializers.SerializerMethodField()
 
     # Punto 9: lista di documenti (0..N per tipo), non più un singolo file per
     # tipo. Sola lettura qui: l'upload passa dall'azione dedicata `documents`.
@@ -140,7 +141,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
             "notes",
             "followed_by", "followed_by_name",
             "area", "area_label",
-            "report_status", "signed_report", "report_request",
+            "report_status", "signed_report", "report_request", "has_trashed_report",
             "created_by", "created_by_username",
             "created_at", "updated_at", "deleted_at",
         ]
@@ -154,7 +155,7 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
             "is_customer_placeholder",
             "documents",
             "followed_by_name", "area_label",
-            "report_status", "signed_report", "report_request",
+            "report_status", "signed_report", "report_request", "has_trashed_report",
             "created_by", "created_by_username",
             "created_at", "updated_at", "deleted_at",
         ]
@@ -170,6 +171,15 @@ class PurchaseOrderEntrySerializer(serializers.ModelSerializer):
         if cached is None:
             cached = list(obj.signed_reports.filter(deleted_at__isnull=True))
         return cached[0] if cached else None
+
+    def get_has_trashed_report(self, obj):
+        """True se c'è un rapportino nel Cestino e nessuno attivo (si può ripristinare)."""
+        if self._active_report(obj):
+            return False
+        cached = getattr(obj, "_trashed_reports", None)
+        if cached is None:
+            return obj.signed_reports.filter(deleted_at__isnull=False).exists()
+        return bool(cached)
 
     def _open_request(self, obj):
         cached = getattr(obj, "_open_requests", None)
@@ -358,6 +368,12 @@ def _active_reports_qs():
     return MaintenanceReport.objects.filter(deleted_at__isnull=True)
 
 
+def _trashed_reports_qs():
+    from maintenance.models import MaintenanceReport
+
+    return MaintenanceReport.objects.filter(deleted_at__isnull=False)
+
+
 # ─── ViewSet ─────────────────────────────────────────────────────────────────
 
 class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewSet):
@@ -409,6 +425,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
         ).prefetch_related(
             "documents", "documents__uploaded_by",
             Prefetch("signed_reports", queryset=_active_reports_qs(), to_attr="_active_reports"),
+            Prefetch("signed_reports", queryset=_trashed_reports_qs(), to_attr="_trashed_reports"),
             Prefetch(
                 "report_requests",
                 queryset=PurchaseOrderReportRequest.objects.filter(status=PurchaseOrderReportRequestStatus.OPEN)

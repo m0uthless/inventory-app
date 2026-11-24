@@ -76,6 +76,24 @@ export type PurchaseOrderDocument = {
   uploaded_by_username?: string | null
 }
 
+export type PoSignedReport = {
+  id: number
+  company: string
+  company_label: string
+  number: number
+  signed_at: string
+  customer_signer_name: string
+  pdf_url: string | null
+}
+
+export type PoReportRequest = {
+  id: number
+  assigned_to: number
+  assigned_to_name: string | null
+  requested_by_name: string | null
+  requested_at: string
+}
+
 export type PurchaseOrderRow = {
   id: number
 
@@ -122,6 +140,12 @@ export type PurchaseOrderRow = {
   /** Area del PO (null = senza area). */
   area?: number | null
   area_label?: string | null
+
+  /** Rapportino (sola lettura): firmato attivo, richiesta aperta, uno nel Cestino da ripristinare. */
+  report_status?: 'signed' | 'requested' | null
+  signed_report?: PoSignedReport | null
+  report_request?: PoReportRequest | null
+  has_trashed_report?: boolean
 
   created_by?: number | null
   created_by_username?: string | null

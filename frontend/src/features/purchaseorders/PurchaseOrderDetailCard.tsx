@@ -8,6 +8,7 @@ import {
 } from '../../ui/campo'
 import { parseAmount } from '../contracts/contractModel'
 import { Committente } from './PoBadges'
+import PoReportPanel from './PoReportPanel'
 import {
   DOCUMENT_SLOT_LABEL, STATUS_LABEL, STATUS_ORDER, formatEuro, nextStatus, prevStatus,
   canEditPoArea, type DocumentSlot, type PurchaseOrderDetail, type PurchaseOrderKind,
@@ -96,6 +97,8 @@ type Props = {
   deletingDocId: number | null
   onUploadDocument: (slot: DocumentSlot, file: File) => void
   onDeleteDocument: (docId: number) => void
+  /** Dopo un'azione sul rapportino: la pagina ricarica il PO e l'elenco. */
+  onReportChanged: () => void
 }
 
 const SLOTS: DocumentSlot[] = ['offer', 'po', 'invoice']
@@ -281,6 +284,8 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
               ))}
             </Box>
           </RecordSection>
+
+          <PoReportPanel detail={d} editable={editable} onChanged={p.onReportChanged} />
 
           <Box id="po-doc" sx={{ scrollMarginTop: 16 }}>
             <RecordSection title={<>Documenti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{d.documents.length}</Box></>}>
