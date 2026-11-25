@@ -31,7 +31,7 @@ import { PERMS } from '../auth/perms'
 import EntityListCard from '@shared/ui/EntityListCard'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, MissingChip, CustomerName, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { fetchAll } from '../api/fetchAll'
 
@@ -99,7 +99,7 @@ type SiteForm = {
 
 
 const numCell = (v?: number | null) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{v ?? 0}</Box>
-const missing = (t: string) => <Box component="span" sx={{ fontSize: 12, fontWeight: 550, color: 'warning.main' }}>{t}</Box>
+const missing = (t: string) => <MissingChip>{t}</MissingChip>
 const placeOf = (r: SiteRow) => [[r.postal_code, r.city].filter(Boolean).join(' '), r.province].filter(Boolean).join(' · ')
 
 function buildColumns(onIssues: (row: SiteRow) => void): GridColDef<SiteRow>[] {
@@ -111,7 +111,7 @@ function buildColumns(onIssues: (row: SiteRow) => void): GridColDef<SiteRow>[] {
     },
     {
       field: 'customer_display_name', headerName: 'Cliente', width: 150,
-      renderCell: (p) => <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.row.customer_display_name || p.row.customer_name || '—'}</Box>,
+      renderCell: (p) => <CustomerName id={p.row.customer || null} name={p.row.customer_display_name || p.row.customer_name} />,
     },
     {
       field: 'status_label', headerName: 'Stato', width: 176,
@@ -146,7 +146,9 @@ function buildColumns(onIssues: (row: SiteRow) => void): GridColDef<SiteRow>[] {
       renderCell: (p) => p.row.open_issues_count ? (
         <Tooltip title={`${p.row.open_issues_count} issue aperte · apri l'elenco`}>
           <ButtonBase onClick={(e) => { e.stopPropagation(); onIssues(p.row) }} sx={{
-            minWidth: 24, height: 22, px: '7px', borderRadius: '5px', bgcolor: 'archie.neutralBg', color: 'text.primary', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums',
+            minWidth: 24, height: 22, px: '7px', borderRadius: '5px', fontSize: 12, fontWeight: 650, fontVariantNumeric: 'tabular-nums',
+            // Si accende: arancio fino a 2 issue aperte, rosso da 3 (anteprima atv-base).
+            bgcolor: p.row.open_issues_count >= 3 ? 'error.light' : 'warning.light', color: p.row.open_issues_count >= 3 ? 'error.main' : 'warning.main',
             '&:hover': { bgcolor: 'archie.field', color: 'primary.main' },
           }}>{p.row.open_issues_count}</ButtonBase>
         </Tooltip>
@@ -580,10 +582,10 @@ export default function Sites() {
           aside={summary ? <ViewAsideBreakdown label="Per cliente" items={summary.by_customer.map((c) => ({ id: c.id, label: c.name, count: c.count }))}
             onPick={(k) => setCustomerId(customerId === Number(k) ? '' : Number(k), filterOpts)} /> : null}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total, ctx: summary ? <><b>{summary.customers}</b> clienti · <b>{summary.by_status.find((x) => x.key === 'active')?.count ?? 0}</b> attivi</> : null },
-            { key: 'iss', label: 'Con issue aperte', count: summary?.with_open_issues, ctx: summary ? <><b>{summary.open_issues}</b> issue</> : null },
-            { key: 'noinv', label: 'Senza inventari', count: summary?.without_inventories, ctx: summary ? <>di {summary.total}</> : null },
-            { key: 'inc', label: 'Da completare', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_address}</b> senza indirizzo</> : null },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: summary?.total, ctx: summary ? <><b>{summary.customers}</b> clienti · <b>{summary.by_status.find((x) => x.key === 'active')?.count ?? 0}</b> attivi</> : null },
+            { key: 'iss', label: 'Con issue aperte', state: 'warning', icon: 'alert', count: summary?.with_open_issues, ctx: summary ? <><b>{summary.open_issues}</b> issue</> : null },
+            { key: 'noinv', label: 'Senza inventari', state: 'neutral', icon: 'server', count: summary?.without_inventories, ctx: summary ? <>di {summary.total}</> : null },
+            { key: 'inc', label: 'Da completare', state: 'neutral', icon: 'pencil', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_address}</b> senza indirizzo</> : null, nudge: summary?.incomplete ? { label: 'completa', tone: 'warning' } : undefined },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

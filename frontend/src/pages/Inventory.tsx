@@ -31,7 +31,7 @@ import EntityListCard from '@shared/ui/EntityListCard'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import { isRecord } from '@shared/utils/guards'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, CustomerName, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { fetchAll } from '../api/fetchAll'
 import { TARGET_LABEL } from '../features/assets/groupLabels'
@@ -177,7 +177,7 @@ function buildColumns(): GridColDef<InventoryRow>[] {
     { field: 'hostname', headerName: 'Hostname', width: 140, renderCell: (p) => monoCell(p.row.hostname) },
     {
       field: 'customer_name', headerName: 'Cliente', width: 140,
-      renderCell: (p) => <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.row.customer_name || '—'}</Box>,
+      renderCell: (p) => <CustomerName id={p.row.customer || null} name={p.row.customer_name} />,
     },
     {
       field: 'site_name', headerName: 'Sito', width: 140,
@@ -678,10 +678,10 @@ export default function Inventory() {
           aside={summary ? <ViewAsideBreakdown label="Per tipo" items={summary.by_type.map((t) => ({ id: t.id, label: t.label, count: t.count }))}
             onPick={(k) => setTypeId(typeId === Number(k) ? '' : Number(k), filterOpts)} /> : null}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total, ctx: summary ? <><b>{summary.in_use}</b> in uso · <b>{summary.retired}</b> dismessi</> : null },
-            { key: 'iss', label: 'Con issue aperte', count: summary?.with_issue, ctx: summary ? <>di {summary.total}</> : null },
-            { key: 'nop', label: 'Non operativi', count: summary?.not_operational, tone: 'alert', ctx: summary ? <><b>{summary.repair}</b> guasti · <b>{summary.maintenance}</b> in manut.</> : null },
-            { key: 'inc', label: 'Da completare', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_site}</b> senza sito · <b>{summary.missing_ip}</b> senza IP</> : null },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: summary?.total, ctx: summary ? <><b>{summary.in_use}</b> in uso · <b>{summary.retired}</b> dismessi</> : null },
+            { key: 'iss', label: 'Con issue aperte', state: 'warning', icon: 'alert', count: summary?.with_issue, ctx: summary ? <>di {summary.total}</> : null },
+            { key: 'nop', label: 'Non operativi', state: 'error', icon: 'warning', count: summary?.not_operational, tone: 'alert', nudge: summary?.repair ? { label: `${summary.repair} guasti`, tone: 'error' } : undefined, ctx: summary ? <><b>{summary.repair}</b> guasti · <b>{summary.maintenance}</b> in manut.</> : null },
+            { key: 'inc', label: 'Da completare', state: 'neutral', icon: 'pencil', count: summary?.incomplete, nudge: summary?.incomplete ? { label: 'completa', tone: 'warning' } : undefined, ctx: summary ? <><b>{summary.missing_site}</b> senza sito · <b>{summary.missing_ip}</b> senza IP</> : null },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

@@ -40,7 +40,7 @@ import CustomerDetailModal from '../features/customers/CustomerDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
 import { CustomerExpiryAside, useCustomerSummary } from '../features/customers/CustomerKpis'
 import { daysTo, dIt, EXPIRING_DAYS, ExpiryMark } from '../features/customers/customerUi'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, MissingChip, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import LanOutlinedIcon from '@mui/icons-material/LanOutlined'
 
@@ -120,7 +120,7 @@ function VpnPill({ row, onClick, size = 'grid' }: { row: CustomerRow; onClick: (
 }
 
 const numCell = (v?: number | null) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{v ?? 0}</Box>
-const missing = (t: string) => <Box component="span" sx={{ fontSize: 12, fontWeight: 550, color: 'warning.main' }}>{t}</Box>
+const missing = (t: string) => <MissingChip>{t}</MissingChip>
 
 function buildColumns(onVpnClick: (row: CustomerRow) => void, onIssues: (row: CustomerRow) => void): GridColDef<CustomerRow>[] {
   return [
@@ -160,7 +160,9 @@ function buildColumns(onVpnClick: (row: CustomerRow) => void, onIssues: (row: Cu
       renderCell: (p) => p.row.open_issues_count ? (
         <Tooltip title={`${p.row.open_issues_count} issue aperte · apri l'elenco`}>
           <ButtonBase onClick={(e) => { e.stopPropagation(); onIssues(p.row) }} sx={{
-            minWidth: 24, height: 22, px: '7px', borderRadius: '5px', bgcolor: 'archie.neutralBg', color: 'text.primary', fontSize: 12, fontWeight: 600, fontVariantNumeric: 'tabular-nums',
+            minWidth: 24, height: 22, px: '7px', borderRadius: '5px', fontSize: 12, fontWeight: 650, fontVariantNumeric: 'tabular-nums',
+            // Si accende: arancio fino a 2 issue aperte, rosso da 3 (anteprima atv-base).
+            bgcolor: p.row.open_issues_count >= 3 ? 'error.light' : 'warning.light', color: p.row.open_issues_count >= 3 ? 'error.main' : 'warning.main',
             '&:hover': { bgcolor: 'archie.field', color: 'primary.main' },
           }}>{p.row.open_issues_count}</ButtonBase>
         </Tooltip>
@@ -647,11 +649,11 @@ export default function Customers() {
           numbers
           aside={<CustomerExpiryAside summary={summary} />}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total, ctx: summary ? <><b>{summary.sites}</b> siti · <b>{summary.under_contract}</b> sotto contratto</> : null },
-            { key: 'iss', label: 'Con issue aperte', count: summary?.with_open_issues, ctx: summary ? <><b>{summary.open_issues}</b> issue</> : null },
-            { key: 'exp', label: 'Contratti in scadenza', count: summary?.contracts_expiring, tone: 'alert', ctx: summary ? <>entro {summary.expiring_days} gg</> : null },
-            { key: 'inc', label: 'Da completare', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_vat}</b> senza P.IVA</> : null },
-            { key: 'nopri', label: 'Senza primario', count: summary?.missing_contact, ctx: 'nessun referente' },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: summary?.total, ctx: summary ? <><b>{summary.sites}</b> siti · <b>{summary.under_contract}</b> sotto contratto</> : null },
+            { key: 'iss', label: 'Con issue aperte', state: 'warning', icon: 'alert', count: summary?.with_open_issues, ctx: summary ? <><b>{summary.open_issues}</b> issue</> : null },
+            { key: 'exp', label: 'Contratti in scadenza', state: 'error', icon: 'refresh', count: summary?.contracts_expiring, tone: 'alert', nudge: summary?.contracts_expiring ? { label: 'rinnova', tone: 'warning' } : undefined, ctx: summary ? <>entro {summary.expiring_days} gg</> : null },
+            { key: 'inc', label: 'Da completare', state: 'neutral', icon: 'pencil', count: summary?.incomplete, ctx: summary ? <><b>{summary.missing_vat}</b> senza P.IVA</> : null },
+            { key: 'nopri', label: 'Senza primario', state: 'warning', icon: 'userPlus', count: summary?.missing_contact, ctx: 'nessun referente', nudge: summary?.missing_contact ? { label: 'scegli', tone: 'warning' } : undefined },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={

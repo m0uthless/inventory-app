@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.db.models import F
+from django.db.models import Count, Exists, F, OuterRef, Q
 
 import ipaddress
 
@@ -661,7 +661,50 @@ class DeviceViewSet(
         vendor = self.request.query_params.get("vendor") if self.request is not None else None
         if vendor and is_archie_context(self.request):
             qs = qs.filter(vendor=vendor)
+        qs = self._apply_view_filters(qs)
         return apply_soft_delete_filters(qs, request=self.request, action_name=getattr(self, "action", ""))
+
+    # Viste della pagina MI di Archie: non operativi, senza contratto attivo, senza piano attivo.
+    @staticmethod
+    def _with_links(qs):
+        from contracts.models import ContractDevice, ContractStatus
+        from maintenance.models import MaintenancePlanDevice
+        return qs.annotate(
+            has_contract=Exists(ContractDevice.objects.filter(
+                device=OuterRef("pk"), contract__status=ContractStatus.ATTIVO, contract__deleted_at__isnull=True)),
+            has_plan=Exists(MaintenancePlanDevice.objects.filter(
+                device=OuterRef("pk"), deleted_at__isnull=True, plan__is_active=True, plan__deleted_at__isnull=True)),
+        )
+
+    # Un device è operativo se il suo stato è «In uso»; senza stato non si sa e non conta fra i non operativi.
+    NOT_OPERATIONAL = Q(status__isnull=False) & ~Q(status__name__iexact="in uso")
+
+    def _apply_view_filters(self, qs):
+        if self.request is None or not is_archie_context(self.request):
+            return qs
+        qp = self.request.query_params
+        if qp.get("not_operational") == "true":
+            qs = qs.filter(self.NOT_OPERATIONAL)
+        if qp.get("no_contract") == "true" or qp.get("no_plan") == "true":
+            qs = self._with_links(qs)
+            if qp.get("no_contract") == "true":
+                qs = qs.filter(has_contract=False)
+            if qp.get("no_plan") == "true":
+                qs = qs.filter(has_plan=False)
+        return qs
+
+    @action(detail=False, methods=["get"], url_path="summary")
+    def summary(self, request):
+        """Conteggi delle viste della pagina MI (device seguiti, non cestinati)."""
+        qs = self._with_links(self.get_queryset().filter(deleted_at__isnull=True).order_by())
+        agg = qs.aggregate(
+            total=Count("id"),
+            not_operational=Count("id", filter=self.NOT_OPERATIONAL),
+            no_contract=Count("id", filter=Q(has_contract=False)),
+            no_plan=Count("id", filter=Q(has_plan=False)),
+        )
+        by_vendor = list(qs.values("vendor").annotate(n=Count("id")).order_by("-n", "vendor"))
+        return Response({**agg, "by_vendor": [{"vendor": v["vendor"], "count": v["n"]} for v in by_vendor]})
 
     def create(self, request, *args, **kwargs):
         try:
