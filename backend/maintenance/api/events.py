@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from django.db.models import Count, Q
+from django.db.models import Case, Count, IntegerField, Q, When
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -23,7 +24,7 @@ from audit.utils import log_event
 
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from maintenance.visibility import can_edit_plan, visible_plans_q
-from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, MaintenanceReport, PlanTarget, Tech
+from maintenance.models import MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, MaintenanceReport, PlanTarget, Tech, signed_events_q
 from device.visibility import device_label, followed_devices, is_followed
 from maintenance.api.helpers import consume_override, recalculate_plan_due_date
 from maintenance.api.signed_report import SignedReportInputSerializer, create_signed_report
@@ -55,7 +56,7 @@ class SignedReportLocked(APIException):
 
 def _ensure_not_signed(event) -> None:
     """Un rapportino firmato dal telefono è definitivo: nessuna modifica, nemmeno al PDF."""
-    if MaintenanceReport.objects.filter(event_id=event.pk).exists():
+    if event.signed_with_id or MaintenanceReport.objects.filter(event_id=event.pk).exists():
         raise SignedReportLocked()
 
 
@@ -119,6 +120,8 @@ class MaintenanceEventSerializer(serializers.ModelSerializer):
         try:
             rep = obj.report
         except MaintenanceReport.DoesNotExist:
+            rep = obj.signed_with  # rapportino unico per più sistemi
+        if rep is None:
             return None
         return {
             "company": rep.company,
@@ -218,7 +221,8 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         "tech__first_name",
         "tech__last_name",
     ]
-    ordering_fields  = ["performed_at", "updated_at", "created_at", "deleted_at"]
+    ordering_fields  = ["performed_at", "updated_at", "created_at", "deleted_at",
+                        "result", "plan__customer__name", "target_name", "plan__title", "tech__last_name", "has_pdf"]
     ordering         = ["-performed_at"]
 
     def get_queryset(self):
@@ -241,6 +245,11 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
 
         # Visibilità per area del piano (come le issue).
         qs = qs.filter(visible_plans_q(self.request.user, prefix="plan__"))
+        # Colonne ordinabili della tabella Rapportini: inventario o device, e «ha il PDF».
+        qs = qs.annotate(
+            target_name=Coalesce("inventory__name", "device__model"),
+            has_pdf=Case(When(Q(pdf_file__isnull=True) | Q(pdf_file=""), then=0), default=1, output_field=IntegerField()),
+        )
         # Device: solo quelli seguiti (spec 2026-11-22); ?target=inventory|device.
         qs = qs.filter(Q(device__isnull=True) | Q(device__in=followed_devices()))
         target = self.request.query_params.get("target")
@@ -259,9 +268,9 @@ class MaintenanceEventViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             qs = qs.filter(result__in=results)
         signed = (self.request.query_params.get("signed") or "").lower()
         if signed in ("true", "1"):
-            qs = qs.filter(report__isnull=False)
+            qs = qs.filter(signed_events_q())
         elif signed in ("false", "0"):
-            qs = qs.filter(report__isnull=True)
+            qs = qs.exclude(signed_events_q())
         has_pdf = (self.request.query_params.get("has_pdf") or "").lower()
         if has_pdf in ("true", "1"):
             qs = qs.exclude(pdf_file="").exclude(pdf_file__isnull=True)

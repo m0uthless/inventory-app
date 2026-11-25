@@ -15,7 +15,7 @@ import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useToast } from '@shared/ui/toast'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { CampoIcon, CustomerName, FilterOptionList, PageHead, TableBar, ViewAsideBreakdown, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { CampoIcon, FilterOptionList, PageHead, TableBar, ViewAsideBreakdown, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { InventoryStatusBadge } from '../features/inventory/inventoryUi'
 import { useVendorColor, VendorSwatch } from '../features/siterepo/DeviceTree'
 import DeviceDetailModal from '../features/devices/DeviceDetailModal'
@@ -108,7 +108,7 @@ export default function Devices() {
 
   const columns: GridColDef<DeviceListItem>[] = [
     { field: 'type__name', headerName: TARGET_LABEL.device, flex: 1.2, minWidth: 220, valueGetter: (_v, r) => deviceLabel(r), renderCell: (p) => cell(<><Box component="span" sx={{ display: 'inline-flex', flex: 'none', mr: 1, color: 'text.secondary' }}><CampoIcon name="activity" size={16} /></Box><Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{[p.row.type_name, p.row.manufacturer_name, p.row.model].filter(Boolean).join(' · ') || `Device #${p.row.id}`}</Box></>) },
-    { field: 'customer__name', headerName: 'Cliente', flex: 1, minWidth: 160, renderCell: (p) => cell(<CustomerName id={p.row.customer} name={p.row.customer_name} />) },
+    { field: 'customer__name', headerName: 'Cliente', flex: 1, minWidth: 160, renderCell: (p) => cell(p.row.customer_name) },
     { field: 'site__name', headerName: 'Sito', flex: 1, minWidth: 150, renderCell: (p) => cell(p.row.site_display_name || p.row.site_name) },
     { field: 'serial_number', headerName: 'Seriale', width: 140, renderCell: (p) => cell(<Box component="span" sx={MONO}>{p.row.serial_number}</Box>) },
     { field: 'vendor', headerName: 'Vendor', width: 150, renderCell: (p) => cell(p.row.vendor ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><VendorSwatch color={vendorColor(p.row.vendor)} />{p.row.vendor}</Box> : null) },
@@ -125,10 +125,7 @@ export default function Devices() {
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title={TARGET_LABEL.device} primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setCreating(true)}>Nuovo device</Button> : null} />
-      <Typography sx={{ fontSize: 12.5, color: 'text.secondary', mt: -1, mb: 1.5 }}>
-        I device seguiti da un vendor dell'elenco «Vendor». Gli altri device dei clienti col Portal si aggiungono assegnando il vendor dall'admin.
-      </Typography>
+      <PageHead title={`${TARGET_LABEL.device} - Parco Macchine`} primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => setCreating(true)}>Nuovo device</Button> : null} />
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs value={view} onChange={(k) => setViewRaw(k === 'all' ? '' : k, opts)} numbers
           aside={summary ? <ViewAsideBreakdown label="Per vendor" items={summary.by_vendor.map((v) => ({ id: v.vendor, label: v.vendor, count: v.count }))} onPick={(v) => setVendor(vendor === v ? '' : v, opts)} /> : null}

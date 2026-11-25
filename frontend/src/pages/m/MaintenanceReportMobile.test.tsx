@@ -52,8 +52,8 @@ const show = (url: string) => {
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-async function toSummary() {
-  show('/m/rapportino/7/inventory/12')
+async function toSummary(url = '/m/rapportino/7/inventory/12') {
+  show(url)
   fireEvent.click(await screen.findByRole('button', { name: /Biotron S\.p\.A\./ }))
   await screen.findByRole('heading', { name: 'Intervento' })
   click('Avanti')
@@ -241,5 +241,25 @@ describe('MaintenanceReportMobile', () => {
     localStorage.setItem(KEY, JSON.stringify({ client_uuid: '11111111-2222-4333-8444-555555555555', company: 'biotron', work_done: '' }))
     show('/m/rapportino/7/inventory/12')
     expect(await screen.findByRole('heading', { name: 'Intestazione' })).toBeInTheDocument()
+  })
+
+  it('più sistemi dalla selezione: un rapportino, tutti nel riepilogo e nell\'invio', async () => {
+    const ROW2 = { ...ROW, plan_id: 8, plan_title: 'Backup', inventory_id: 13, inventory_name: 'PACS-02' }
+    api.get.mockImplementation((url: string) =>
+      Promise.resolve({ data: url === '/techs/' ? TECHS : url === '/maintenance-plans/todo/' ? [ROW, ROW2] : [] }))
+    api.post.mockResolvedValueOnce({ status: 201, data: { id: 56, report: { company: 'biotron', company_label: 'Biotron S.p.A.', number: 31171 } } })
+    await toSummary('/m/rapportino/7/inventory/12?altri=8.i.13')
+    expect(screen.getByText(/Cliente e apparecchi · 2/)).toBeInTheDocument()
+    expect(screen.getByText(/PACS-02/)).toBeInTheDocument()
+    await signAll()
+    click('Invia il rapportino')
+    expect(await screen.findByText('Rapportino n. 31171 salvato')).toBeInTheDocument()
+    expect(api.post.mock.calls[0][1]).toMatchObject({ plan: 7, inventory: 12, targets: [{ plan: 8, inventory: 13 }] })
+    expect(api.post.mock.calls[0][1].request_text).toContain('Verifica semestrale, Backup')
+  })
+
+  it('un sistema della selezione già registrato: non si compila', async () => {
+    show('/m/rapportino/7/inventory/12?altri=8.i.99')
+    expect(await screen.findByText(/non è più da registrare/)).toBeInTheDocument()
   })
 })

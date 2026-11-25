@@ -365,6 +365,7 @@ class ContractViewSet(_InternalOnlyMixin, RestoreActionMixin, PurgeActionMixin, 
     ordering_fields    = [
         "code", "title", "end_date", "start_date", "total_value", "updated_at",
         "customer__display_name", "seller__name", "company",
+        "contract_type", "status",
     ]
     ordering = ["end_date"]
     # Il valore economico non deve mai comparire nell'audit (leggibile con il

@@ -76,3 +76,19 @@ def test_stats_per_area():
     assert len(s["trend"]) == 14 and s["trend"][-1]["count"] == 3
 
     assert c.get(f"{URL}stats/").data["open"] == 4  # senza area: tutte
+
+
+def test_created_range_and_comments():
+    from core.models import AreaTaskComment
+    area = _area("AVEC")
+    me = _user(area, "Federico", "Mutuale")
+    old = AreaTask.objects.create(area=area, title="Vecchio")
+    new = AreaTask.objects.create(area=area, title="Nuovo")
+    AreaTask.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=10))
+    today = timezone.localdate()
+    c = APIClient(); c.force_authenticate(me)
+    assert _ids(c, f"created_after={today}") == {new.id}
+    assert _ids(c, f"created_before={today - timedelta(days=5)}") == {old.id}
+    AreaTaskComment.objects.create(task=old, author=me, body="ok")
+    assert _ids(c, "has_comments=true") == {old.id}
+    assert _ids(c, "has_comments=false") == {new.id}

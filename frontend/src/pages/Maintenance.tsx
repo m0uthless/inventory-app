@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Box, Button, ButtonBase, Checkbox, Stack, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, Checkbox, Stack, Typography, Tooltip, useMediaQuery } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
 import CloseIcon from '@mui/icons-material/Close'
 import CheckBoxOutlinedIcon from '@mui/icons-material/CheckBoxOutlined'
@@ -34,7 +34,9 @@ import MtAreaSwitch from '../features/maintenance/MtAreaSwitch'
 import { defaultMtArea, mtAreaParams, readMtArea, saveMtArea, type MtAreaChoice } from '../features/maintenance/areaChoice'
 import { DueDateOverrideDialog } from '../features/maintenance/MaintenanceLegacy'
 import { useNavigate } from 'react-router-dom'
-import { overrideTipOf, rowGridId, rowKey, rowName, rowSub, rowTarget, todayIso, type Result } from '../features/maintenance/mtModel'
+import { overrideTipOf, phoneReportPath, rowGridId, rowKey, rowName, rowSub, rowTarget, selectionCustomer, signable, todayIso, type Result } from '../features/maintenance/mtModel'
+import PhoneLinkDialog from '../features/maintenance/PhoneLinkDialog'
+import { useTheme } from '@mui/material/styles'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
 import { mtTargetQuery, useMtTarget } from '../features/maintenance/mtTarget'
 import { ObjCell } from '../features/maintenance/mtUi'
@@ -95,7 +97,7 @@ export default function Maintenance() {
   const [target, setTargetState, canDevices] = useMtTarget()
   const dev = target === 'device'
 
-  const grid = useServerGrid({ defaultOrdering: 'next_due_date', allowedOrderingFields: ['next_due_date', 'customer_name'], defaultPageSize: 25 })
+  const grid = useServerGrid({ defaultOrdering: 'next_due_date', allowedOrderingFields: ['next_due_date', 'customer_name', 'inventory_name', 'type_label', 'plan_title', 'last_date'], defaultPageSize: 25 })
 
   // Area (piano): la propria se c'è, «Senza area» o «Tutte»; chi vede tutte le aree sceglie anche le altre.
   const myArea = me?.profile?.leave_area ?? null
@@ -135,12 +137,23 @@ export default function Maintenance() {
   // ── Selezione (anche tra pagine e tra elenco e calendario) ──
   const [selected, setSelected] = React.useState<Map<string, TodoRow>>(new Map())
   const checked = React.useMemo(() => new Set(selected.keys()), [selected])
-  const toggle = React.useCallback((r: TodoRow) => setSelected((m) => { const n = new Map(m); if (n.has(rowKey(r))) n.delete(rowKey(r)); else n.set(rowKey(r), r); return n }), [])
+  // Si selezionano solo scadenze dello stesso cliente: un rapportino vale per un cliente.
+  const selCustomer = selectionCustomer(selected)
+  const canSelect = React.useCallback((r: TodoRow) => selCustomer === null || r.customer_id === selCustomer, [selCustomer])
+  const toggle = React.useCallback((r: TodoRow) => setSelected((m) => {
+    const n = new Map(m); const c = selectionCustomer(m)
+    if (n.has(rowKey(r))) n.delete(rowKey(r)); else if (c === null || r.customer_id === c) n.set(rowKey(r), r)
+    return n
+  }), [])
   const toggleMany = React.useCallback((list: TodoRow[]) => setSelected((m) => {
-    const n = new Map(m); const all = list.every((r) => n.has(rowKey(r)))
-    list.forEach((r) => (all ? n.delete(rowKey(r)) : n.set(rowKey(r), r))); return n
+    const c = selectionCustomer(m) ?? list[0]?.customer_id
+    const same = list.filter((r) => r.customer_id === c)
+    const n = new Map(m); const all = same.every((r) => n.has(rowKey(r)))
+    same.forEach((r) => (all ? n.delete(rowKey(r)) : n.set(rowKey(r), r))); return n
   }), [])
   const clearSel = () => setSelected(new Map())
+  // Il calendario è solo da guardare: entrandoci si esce dalla selezione.
+  const changeMode = (m: 'list' | 'cal') => { if (m === 'cal') clearSel(); setMode(m) }
   // Cambio di lato: via selezione e filtri di cliente/piano/tipo (sono dell'altro lato).
   const setTarget = (t: typeof target) => {
     setTargetState(t); clearSel(); setOpen(null)
@@ -172,10 +185,11 @@ export default function Maintenance() {
     ...(selecting ? [{
       field: '__sel', headerName: '', width: 52, sortable: false, disableColumnMenu: true,
       renderHeader: () => {
-        const all = rows.length > 0 && rows.every((r) => checked.has(rowKey(r)))
-        return <Checkbox size="small" checked={all} indeterminate={!all && rows.some((r) => checked.has(rowKey(r)))} onChange={() => toggleMany(rows)} slotProps={{ input: { 'aria-label': 'Seleziona la pagina' } }} />
+        const mine = rows.filter(canSelect)
+        const all = mine.length > 0 && mine.every((r) => checked.has(rowKey(r)))
+        return <Checkbox size="small" checked={all} indeterminate={!all && mine.some((r) => checked.has(rowKey(r)))} onChange={() => toggleMany(mine)} slotProps={{ input: { 'aria-label': 'Seleziona le scadenze di questo cliente nella pagina' } }} />
       },
-      renderCell: (p) => <Checkbox size="small" checked={checked.has(rowKey(p.row))} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.row)} slotProps={{ input: { 'aria-label': `Seleziona ${rowName(p.row)}` } }} />,
+      renderCell: (p) => <Checkbox size="small" checked={checked.has(rowKey(p.row))} disabled={!canSelect(p.row)} title={canSelect(p.row) ? undefined : 'Altro cliente: si selezionano solo scadenze dello stesso cliente'} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.row)} slotProps={{ input: { 'aria-label': `Seleziona ${rowName(p.row)}` } }} />,
     } satisfies GridColDef<TodoRow & { id: number }>] : []),
     { field: 'next_due_date', headerName: 'Scadenza', width: 128, renderCell: (p) => <DueCell due={p.row.next_due_date} /> },
     {
@@ -183,20 +197,20 @@ export default function Maintenance() {
       renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.customer_name}</Box><Box sx={{ fontSize: 12, color: 'text.secondary', ...ellipsis }}>{p.row.site_name || '—'}</Box></Box>,
     },
     {
-      field: 'inventory_name', headerName: dev ? TARGET_LABEL.device : TARGET_LABEL.inventory, flex: 1, minWidth: 200, sortable: false,
+      field: 'inventory_name', headerName: dev ? TARGET_LABEL.device : TARGET_LABEL.inventory, flex: 1, minWidth: 200,
       renderCell: (p) => <ObjCell row={p.row} />,
     },
-    { field: 'type_label', headerName: 'Tipo', width: 120, sortable: false, renderCell: (p) => (p.row.type_label ? <Box component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary' }}>{p.row.type_label}</Box> : '—') },
-    { field: 'plan_title', headerName: 'Piano', flex: 1, minWidth: 200, sortable: false, renderCell: (p) => <PlanCell title={p.row.plan_title} override={p.row.due_date_override} planDue={p.row.plan_next_due_date} /> },
+    { field: 'type_label', headerName: 'Tipo', width: 120, renderCell: (p) => (p.row.type_label ? <Box component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary' }}>{p.row.type_label}</Box> : '—') },
+    { field: 'plan_title', headerName: 'Piano', flex: 1, minWidth: 200, renderCell: (p) => <PlanCell title={p.row.plan_title} override={p.row.due_date_override} planDue={p.row.plan_next_due_date} /> },
     {
-      field: 'last_date', headerName: 'Ultima esecuzione', width: 180, sortable: false,
+      field: 'last_date', headerName: 'Ultima esecuzione', width: 180,
       renderCell: (p) => (p.row.last_result ? <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}><ResultBadge result={p.row.last_result as Result} />{dShort(p.row.last_date)}</Box> : <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>),
     },
     ...(canRegister ? [{
       field: '__act', headerName: '', width: 112, sortable: false, disableColumnMenu: true, align: 'right', headerAlign: 'right',
       renderCell: (p) => <Button className="row-act" size="small" variant="outlined" color="inherit" startIcon={<CheckIcon sx={{ fontSize: 15 }} />} onClick={(e) => { e.stopPropagation(); setRpRows([p.row]) }}>Registra</Button>,
     } satisfies GridColDef<TodoRow & { id: number }>] : []),
-  ], [rows, checked, toggle, toggleMany, canRegister, selecting, dev])
+  ], [rows, checked, toggle, toggleMany, canSelect, canRegister, selecting, dev])
 
   const custName = (id: number | '') => stats?.customers.find((c) => c.id === id)?.name ?? `#${id}`
   const planName = (id: number | '') => stats?.plans.find((p) => p.id === id)?.title ?? `Piano #${id}`
@@ -273,6 +287,13 @@ export default function Maintenance() {
 
   const idx = open ? rows.findIndex((r) => rowKey(r) === rowKey(open)) : -1
   const selectedList = [...selected.values()]
+  const signCheck = signable(selectedList)
+  // «Compila e firma» dal menu della riga: sul telefono si va alla pagina, sul PC link e QR.
+  const muiTheme = useTheme()
+  const isPhone = useMediaQuery(muiTheme.breakpoints.down('md'))
+  const [phonePath, setPhonePath] = React.useState<string | null>(null)
+  const openPhone = (path: string) => (isPhone ? navigate(path) : setPhonePath(path))
+  const signPath = signCheck.ok ? phoneReportPath(selectedList) : ''
 
   // ── Tasto destro sulla riga: seleziona e azioni ──
   const [ctx, setCtx] = React.useState<{ row: TodoRow; x: number; y: number } | null>(null)
@@ -280,8 +301,9 @@ export default function Maintenance() {
     if (!ctx) return []
     const r = ctx.row; const on = checked.has(rowKey(r)); const many = on && selected.size > 1
     return [
-      { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon />, onClick: () => toggle(r) },
-      { key: 'selall', label: 'Seleziona tutte le visibili', icon: <LibraryAddCheckOutlinedIcon />, hidden: selected.size > 0, onClick: () => toggleMany(rows) },
+      { key: 'sel', label: on ? 'Togli dalla selezione' : !canSelect(r) ? 'Altro cliente: non si aggiunge' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon />, disabled: !on && !canSelect(r), onClick: () => toggle(r) },
+      { key: 'selall', label: 'Seleziona tutte di questo cliente', icon: <LibraryAddCheckOutlinedIcon />, hidden: selected.size > 0, onClick: () => toggleMany(rows.filter((x) => x.customer_id === r.customer_id)) },
+      { key: 'sign', label: many ? `Compila e firma per le ${selected.size} selezionate` : 'Compila e firma', icon: <CampoIcon name="phone" size={16} />, hidden: !canRegister, onClick: () => openPhone(phoneReportPath(many ? selectedList : [r])) },
       { key: 'rp', label: many ? `Registra rapportino per le ${selected.size} selezionate` : 'Registra rapportino', icon: <CheckIcon />, hidden: !canRegister, strong: many, onClick: () => setRpRows(many ? selectedList : [r]) },
       { key: 'np', label: many ? `Non prevista per le ${selected.size} selezionate` : 'Non prevista', icon: <CloseIcon />, hidden: !canRegister, onClick: () => void markNotPlanned(many ? selectedList : [r]) },
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon />, onClick: () => openRow(r) },
@@ -304,18 +326,26 @@ export default function Maintenance() {
         inline={<><SectionNav current="due" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={stats?.other_overdue ?? 0} /> : null}</>}
         actions={
           <>
-            <ModeSwitch mode={mode} onMode={setMode} />
-            {canRegister ? <SignedReportButton path="/m/rapportino" variant="outlined" icon={<CampoIcon name="phone" size={16} />} /> : null}
+            <ModeSwitch mode={mode} onMode={changeMode} />
           </>
         }
-        primary={canRegister ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpRows(selectedList.length ? selectedList : [])}>Registra rapportino</Button> : null}
+        primary={canRegister && mode !== 'cal' ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpRows(selectedList.length ? selectedList : [])}>Registra rapportino</Button> : null}
       />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
-        {selected.size ? (
+        {selected.size && mode !== 'cal' ? (
           <Box role="toolbar" aria-label="Manutenzioni selezionate" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', p: '8px 14px', bgcolor: 'archie.field', borderBottom: '1px solid', borderColor: 'archie.fieldLine' }}>
             <Typography component="b" sx={{ fontWeight: 600, mr: 0.5 }}>{selected.size} selezionat{selected.size === 1 ? 'a' : 'e'}</Typography>
             {canRegister ? <Button size="small" variant="contained" startIcon={<CheckIcon />} onClick={() => setRpRows(selectedList)}>Registra rapportino</Button> : null}
+            {/* Un solo rapportino firmato per tutte le selezionate (stesso cliente, nessuna già firmata). */}
+            {canRegister ? (
+              <Tooltip title={signCheck.reason ?? ''}>
+                <span>
+                  <SignedReportButton path={signPath} disabled={!signCheck.ok} size="small" variant="outlined" color="inherit"
+                    sx={{ bgcolor: 'background.paper' }} icon={<CampoIcon name="phone" size={15} />} />
+                </span>
+              </Tooltip>
+            ) : null}
             {canRegister ? <Button size="small" variant="outlined" color="inherit" sx={{ bgcolor: 'background.paper' }} onClick={() => void markNotPlanned(selectedList)}>Non prevista</Button> : null}
             <Box sx={{ flex: 1 }} />
             <Button size="small" color="inherit" onClick={clearSel}>Annulla selezione</Button>
@@ -325,7 +355,7 @@ export default function Maintenance() {
         {mode === 'cal' ? (
           <>
             {activeFilters.length ? <TableBar filters={activeFilters} onRemoveFilter={removeFilter} onClearFilters={resetFilters} q={grid.q} onQChange={grid.setQ} searchPlaceholder={dev ? 'Cerca device, seriale, cliente, piano…' : 'Cerca inventario, KNumber, cliente, piano…'} /> : null}
-            <MaintenanceCalendar stats={stats} params={scope} reloadKey={statsKey} checked={checked} onToggle={toggle} onToggleMany={toggleMany} onRegister={(list) => setRpRows(list)} onOpen={openRow} />
+            <MaintenanceCalendar stats={stats} params={scope} reloadKey={statsKey} onOpen={openRow} />
           </>
         ) : (
           <>
@@ -392,8 +422,9 @@ export default function Maintenance() {
           onPrev={idx > 0 ? () => openRow(rows[idx - 1]) : undefined}
           onNext={idx >= 0 && idx < rows.length - 1 ? () => openRow(rows[idx + 1]) : undefined}
           onClose={() => setOpen(null)}
-          canRegister={canRegister}
-          canEditDue={canEditDue}
+          // Dal calendario la scheda si guarda soltanto.
+          canRegister={canRegister && mode !== 'cal'}
+          canEditDue={canEditDue && mode !== 'cal'}
           onRegister={() => setRpRows([open])}
           onNotPlanned={() => void markNotPlanned([open])}
           onEditDue={() => setOverrideRow(open)}
@@ -401,6 +432,7 @@ export default function Maintenance() {
         />
       ) : null}
 
+      {phonePath ? <PhoneLinkDialog open path={phonePath} onClose={() => setPhonePath(null)} /> : null}
       <RowContextMenu open={Boolean(ctx)} anchorPosition={ctx ? { top: ctx.y, left: ctx.x } : undefined} onClose={() => setCtx(null)} items={ctxItems} />
       <RapportinoDialog open={rpRows !== null} rows={rpRows ?? []} techs={techs} customers={stats?.customers ?? []} canAddIssue={canAddIssue} target={target} onClose={() => setRpRows(null)} onSaved={afterSave} />
       <DueDateOverrideDialog open={Boolean(overrideRow)} row={overrideRow} onClose={() => setOverrideRow(null)} onSaved={() => { reloadAll(); setOpen(null) }} />

@@ -31,7 +31,6 @@ import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
 import { CampoIcon, FilterOptionList, PageHead, TableBar, ViewAsideLabel, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { daysLabel, dShort } from '../features/contracts/contractModel'
-import SignedReportButton from '../features/maintenance/SignedReportButton'
 import SectionNav from '../features/maintenance/MaintenanceNav'
 import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
 import { mtTargetQuery, useMtTarget, useOtherOverdue } from '../features/maintenance/mtTarget'
@@ -93,9 +92,9 @@ export default function Rapportini() {
   const opts = React.useMemo(() => ({ patch: { page: 1 }, keepOpen: true }), [])
   const setView = (v: string) => setViewRaw(v === 'all' ? '' : v, opts)
 
-  const grid = useServerGrid({ defaultOrdering: '-performed_at', allowedOrderingFields: ['performed_at', 'updated_at'], defaultPageSize: 25 })
+  const grid = useServerGrid({ defaultOrdering: '-performed_at', allowedOrderingFields: ['performed_at', 'updated_at', 'result', 'customer_name', 'inventory_name', 'plan_title', 'tech_name', 'pdf_url'], defaultPageSize: 25 })
   const listParams = React.useMemo(() => buildDrfListParams({
-    search: grid.search, ordering: grid.ordering, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
+    search: grid.search, ordering: grid.ordering, orderingMap: { customer_name: 'plan__customer__name', inventory_name: 'target_name', plan_title: 'plan__title', tech_name: 'tech__last_name', pdf_url: 'has_pdf' }, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
     includeDeleted: grid.includeDeleted, onlyDeleted: grid.onlyDeleted,
     extra: {
       target,
@@ -212,13 +211,13 @@ export default function Rapportini() {
       renderCell: (p) => <Checkbox size="small" checked={selected.has(p.row.id)} onClick={(e) => e.stopPropagation()} onChange={() => toggle(p.row.id)} slotProps={{ input: { 'aria-label': `Seleziona il rapportino di ${p.row.device_label ?? p.row.inventory_name}` } }} />,
     },
     { field: 'performed_at', headerName: 'Data', width: 128, renderCell: (p) => <Box sx={{ lineHeight: 1.25, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{dShort(p.row.performed_at)}<Box sx={{ fontSize: 12, color: 'text.secondary' }}>{daysLabel(p.row.performed_at)}</Box></Box> },
-    { field: 'result', headerName: 'Esito', width: 132, sortable: false, renderCell: (p) => <ResultBadge result={p.row.result as Result} /> },
-    { field: 'customer_name', headerName: 'Cliente · sito', width: 200, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.customer_name}</Box><Box sx={{ fontSize: 12, color: 'text.secondary', ...ellipsis }}>{p.row.site_name || '—'}</Box></Box> },
-    { field: 'inventory_name', headerName: dev ? TARGET_LABEL.device : TARGET_LABEL.inventory, flex: 1, minWidth: 190, sortable: false, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.device ? p.row.device_label : p.row.inventory_name}</Box><Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'text.secondary', ...ellipsis }}>{p.row.device ? (p.row.device_serial ? `SN ${p.row.device_serial}` : '—') : p.row.inventory_knumber || p.row.inventory_hostname || '—'}</Box></Box> },
-    { field: 'plan_title', headerName: 'Piano', flex: 1, minWidth: 180, sortable: false, renderCell: (p) => <Box component="span" sx={{ fontSize: 13, ...ellipsis }}>{p.row.plan_title}</Box> },
-    { field: 'tech_name', headerName: 'Tecnico', width: 160, sortable: false, renderCell: (p) => (p.row.result === 'not_planned' || !p.row.tech_name ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <Box component="span" sx={ellipsis}>{p.row.tech_name}</Box>) },
+    { field: 'result', headerName: 'Esito', width: 132, renderCell: (p) => <ResultBadge result={p.row.result as Result} /> },
+    { field: 'customer_name', headerName: 'Cliente · sito', width: 200, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.customer_name}</Box><Box sx={{ fontSize: 12, color: 'text.secondary', ...ellipsis }}>{p.row.site_name || '—'}</Box></Box> },
+    { field: 'inventory_name', headerName: dev ? TARGET_LABEL.device : TARGET_LABEL.inventory, flex: 1, minWidth: 190, renderCell: (p) => <Box sx={{ minWidth: 0, lineHeight: 1.25 }}><Box sx={{ fontWeight: 550, ...ellipsis }}>{p.row.device ? p.row.device_label : p.row.inventory_name}</Box><Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, color: 'text.secondary', ...ellipsis }}>{p.row.device ? (p.row.device_serial ? `SN ${p.row.device_serial}` : '—') : p.row.inventory_knumber || p.row.inventory_hostname || '—'}</Box></Box> },
+    { field: 'plan_title', headerName: 'Piano', flex: 1, minWidth: 180, renderCell: (p) => <Box component="span" sx={{ fontSize: 13, ...ellipsis }}>{p.row.plan_title}</Box> },
+    { field: 'tech_name', headerName: 'Tecnico', width: 160, renderCell: (p) => (p.row.result === 'not_planned' || !p.row.tech_name ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <Box component="span" sx={ellipsis}>{p.row.tech_name}</Box>) },
     {
-      field: 'pdf_url', headerName: 'PDF', width: 76, sortable: false,
+      field: 'pdf_url', headerName: 'PDF', width: 76,
       renderCell: (p) => (p.row.result === 'not_planned' ? null : p.row.report
         ? <Box component="span" title={`${p.row.report.company_label} n. ${p.row.report.number}`} sx={{ fontSize: 11, fontWeight: 700, color: 'success.main' }}>Firmato</Box>
         : p.row.pdf_url
@@ -319,7 +318,6 @@ export default function Rapportini() {
       <PageHead
         title="Manutenzione"
         inline={<><SectionNav current="events" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={otherOverdue} /> : null}</>}
-        actions={canAdd ? <SignedReportButton path="/m/rapportino" variant="outlined" icon={<CampoIcon name="phone" size={16} />} /> : null}
         primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setRpOpen(true)}>Registra rapportino</Button> : null}
       />
 

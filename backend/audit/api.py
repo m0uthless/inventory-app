@@ -151,7 +151,7 @@ class AuditEventViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_class = AuditEventFilter
 
     search_fields = ["subject", "object_repr", "path", "object_id"]
-    ordering_fields = ["created_at", "action"]
+    ordering_fields = ["created_at", "action", "actor__username", "object_repr"]
     ordering = ["-created_at"]
 
     def get_queryset(self):

@@ -129,3 +129,4 @@ def test_events_filters_and_stats(client, setup):
     assert len(client.get("/api/maintenance-events/", {"has_pdf": "false"}).data["results"]) == 2
     s = client.get("/api/maintenance-events/stats/").data
     assert (s["total"], s["follow_up"], s["no_pdf"], s["not_planned"]) == (2, 1, 2, 0)
+

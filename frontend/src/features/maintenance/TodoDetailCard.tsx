@@ -9,7 +9,7 @@ import {
 } from '../../ui/campo'
 import { daysLabel, dShort } from '../contracts/contractModel'
 import type { EventRow, TodoRow } from '../../pages/maintenanceTypes'
-import { dueStateOf, nextDueAfter, RESULT_LABEL, rowName, scheduleText, type Result } from './mtModel'
+import { dueStateOf, nextDueAfter, phoneReportPath, RESULT_LABEL, rowName, scheduleText, type Result } from './mtModel'
 import { ResultBadge } from './mtUi'
 import SignedReportButton from './SignedReportButton'
 
@@ -42,7 +42,7 @@ export default function TodoDetailCard(p: Props) {
   const navigate = useNavigate()
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
   const isDev = r.target === 'device'
-  const phonePath = `/m/rapportino/${r.plan_id}/${r.target}/${isDev ? r.device_id : r.inventory_id}`
+  const phonePath = phoneReportPath([r])
   const noun = isDev ? 'device' : 'inventario'
   const name = rowName(r)
   const events = useList<EventRow>('/maintenance-events/', { ...(isDev ? { device: r.device_id } : { inventory: r.inventory_id }), ordering: '-performed_at', page_size: 50 }, p.reloadKey)

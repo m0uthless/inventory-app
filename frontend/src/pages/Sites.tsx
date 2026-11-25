@@ -111,7 +111,7 @@ function buildColumns(onIssues: (row: SiteRow) => void): GridColDef<SiteRow>[] {
     },
     {
       field: 'customer_display_name', headerName: 'Cliente', width: 150,
-      renderCell: (p) => <CustomerName id={p.row.customer || null} name={p.row.customer_display_name || p.row.customer_name} />,
+      renderCell: (p) => <CustomerName name={p.row.customer_display_name || p.row.customer_name} />,
     },
     {
       field: 'status_label', headerName: 'Stato', width: 176,

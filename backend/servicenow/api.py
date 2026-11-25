@@ -448,6 +448,7 @@ class ServiceNowCaseViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.M
         "number", "account", "priority", "status", "category", "case_type__name",
         "opened_date", "assigned_to__last_name",
         "created_at", "updated_at", "deleted_at",
+        "short_description", "external_url",
     ]
     ordering = ["-created_at"]
 

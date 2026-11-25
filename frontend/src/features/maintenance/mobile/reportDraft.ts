@@ -49,6 +49,8 @@ export type ReportDraft = {
   hours_text: string
   km: number | null
   customer_signer_name: string
+  /** Altri sistemi dello stesso rapportino (selezione in Scadenze). */
+  targets?: { plan: number; inventory?: number; device?: number }[]
 }
 
 const PREFIX = 'archie.mreport.'
@@ -104,8 +106,9 @@ function uuid(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
-export function newDraft(row: TodoRow, lastCompany: Company | null, lastTechId: number | null): ReportDraft {
+export function newDraft(row: TodoRow, lastCompany: Company | null, lastTechId: number | null, extra: TodoRow[] = []): ReportDraft {
   const dev = row.target === 'device'
+  const plans = [...new Set([row, ...extra].map((r) => r.plan_title))]
   return {
     client_uuid: uuid(),
     plan: row.plan_id,
@@ -117,7 +120,7 @@ export function newDraft(row: TodoRow, lastCompany: Company | null, lastTechId: 
     tech: lastTechId,
     company: lastCompany,
     intervention_type: 'contract',
-    request_text: `Manutenzione programmata — ${row.plan_title}`,
+    request_text: `Manutenzione programmata — ${plans.join(', ')}`,
     request_date: row.next_due_date ?? '',
     work_done: '',
     instruments: [],
@@ -129,6 +132,7 @@ export function newDraft(row: TodoRow, lastCompany: Company | null, lastTechId: 
     hours_text: '',
     km: null,
     customer_signer_name: '',
+    ...(extra.length ? { targets: extra.map((r) => (r.target === 'device' ? { plan: r.plan_id, device: r.device_id as number } : { plan: r.plan_id, inventory: r.inventory_id as number })) } : {}),
   }
 }
 
@@ -173,6 +177,7 @@ export function toPayload(d: ReportDraft, techSignature: string, customerSignatu
     hours_text: d.hours_text.trim(),
     km: d.km,
     customer_signer_name: d.customer_signer_name.trim(),
+    ...(d.targets?.length ? { targets: d.targets } : {}),
     tech_signature: techSignature,
     customer_signature: customerSignature,
   }

@@ -19,7 +19,7 @@ import { buildQuery } from '@shared/utils/nav'
 import EntityListCard from '@shared/ui/EntityListCard'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
+import { columnDateRange, type ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { useAuth } from '../auth/AuthProvider'
@@ -41,8 +41,8 @@ type AreaOption = { id: number; label: string }
 type RawUser = { id: number; full_name?: string; username?: string }
 type TaskView = 'open' | 'mine' | 'late' | 'nobody' | 'done' | 'all'
 const VIEWS: TaskView[] = ['open', 'mine', 'late', 'nobody', 'done', 'all']
-type ColQ = { title: string; assigned: string }
-const EMPTY_COLQ: ColQ = { title: '', assigned: '' }
+type ColQ = { title: string; assigned: string; created: string; comments: string }
+const EMPTY_COLQ: ColQ = { title: '', assigned: '', created: '', comments: '' }
 type ViewState = { view: TaskView; area: string; priority: string[]; status: string[] }
 
 const VIEW_PARAMS: Record<TaskView, Record<string, string>> = {
@@ -90,7 +90,7 @@ export default function AreaTasks() {
 
   const grid = useServerGrid({
     defaultOrdering: 'due_date',
-    allowedOrderingFields: ['due_date', 'status', 'title', 'created_at', 'updated_at'],
+    allowedOrderingFields: ['due_date', 'status', 'title', 'created_at', 'updated_at', 'id', 'priority', 'assigned_to_name', 'comments_count'],
     defaultPageSize: 25,
   })
 
@@ -140,6 +140,8 @@ export default function AreaTasks() {
   const listParams = React.useMemo(() => buildDrfListParams({
     search: grid.search,
     ordering: grid.ordering,
+    // Priorità e stato nel loro ordine (non alfabetico); l'assegnatario per cognome.
+    orderingMap: { priority: 'priority_rank', status: 'status_rank', assigned_to_name: 'assigned_to__last_name' },
     page0: grid.paginationModel.page,
     pageSize: grid.paginationModel.pageSize,
     extra: {
@@ -150,6 +152,8 @@ export default function AreaTasks() {
       ...(fAssigned !== '' ? { assigned_to: fAssigned } : {}),
       ...(colQ.title ? { title_q: colQ.title } : {}),
       ...(colQ.assigned ? { assigned_q: colQ.assigned } : {}),
+      ...(colQ.created ? (({ after, before }) => ({ ...(after ? { created_after: after } : {}), ...(before ? { created_before: before } : {}) }))(columnDateRange(colQ.created)) : {}),
+      ...(colQ.comments ? { has_comments: colQ.comments === 'yes' } : {}),
     },
   }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, area, view, fPriority, fStatus, fAssigned, colQ])
 
@@ -296,8 +300,8 @@ export default function AreaTasks() {
 
   // ── Colonne: stessa resa delle Issue ───────────────────────────────────────
   const columns = React.useMemo<GridColDef<AreaTaskRow>[]>(() => [
-    { field: 'id', headerName: 'ID', width: 62, sortable: false, renderCell: ({ row }) => <Typography component="span" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: 'text.secondary' }}>#{row.id}</Typography> },
-    { field: 'priority', headerName: 'Priorità', width: 108, sortable: false, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><PriorityChip priority={row.priority} /></Box> },
+    { field: 'id', headerName: 'ID', width: 62, renderCell: ({ row }) => <Typography component="span" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: 'text.secondary' }}>#{row.id}</Typography> },
+    { field: 'priority', headerName: 'Priorità', width: 108, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><PriorityChip priority={row.priority} /></Box> },
     { field: 'status', headerName: 'Stato', width: 132, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><TaskStatusBadge status={row.status} /></Box> },
     {
       field: 'title', headerName: 'Titolo', flex: 1, minWidth: 240,
@@ -313,13 +317,13 @@ export default function AreaTasks() {
         </Box>
       ),
     },
-    { field: 'area_label', headerName: 'Area', width: 120, sortable: false, renderCell: ({ row }) => <Typography noWrap sx={{ fontSize: 13 }}>{row.area_label}</Typography> },
     {
-      field: 'assigned_to_name', headerName: 'Assegnato a', width: 150, sortable: false,
+      field: 'assigned_to_name', headerName: 'Assegnato a', width: 150,
       renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}><PersonDot id={row.assigned_to} name={row.assigned_to_name} emptyLabel="Da assegnare" /></Box>,
     },
     { field: 'due_date', headerName: 'Scadenza', width: 150, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><DueChip date={row.due_date} open={isOpenTask(row)} lateWord="scaduto" /></Box> },
-    { field: 'created_at', headerName: 'Creato', width: 110, renderCell: ({ row }) => <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{ddmmyyyy(row.created_at)}</Typography> },
+    { field: 'comments_count', headerName: 'Commenti', width: 104, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>{row.comments_count ? commentChip(row.comments_count) : <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>}</Box> },
+    { field: 'created_at', headerName: 'Creato', width: 120, renderCell: ({ row }) => <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{ddmmyyyy(row.created_at)}</Typography> },
   ], [])
 
   const filterConfig = React.useMemo<Record<string, ColumnFilterConfig>>(() => {
@@ -470,12 +474,14 @@ export default function AreaTasks() {
             username: me?.username,
             filterConfig,
             emptyState,
-            defaultHiddenColumns: area === '' ? [] : ['area_label'],
+            defaultHiddenColumns: ['comments_count'],
             columnSearch: {
               open: colSearchOpen,
               fields: {
                 title: { value: colQ.title, onChange: setCol('title'), placeholder: 'Titolo' },
                 assigned_to_name: { value: colQ.assigned, onChange: setCol('assigned'), placeholder: 'Nome' },
+                created_at: { value: colQ.created, dateRange: true, onChange: setCol('created') },
+                comments_count: { value: colQ.comments, allLabel: 'Tutti', onChange: setCol('comments'), options: [{ value: 'yes', label: 'Sì' }, { value: 'no', label: 'No' }] },
               },
             },
             rows,

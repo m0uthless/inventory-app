@@ -18,7 +18,7 @@ from core.purge_policy import try_purge_instance
 from core.restore_policy import get_restore_block_reason, split_restorable
 from audit.utils import log_event
 
-from django.db.models import OuterRef, Subquery, Count, DateField, F, Q
+from django.db.models import OuterRef, Subquery, Count, DateField, F, Q, Min
 from django.db.models.functions import TruncYear
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from core.models import InventoryType
@@ -264,7 +264,8 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         "customer__code", "customer__name",
         "inventory_types__label",
     ]
-    ordering_fields  = ["next_due_date", "title", "updated_at", "created_at", "deleted_at"]
+    ordering_fields  = ["next_due_date", "title", "updated_at", "created_at", "deleted_at",
+                        "customer__name", "first_type_label", "schedule_type", "completed_count", "is_active"]
     ordering         = ["next_due_date", "title"]
 
     def get_queryset(self):
@@ -273,6 +274,8 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
             .select_related("customer", "area")
             .prefetch_related("inventory_types")
             .filter(visible_plans_q(self.request.user))
+            # Colonna «Tipi»: si ordina sul primo tipo in ordine alfabetico.
+            .annotate(first_type_label=Min("inventory_types__label"))
         )
         # ?area=<id> oppure ?area=none (senza area)
         area_param = self.request.query_params.get("area")
@@ -831,6 +834,11 @@ class MaintenancePlanViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
         SORT_KEY = {
             "next_due_date": lambda r: (r["next_due_date"] or "", r["customer_name"] or ""),
             "customer_name": lambda r: (r["customer_name"] or "", r["next_due_date"] or ""),
+            # Tutte le colonne della tabella Scadenze.
+            "inventory_name": lambda r: ((r.get("inventory_name") or r.get("device_label") or "").lower(), r["next_due_date"] or ""),
+            "type_label": lambda r: ((r.get("type_label") or "").lower(), r["next_due_date"] or ""),
+            "plan_title": lambda r: ((r.get("plan_title") or "").lower(), r["next_due_date"] or ""),
+            "last_date": lambda r: (r.get("last_date") or "", r["next_due_date"] or ""),
         }
         rows.sort(key=SORT_KEY.get(field, SORT_KEY["next_due_date"]), reverse=reverse)
 

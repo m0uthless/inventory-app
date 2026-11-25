@@ -29,10 +29,15 @@ def _append_blocker(blockers: list[dict[str, Any]], label: str, rel) -> None:
         blockers.append({"label": label, "count": int(count)})
 
 
+def _signed_q():
+    from maintenance.models import signed_events_q
+    return signed_events_q()
+
+
 def _append_signed_blocker(blockers: list[dict[str, Any]], events_rel, label: str = "rapportini firmati") -> None:
     """I rapportini firmati non si eliminano mai definitivamente: contano come blocco anche
     se sono nel Cestino (il PROTECT del modello resta l'ultima difesa)."""
-    count = events_rel.filter(report__isnull=False).count()
+    count = events_rel.filter(_signed_q()).distinct().count()
     if count:
         blockers.append({"label": label, "count": int(count)})
 
@@ -91,7 +96,7 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
     blockers: list[dict[str, Any]] = []
 
     if isinstance(obj, MaintenanceEvent):
-        if hasattr(obj, "report"):
+        if hasattr(obj, "report") or obj.signed_with_id:
             blockers.append({"label": "rapportini firmati", "count": 1})
         return blockers
 
@@ -123,20 +128,20 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
 
     if isinstance(obj, Inventory):
         if hasattr(obj, "maintenance_events"):
-            _append_blocker(blockers, "rapportini manutenzione", obj.maintenance_events.filter(report__isnull=True))
+            _append_blocker(blockers, "rapportini manutenzione", obj.maintenance_events.exclude(_signed_q()))
             _append_signed_blocker(blockers, obj.maintenance_events)
         if hasattr(obj, "notifications"):
             _append_blocker(blockers, "notifiche manutenzione", obj.notifications)
         return blockers
 
     if isinstance(obj, MaintenancePlan):
-        _append_blocker(blockers, "rapportini manutenzione", obj.events.filter(report__isnull=True))
+        _append_blocker(blockers, "rapportini manutenzione", obj.events.exclude(_signed_q()))
         _append_signed_blocker(blockers, obj.events)
         _append_blocker(blockers, "notifiche manutenzione", obj.notifications)
         return blockers
 
     if isinstance(obj, Tech):
-        _append_blocker(blockers, "rapportini manutenzione", obj.events.filter(report__isnull=True))
+        _append_blocker(blockers, "rapportini manutenzione", obj.events.exclude(_signed_q()))
         _append_signed_blocker(blockers, obj.events)
         return blockers
 
@@ -144,7 +149,7 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
 
     if isinstance(obj, Device):
         # Etichetta neutra: il cestino dei device si usa anche dal Portal, che non vede la manutenzione.
-        _append_blocker(blockers, "dati collegati", obj.maintenance_events.filter(report__isnull=True))
+        _append_blocker(blockers, "dati collegati", obj.maintenance_events.exclude(_signed_q()))
         _append_signed_blocker(blockers, obj.maintenance_events, label="dati collegati")
         return blockers
 

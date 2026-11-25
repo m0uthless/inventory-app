@@ -5,7 +5,7 @@ from datetime import date, datetime, time
 from decimal import Decimal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Min, Prefetch, Q, Sum
+from django.db.models import Case, Count, Exists, IntegerField, Min, OuterRef, Prefetch, Q, Sum, When
 from django.db.models.functions import ExtractMonth
 from django.utils import timezone
 from django_filters import rest_framework as filters
@@ -419,6 +419,7 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
         # PurchaseOrders.tsx, orderingMap passato a buildDrfListParams).
         "invoice_number", "customer__display_name",
         "followed_by__first_name",
+        "report_rank",
     ]
     ordering = ["-offer_date"]
 
@@ -436,6 +437,10 @@ class PurchaseOrderEntryViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewse
                 to_attr="_open_requests",
             ),
         ).filter(visible_po_q(self.request.user))
+        # Colonna «Rapportino» ordinabile: nessuno 0, richiesto 1, firmato 2.
+        signed = Exists(_active_reports_qs().filter(purchase_order=OuterRef("pk")))
+        requested = Exists(PurchaseOrderReportRequest.objects.filter(entry=OuterRef("pk"), status=PurchaseOrderReportRequestStatus.OPEN))
+        qs = qs.annotate(report_rank=Case(When(signed, then=2), When(requested, then=1), default=0, output_field=IntegerField()))
         return apply_soft_delete_filters(qs, request=self.request, action_name=getattr(self, "action", ""))
 
     def _check_area(self, entry):

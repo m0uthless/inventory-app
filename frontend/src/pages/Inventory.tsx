@@ -177,7 +177,7 @@ function buildColumns(): GridColDef<InventoryRow>[] {
     { field: 'hostname', headerName: 'Hostname', width: 140, renderCell: (p) => monoCell(p.row.hostname) },
     {
       field: 'customer_name', headerName: 'Cliente', width: 140,
-      renderCell: (p) => <CustomerName id={p.row.customer || null} name={p.row.customer_name} />,
+      renderCell: (p) => <CustomerName name={p.row.customer_name} />,
     },
     {
       field: 'site_name', headerName: 'Sito', width: 140,
@@ -229,7 +229,7 @@ export default function Inventory() {
 
   const grid = useServerGrid({
     defaultOrdering: 'name',
-    allowedOrderingFields: ['id', 'name', 'customer_name', 'site_name', 'hostname', 'knumber', 'serial_number', 'type_label', 'status_label', 'local_ip', 'srsa_ip'],
+    allowedOrderingFields: ['id', 'name', 'customer_name', 'site_name', 'hostname', 'knumber', 'serial_number', 'type_label', 'status_label', 'local_ip', 'srsa_ip', 'location'],
     defaultPageSize: 25,
   })
 

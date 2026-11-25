@@ -124,6 +124,11 @@ class MaintenanceEvent(TimeStampedModel):
     created_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, related_name="maintenance_events_created")
     notes    = models.TextField(null=True, blank=True)
     pdf_file = models.FileField(upload_to="maintenance_events/", null=True, blank=True)
+    # Rapportino firmato unico per più sistemi: gli interventi oltre al primo (quello di
+    # `MaintenanceReport.event`) puntano qui; il PDF è lo stesso, copiato su ognuno.
+    signed_with = models.ForeignKey(
+        "MaintenanceReport", null=True, blank=True, on_delete=models.PROTECT, related_name="extra_events",
+    )
 
     class Meta:
         verbose_name = "Rapportino"
@@ -326,3 +331,8 @@ class MaintenanceReport(TimeStampedModel):
 
     def __str__(self):
         return f"Rapportino {self.company} n. {self.number}"
+
+
+def signed_events_q(prefix: str = "") -> models.Q:
+    """Interventi con un rapportino firmato: il primo (`report`) o gli altri dello stesso rapportino."""
+    return models.Q(**{f"{prefix}report__isnull": False}) | models.Q(**{f"{prefix}signed_with__isnull": False})

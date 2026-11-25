@@ -53,7 +53,7 @@ import { IssuePriorityAside, useIssueCounts, useIssueSummary, overdueBefore } fr
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { IssuePriorityMark, IssueStatusBadge, PriorityChip } from '../features/issues/IssueBadges'
 import { AreaMenu, PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, DueChip, PersonDot, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
-import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
+import { columnDateRange, type ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useDrfList } from '@shared/hooks/useDrfList'
 import { useServerGrid } from '@shared/hooks/useServerGrid'
 import { useToast } from '@shared/ui/toast'
@@ -155,8 +155,14 @@ export default function Issues() {
       'category__label',
       'assigned_to__last_name',
       'comments_count',
+      'id',
+      'priority_rank',
+      'status_rank',
     ],
     columnOrderingMap: {
+      // Priorità e stato nel loro ordine (non alfabetico).
+      priority: 'priority_rank',
+      status: 'status_rank',
       customer_name: 'customer__name',
       category_label: 'category__label',
       assigned_to_full_name: 'assigned_to__last_name',
@@ -229,8 +235,8 @@ export default function Issues() {
       .then((r) => { if (alive) setAreas(Array.isArray(r.data) ? r.data : r.data.results ?? []) }).catch(() => {})
     return () => { alive = false }
   }, [])
-  type ColQ = { id: string; title: string; customer: string; servicenow: string; assigned: string; priority: string; status: string; due: string }
-  const EMPTY_COLQ: ColQ = { id: '', title: '', customer: '', servicenow: '', assigned: '', priority: '', status: '', due: '' }
+  type ColQ = { id: string; title: string; customer: string; servicenow: string; assigned: string; priority: string; status: string; due: string; opened: string; comments: string }
+  const EMPTY_COLQ: ColQ = { id: '', title: '', customer: '', servicenow: '', assigned: '', priority: '', status: '', due: '', opened: '', comments: '' }
   // ?cliente=<nome> (dalla pagina Clienti): ricerca per colonna già compilata.
   const clienteParam = new URLSearchParams(loc.search).get('cliente') ?? ''
   const [colSearchOpen, setColSearchOpen] = React.useState(Boolean(clienteParam))
@@ -271,6 +277,8 @@ export default function Issues() {
     if (colQ.due === 'week') { p.due_after = iso(1); p.due_before = iso(7) }
     if (colQ.due === 'later') p.due_after = iso(8)
     if (colQ.due === 'none') p.has_due = false
+    if (colQ.opened) { const r = columnDateRange(colQ.opened); if (r.after) p.opened_after = r.after; if (r.before) p.opened_before = r.before }
+    if (colQ.comments) p.has_comments = colQ.comments === 'yes'
     return p
   }, [grid.view, view, me?.id, myArea, areaListKey, fStatus, fPriority, fCategory, fAssigned, fArea, colQ])
   const listParams = React.useMemo(
@@ -945,9 +953,8 @@ export default function Issues() {
       category_label: make('Categoria', fCategory, setFCategory, categories.map((c) => ({ value: String(c.id), label: c.label })), { single: true }),
     }
     if (view !== 'mine') cfg.assigned_to_full_name = make('Assegnata a', fAssigned, setFAssigned, assignableUsers.map((u) => ({ value: String(u.id), label: u.label })), { single: true, searchable: true })
-    if (view !== 'myarea') cfg.area_label = make('Area', fArea, setFArea, areas.map((a) => ({ value: String(a.id), label: a.label })), { single: true })
     return cfg
-  }, [fPriority, fStatus, fCategory, fAssigned, fArea, categories, areas, assignableUsers, view])
+  }, [fPriority, fStatus, fCategory, fAssigned, categories, assignableUsers, view])
 
   // ── Delete / restore ──────────────────────────────────────────────────────
   const [deleteTarget, setDeleteTarget] = React.useState<IssueRow | null>(null)
@@ -1098,7 +1105,6 @@ export default function Issues() {
       field: 'id',
       headerName: 'ID',
       width: 62,
-      sortable: false,
       renderCell: ({ row }) => <Typography component="span" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: 'text.secondary' }}>#{row.id}</Typography>,
     },
     {
@@ -1243,21 +1249,6 @@ export default function Issues() {
         <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}>
           {row.category_label ? (
             <Typography variant="body2" noWrap>{row.category_label}</Typography>
-          ) : (
-            <Typography variant="body2" sx={{ color: 'text.disabled' }}>—</Typography>
-          )}
-        </Box>
-      ),
-    },
-    {
-      field: 'area_label',
-      headerName: 'Area',
-      width: 100,
-      sortable: false,
-      renderCell: ({ row }) => (
-        <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}>
-          {row.area_label ? (
-            <Typography variant="body2" noWrap>{row.area_label}</Typography>
           ) : (
             <Typography variant="body2" sx={{ color: 'text.disabled' }}>—</Typography>
           )}
@@ -1417,6 +1408,8 @@ export default function Issues() {
                   { value: 'overdue', label: 'Scadute' }, { value: 'today', label: 'Oggi' }, { value: 'week', label: 'Entro 7 giorni' },
                   { value: 'later', label: 'Oltre 7 giorni' }, { value: 'none', label: 'Senza scadenza' },
                 ] },
+                opened_at: { value: colQ.opened, dateRange: true, onChange: (v) => setColQ((c) => ({ ...c, opened: v })) },
+                comments_count: { value: colQ.comments, allLabel: 'Tutte', onChange: (v) => setColQ((c) => ({ ...c, comments: v })), options: [{ value: 'yes', label: 'Sì' }, { value: 'no', label: 'No' }] },
               },
             },
             username: me?.username,

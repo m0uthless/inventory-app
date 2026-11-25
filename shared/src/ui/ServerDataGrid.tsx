@@ -99,6 +99,28 @@ export type ColumnSearchField = {
   options?: { value: string; label: string }[]
   /** Etichetta della scelta vuota (predefinita "Tutti"). */
   allLabel?: string
+  /**
+   * Campo di data: Oggi, Ieri, Ultimi 3 giorni e Intervallo (dal… al…). Il valore è
+   * 'today' | 'yesterday' | '3d' | 'range:AAAA-MM-GG:AAAA-MM-GG' (estremi facoltativi);
+   * `columnDateRange()` lo traduce nelle date da passare al server.
+   */
+  dateRange?: boolean
+}
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const ddmm = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '…')
+
+/** Valore di un campo `dateRange` → estremi (inclusi) del giorno locale, per i filtri del server. */
+export function columnDateRange(value: string): { after?: string; before?: string } {
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d) }
+  if (value === 'today') return { after: day(0), before: day(0) }
+  if (value === 'yesterday') return { after: day(-1), before: day(-1) }
+  if (value === '3d') return { after: day(-2), before: day(0) }
+  if (value.startsWith('range:')) {
+    const [, from = '', to = ''] = value.split(':')
+    return { ...(from ? { after: from } : {}), ...(to ? { before: to } : {}) }
+  }
+  return {}
 }
 
 /** Campo della riga di ricerca: aggiorna il valore dopo una breve pausa. */
@@ -122,6 +144,7 @@ function ColumnSearchInput({ field, label }: { field: ColumnSearchField; label: 
     '&:focus': { borderColor: 'primary.main', bgcolor: 'background.paper', boxShadow: (t: Theme) => (t.palette as unknown as { archie: { focusRing: string } }).archie.focusRing },
   }
   const common = { draggable: false, onMouseDown: stop, onClick: stop, onKeyDown: stop, onKeyUp: stop, onDragStart: (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation() }, 'aria-label': `Cerca in ${label}` }
+  if (field.dateRange) return <ColumnDateRangeInput field={field} sx={sx} common={common} />
   if (field.options) {
     return (
       <Box component="select" value={field.value} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => field.onChange(e.target.value)} {...common}
@@ -137,6 +160,53 @@ function ColumnSearchInput({ field, label }: { field: ColumnSearchField; label: 
 }
 
 
+
+/** Campo di data della riga di ricerca: preset nell'elenco, «Intervallo…» apre il dal/al. */
+function ColumnDateRangeInput({ field, sx, common }: { field: ColumnSearchField; sx: SxProps<Theme>; common: Record<string, unknown> }) {
+  const theme = useTheme()
+  const ref = React.useRef<HTMLSelectElement | null>(null)
+  const [open, setOpen] = React.useState(false)
+  const cur = field.value.startsWith('range:') ? field.value.split(':') : null
+  const [from, setFrom] = React.useState(cur?.[1] ?? '')
+  const [to, setTo] = React.useState(cur?.[2] ?? '')
+  const rangeLabel = cur ? `${ddmm(cur[1] ?? '')} – ${ddmm(cur[2] ?? '')}` : null
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation()
+  const inputSx = { height: 30, px: '8px', border: '1px solid', borderColor: 'divider', borderRadius: '6px', fontFamily: theme.typography.fontFamily, fontSize: 12, color: 'text.primary', bgcolor: 'background.paper', colorScheme: theme.palette.mode }
+  return (
+    <>
+      <Box component="select" ref={ref} value={cur ? field.value : field.value} {...common}
+        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
+          const v = e.target.value
+          if (v === '__range') { setFrom(cur?.[1] ?? ''); setTo(cur?.[2] ?? ''); setOpen(true); return }
+          field.onChange(v)
+        }}
+        sx={[sx, { appearance: 'none', pr: '24px', cursor: 'pointer',
+          backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'><path d='M3 4.5l3 3 3-3' fill='none' stroke='${theme.palette.text.secondary}' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>`)}")`,
+          backgroundPosition: 'right 7px center', backgroundSize: '11px 11px', backgroundRepeat: 'no-repeat' }] as SxProps<Theme>}>
+        <option value="">{field.allLabel ?? 'Tutte'}</option>
+        <option value="today">Oggi</option>
+        <option value="yesterday">Ieri</option>
+        <option value="3d">Ultimi 3 giorni</option>
+        {cur ? <option value={field.value}>{rangeLabel}</option> : null}
+        <option value="__range">Intervallo…</option>
+      </Box>
+      <Popover open={open} anchorEl={ref.current} onClose={() => setOpen(false)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        onMouseDown={stop} onClick={stop} onKeyDown={stop} slotProps={{ paper: { sx: { mt: 0.5, p: 1.5, display: 'grid', gap: 1, minWidth: 220 } } }}>
+        <Box component="label" sx={{ display: 'grid', gap: 0.5, fontSize: 12, color: 'text.secondary' }}>Dal
+          <Box component="input" type="date" value={from} max={to || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFrom(e.target.value)} sx={inputSx} />
+        </Box>
+        <Box component="label" sx={{ display: 'grid', gap: 0.5, fontSize: 12, color: 'text.secondary' }}>Al
+          <Box component="input" type="date" value={to} min={from || undefined} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTo(e.target.value)} sx={inputSx} />
+        </Box>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 0.5 }}>
+          <Box component="button" type="button" onClick={() => setOpen(false)} sx={{ height: 28, px: 1.25, border: 0, borderRadius: '6px', bgcolor: 'transparent', color: 'text.secondary', fontSize: 12, fontWeight: 550, cursor: 'pointer', fontFamily: 'inherit' }}>Annulla</Box>
+          <Box component="button" type="button" disabled={!from && !to} onClick={() => { field.onChange(`range:${from}:${to}`); setOpen(false) }}
+            sx={{ height: 28, px: 1.5, border: 0, borderRadius: '6px', bgcolor: 'primary.main', color: 'primary.contrastText', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', '&:disabled': { opacity: 0.45, cursor: 'default' } }}>Applica</Box>
+        </Box>
+      </Popover>
+    </>
+  )
+}
 
 // ─── ColumnFilterConfig ──────────────────────────────────────────────────────
 // Configurazione del filtro URL per una singola colonna.
@@ -714,6 +784,8 @@ export default function ServerDataGrid<R extends GridValidRowModel>(props: Props
       '& .MuiDataGrid-columnHeader, & .MuiDataGrid-columnHeaders .MuiDataGrid-filler, & .MuiDataGrid-scrollbarFiller--header': {
         background: (t: Theme) => `linear-gradient(to bottom, ${(t.palette as unknown as { archie: { surface2: string } }).archie.surface2} 0 34px, ${t.palette.background.paper} 34px)`,
       },
+      // Il separatore fra le colonne resta all'altezza delle etichette, non scende nella riga di ricerca.
+      '& .MuiDataGrid-columnHeaders .MuiDataGrid-columnSeparator': { top: '0 !important', bottom: 'auto !important', height: '34px !important', minHeight: '0 !important' },
       '& .MuiDataGrid-columnHeader[aria-colindex="1"]': { pl: '10px' },
       '& .MuiDataGrid-columnHeader[aria-colindex="1"] .MuiDataGrid-columnHeaderTitleContainerContent > div > div:first-of-type': { pl: '6px' },
     } : {}),

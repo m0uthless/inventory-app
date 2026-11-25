@@ -96,7 +96,7 @@ function buildColumns(): GridColDef<ContactRow>[] {
     { field: 'department', headerName: 'Reparto', width: 140, renderCell: (p) => p.row.department || <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> },
     {
       field: 'customer_display_name', headerName: 'Cliente', width: 150,
-      renderCell: (p) => <CustomerName id={p.row.customer || null} name={p.row.customer_display_name || p.row.customer_name} />,
+      renderCell: (p) => <CustomerName name={p.row.customer_display_name || p.row.customer_name} />,
     },
     {
       field: 'site_display_name', headerName: 'Sito', width: 150,

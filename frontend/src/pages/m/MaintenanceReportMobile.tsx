@@ -17,7 +17,7 @@ import StepIntervention from '../../features/maintenance/mobile/steps/StepInterv
 import StepWork from '../../features/maintenance/mobile/steps/StepWork'
 import StepPlace from '../../features/maintenance/mobile/steps/StepPlace'
 import StepSummary, { type EditableStep, type Signatures } from '../../features/maintenance/mobile/steps/StepSummary'
-import { rowName } from '../../features/maintenance/mtModel'
+import { matchesTarget, parsePhoneTargets, rowName } from '../../features/maintenance/mtModel'
 import type { MtTarget, TodoRow } from '../maintenanceTypes'
 import PoReportFlow from './PoReportFlow'
 import { sendErrorOf, type SendError } from './mobileErrors'
@@ -51,21 +51,34 @@ export default function MaintenanceReportMobile() {
   // `/m/rapportino/po/:requestId`: rapportino di un PO, flusso a parte (nessun permesso di manutenzione).
   if (requestId) return <PoReportFlow key={requestId} requestId={requestId} />
   // Le due rotte rendono lo stesso albero: la chiave riparte da zero a ogni scadenza.
-  return <ReportFlow key={`${planId}.${target}.${targetId}`} planId={planId} target={target} targetId={targetId} />
+  return <ReportFlowWithExtras planId={planId} target={target} targetId={targetId} />
 }
 
-function ReportFlow({ planId, target, targetId }: { planId?: string; target?: string; targetId?: string }) {
+/** `?altri=` (selezione in Scadenze): stesso rapportino, firmato una volta, per più sistemi dello stesso cliente. */
+function ReportFlowWithExtras(p: { planId?: string; target?: string; targetId?: string }) {
+  const loc = useLocation()
+  const altri = new URLSearchParams(loc.search).get('altri') ?? ''
+  return <ReportFlow key={`${p.planId}.${p.target}.${p.targetId}+${altri}`} {...p} altri={altri} />
+}
+
+function ReportFlow({ planId, target, targetId, altri = '' }: { planId?: string; target?: string; targetId?: string; altri?: string }) {
   const nav = useNavigate()
   const loc = useLocation()
+  const extraTargets = React.useMemo(() => parsePhoneTargets(altri), [altri])
   const { hasPerm } = useAuth()
   // Senza i permessi di manutenzione la pagina mostra solo «Richieste per te».
   const canMaintenance = hasPerm('maintenance.add_maintenanceevent')
   const [requestsFailed, setRequestsFailed] = React.useState(false)
   const picked = (loc.state as { row?: TodoRow } | null)?.row
   const tgt: MtTarget | null = target === 'inventory' || target === 'device' ? target : null
-  const key = planId && tgt && targetId ? draftKey(planId, tgt, targetId) : null
+  const baseKey = planId && tgt && targetId ? draftKey(planId, tgt, targetId) : null
+  // Una bozza per insieme di sistemi: la stessa selezione riprende la stessa bozza.
+  const key = baseKey && extraTargets.length
+    ? `${baseKey}+${extraTargets.map((t) => `${t.plan}.${t.target[0]}.${t.id}`).sort().join(',')}`
+    : baseKey
 
   const [row, setRow] = React.useState<TodoRow | null>(null)
+  const [extraRows, setExtraRows] = React.useState<TodoRow[] | null>(extraTargets.length ? null : [])
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [techs, setTechs] = React.useState<Tech[]>([])
   const [draft, setDraft] = React.useState<ReportDraft | null>(null)
@@ -94,6 +107,24 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
     return () => { alive = false }
   }, [key, tgt, planId, targetId, picked])
 
+  // Gli altri sistemi: tutti ancora da registrare, altrimenti non si firma nulla.
+  React.useEffect(() => {
+    if (!key || !extraTargets.length) return
+    let alive = true
+    const groups = [...new Set(extraTargets.map((t) => `${t.plan}|${t.target}`))]
+    Promise.all(groups.map((g) => { const [plan, target] = g.split('|'); return fetchAll<TodoRow>('/maintenance-plans/todo/', { plan, target }) }))
+      .then((lists) => {
+        if (!alive) return
+        const all = lists.flat()
+        const found = extraTargets.map((t) => all.find((r) => matchesTarget(r, t)))
+        const missing = found.filter((r) => !r).length
+        if (missing) setLoadError(missing === 1 ? 'Un sistema della selezione non è più da registrare o non è visibile per te.' : `${missing} sistemi della selezione non sono più da registrare o non sono visibili per te.`)
+        else setExtraRows(found as TodoRow[])
+      })
+      .catch((e) => { if (alive) setLoadError(apiErrorToMessage(e)) })
+    return () => { alive = false }
+  }, [key, extraTargets])
+
   React.useEffect(() => {
     if (!key) return
     fetchAll<Tech>('/techs/', { ordering: 'last_name', is_active: 'true' }).then(setTechs).catch(() => setTechs([]))
@@ -101,18 +132,18 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
 
   // Bozza: quella salvata per questa scadenza, altrimenti una nuova (salvata subito: il client_uuid resta lo stesso).
   React.useEffect(() => {
-    if (!row || !key) return
+    if (!row || !key || !extraRows) return
     const last = lastChoices()
     // Sopra i predefiniti: una bozza di una versione precedente potrebbe non avere tutti i campi.
     // Una bozza di un'altra scadenza (il piano è andato avanti) non si riusa: rimandarla duplicherebbe un rapportino vecchio.
     const found = loadDraft(key)
     const stored = found && found.due_date === (row.next_due_date ?? '') ? found : null
-    const d = { ...newDraft(row, last.company, last.tech), ...stored }
+    const d = { ...newDraft(row, last.company, last.tech, extraRows), ...stored }
     saveDraft(key, d)
     setDraft(d)
     // Bozza ripresa (es. dopo un nuovo login) già completa: si riparte dalle firme.
     if (stored && !isIncomplete(d)) setStep('summary')
-  }, [row, key])
+  }, [row, key, extraRows])
 
   const update = React.useCallback((patch: Partial<ReportDraft>) => {
     setDraft((cur) => (cur ? { ...cur, ...patch } : cur))
@@ -155,7 +186,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
       </Shell>
     )
   }
-  if (!row || !draft) {
+  if (!row || !draft || !extraRows) {
     return <Shell title="Rapportino"><Box sx={{ display: 'grid', placeItems: 'center', py: 6 }}><CircularProgress /></Box></Shell>
   }
 
@@ -195,6 +226,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
     }
   }
 
+  const systemsLabel = extraRows.length ? `${rowName(row)} e altri ${extraRows.length}` : rowName(row)
   if (step === 'done' && saved) {
     const label = saved.report?.company_label ?? (saved.report ? COMPANY_LABEL[saved.report.company] : '')
     return (
@@ -202,7 +234,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
         <Box sx={{ display: 'grid', gap: 2, pt: 2 }}>
           <Alert severity="success" icon={false} sx={{ fontSize: 15 }}>
             <Typography component="h2" sx={{ fontSize: 20, fontWeight: 650 }}>{saved.already ? `Questo rapportino era già stato salvato: n. ${saved.report?.number ?? '—'}` : `Rapportino n. ${saved.report?.number ?? '—'} salvato`}</Typography>
-            <Typography sx={{ fontSize: 13.5, mt: 0.5 }}>{[label, row.customer_name, rowName(row)].filter(Boolean).join(' · ')}</Typography>
+            <Typography sx={{ fontSize: 13.5, mt: 0.5 }}>{[label, row.customer_name, systemsLabel].filter(Boolean).join(' · ')}</Typography>
           </Alert>
           <Button variant="contained" component="a" href={`/api/maintenance-events/${saved.id}/pdf/`} target="_blank" rel="noopener" sx={{ minHeight: 52, fontSize: 16 }}>
             Apri il PDF
@@ -213,7 +245,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
     )
   }
 
-  const subtitle = `${rowName(row)} · ${row.customer_name}`
+  const subtitle = `${systemsLabel} · ${row.customer_name}`
   const footer = step === 'company' ? null : step === 'summary' ? (
     <>
       <Button variant="outlined" onClick={back} disabled={sending} sx={{ minHeight: 52, flex: '0 0 auto' }}>Indietro</Button>
@@ -241,7 +273,7 @@ function ReportFlow({ planId, target, targetId }: { planId?: string; target?: st
         <StepPlace d={draft} set={update} errors={visible} />
       ) : (
         <>
-          <StepSummary d={draft} row={row} techName={techName} sigs={sigs} onSign={setPad} onEdit={go}
+          <StepSummary d={draft} row={row} extraRows={extraRows} techName={techName} sigs={sigs} onSign={setPad} onEdit={go}
             onSignerName={(v) => { update({ customer_signer_name: v }); setSigs({}) }} />
           {sendError ? (
             <Alert severity={sendError.kind === 'fields' ? 'error' : 'warning'} sx={{ mt: 2 }} role="alert">

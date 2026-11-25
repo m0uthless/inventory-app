@@ -60,3 +60,16 @@ def test_unassigned(ctx):
     client, a, b, c = ctx
     assert ids(client, unassigned="true") == {b.id, c.id}
     assert ids(client, unassigned="false") == {a.id}
+
+
+def test_opened_range_and_comments(ctx):
+    client, a, b, c = ctx
+    from issues.models import Issue, IssueComment
+    Issue.objects.filter(pk=a.pk).update(opened_at="2026-11-20")
+    Issue.objects.filter(pk=b.pk).update(opened_at="2026-11-24")
+    Issue.objects.filter(pk=c.pk).update(opened_at="2026-11-25")
+    assert ids(client, opened_after="2026-11-24") == {b.id, c.id}
+    assert ids(client, opened_after="2026-11-24", opened_before="2026-11-24") == {b.id}
+    IssueComment.objects.create(issue=a, author=a.created_by, body="ok")
+    assert ids(client, has_comments="true") == {a.id}
+    assert ids(client, has_comments="false") == {b.id, c.id}

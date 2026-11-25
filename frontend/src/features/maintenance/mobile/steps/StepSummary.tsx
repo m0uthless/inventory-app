@@ -42,9 +42,11 @@ function SignatureBox({ label, image, onSign, disabled }: { label: string; image
 }
 
 /** Passo 6 · Riepilogo: anteprima a testo di ciò che si firma, poi le due firme e il nome di chi firma. */
-export default function StepSummary({ d, row, po, techName, sigs, onSign, onSignerName, onEdit, nameError }: {
+export default function StepSummary({ d, row, extraRows = [], po, techName, sigs, onSign, onSignerName, onEdit, nameError }: {
   d: ReportDraft & { device_text?: string }
   row?: TodoRow
+  /** Altri sistemi dello stesso rapportino. */
+  extraRows?: TodoRow[]
   /** Rapportino di un PO: cliente e apparecchio dalla richiesta, niente esito né tecnico. */
   po?: PoRequest
   techName?: string
@@ -55,12 +57,13 @@ export default function StepSummary({ d, row, po, techName, sigs, onSign, onSign
   nameError?: string
 }) {
   const biotron = d.company === 'biotron'
+  const manySites = row ? new Set([row, ...extraRows].map((r) => r.site_id ?? null)).size > 1 : false
   const times = d.start_time || d.end_time ? `${d.start_time || '—'} – ${d.end_time || '—'}` : ''
   return (
     <Box sx={{ display: 'grid', gap: 1.5 }}>
       <StepTitle hint="Controlla: dopo le firme il rapportino non si modifica più.">Riepilogo</StepTitle>
       <Section title="Intestazione" onEdit={() => onEdit('company')}><p>{d.company ? COMPANY_LABEL[d.company] : '—'}</p></Section>
-      <Section title="Cliente e apparecchio">
+      <Section title={extraRows.length ? `Cliente e apparecchi · ${extraRows.length + 1}` : 'Cliente e apparecchio'}>
         {po ? (
           <>
             <p><b>{po.customer_name}</b>{po.customer_address ? ` · ${po.customer_address}` : ''}</p>
@@ -69,8 +72,9 @@ export default function StepSummary({ d, row, po, techName, sigs, onSign, onSign
           </>
         ) : row ? (
           <>
-            <p><b>{row.customer_name}</b>{row.site_name ? ` · ${row.site_name}` : ''}</p>
-            <p>{[rowName(row), rowSub(row)].filter(Boolean).join(' · ')}</p>
+            {/* Siti diversi: il sito va accanto a ogni sistema. */}
+            <p><b>{row.customer_name}</b>{row.site_name && !manySites ? ` · ${row.site_name}` : ''}</p>
+            {[row, ...extraRows].map((r) => <p key={`${r.plan_id}.${r.target}.${r.device_id ?? r.inventory_id}`}>{[rowName(r), rowSub(r), manySites ? r.site_name : ''].filter(Boolean).join(' · ')}</p>)}
           </>
         ) : null}
       </Section>

@@ -20,6 +20,7 @@ const row = {
   site_id: 1, site_name: 'Ospedale Maggiore', type_label: 'TC', next_due_date: '2027-01-10', plan_next_due_date: '2027-01-10', plan_device_id: 9,
   schedule_type: 'interval', interval_value: 6, interval_unit: 'months',
 } as TodoRow
+const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 const wrap = (ui: React.ReactElement) => render(<ThemeProvider theme={theme}><MemoryRouter>{ui}</MemoryRouter></ThemeProvider>)
 
 beforeEach(() => {
@@ -45,7 +46,7 @@ describe('Scadenza di un device', () => {
   })
 
   it('«Compila e firma» è in vista e sul PC mostra il link assoluto della pagina del rapportino', async () => {
-    const inv = { ...row, target: 'inventory', plan_id: 5, inventory_id: 12, inventory_name: 'PACS' } as unknown as TodoRow
+    const inv = { ...row, target: 'inventory', plan_id: 5, inventory_id: 12, inventory_name: 'PACS', next_due_date: inDays(10) } as unknown as TodoRow
     wrap(<TodoDetailCard row={inv} onClose={vi.fn()} canRegister canEditDue onRegister={vi.fn()} onNotPlanned={vi.fn()} onEditDue={vi.fn()} onOpenPlan={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Compila e firma' }))
     const link = await screen.findByLabelText('Link')
@@ -57,5 +58,16 @@ describe('Scadenza di un device', () => {
     wrap(<TodoDetailCard row={row} onClose={vi.fn()} canRegister={false} canEditDue onRegister={vi.fn()} onNotPlanned={vi.fn()} onEditDue={vi.fn()} onOpenPlan={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Compila e firma' })).toBeNull()
     await screen.findByText('Nessun rapportino per questo device.')
+  })
+
+  it('«Compila e firma» c\'è per ogni scadenza da registrare, anche lontana', () => {
+    wrap(<TodoDetailCard row={{ ...row, next_due_date: inDays(90), last_result: 'partial' }} onClose={vi.fn()} canRegister canEditDue onRegister={vi.fn()} onNotPlanned={vi.fn()} onEditDue={vi.fn()} onOpenPlan={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Compila e firma' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Registra rapportino' })).toBeTruthy()
+  })
+
+  it('scaduta e senza rapportino: «Compila e firma» c\'è', () => {
+    wrap(<TodoDetailCard row={{ ...row, next_due_date: inDays(-3) }} onClose={vi.fn()} canRegister canEditDue onRegister={vi.fn()} onNotPlanned={vi.fn()} onEditDue={vi.fn()} onOpenPlan={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Compila e firma' })).toBeTruthy()
   })
 })

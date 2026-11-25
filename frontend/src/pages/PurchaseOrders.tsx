@@ -194,7 +194,6 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
       field: 'followed_by_name',
       headerName: 'Seguito da · area',
       width: 144,
-      sortable: false,
       renderCell: (p) => (
         <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
           <Box sx={{ color: p.value ? 'text.primary' : 'text.disabled', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(p.value as string) || '—'}</Box>
@@ -210,7 +209,6 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
       width: 96,
       align: 'center',
       headerAlign: 'center',
-      sortable: false,
       renderCell: (p) => {
         const r = p.row as PurchaseOrderRow
         if (r.report_status === 'signed' && r.signed_report) {
@@ -298,6 +296,8 @@ export default function PurchaseOrders() {
       'status',
       'amount',
       'is_invoiced',
+      'followed_by_name',
+      'report_status',
       'costs_incurred',
       'customer_name',
       'created_at',
@@ -377,6 +377,9 @@ export default function PurchaseOrders() {
         orderingMap: {
           is_invoiced: 'invoice_number',
           customer_name: 'customer__display_name',
+          followed_by_name: 'followed_by__first_name',
+          // Rapportino: nessuno, richiesto, firmato.
+          report_status: 'report_rank',
         },
         page0: grid.paginationModel.page,
         pageSize: grid.paginationModel.pageSize,

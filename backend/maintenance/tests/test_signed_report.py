@@ -22,6 +22,7 @@ from core.testing import make_archie_user
 from crm.models import Customer, Site
 from device.models import Device, DeviceManufacturer, DeviceStatus, DeviceType
 from inventory.models import Inventory
+from maintenance.models import signed_events_q
 from maintenance.models import (
     IntervalUnit, MaintenanceEvent, MaintenancePlan, MaintenancePlanDevice, MaintenanceReport, ReportCounter,
     ScheduleType, Tech,
@@ -355,3 +356,41 @@ def test_hours_after_midnight(w):
     assert r.status_code == 201, r.data
     rep = MaintenanceReport.objects.get(event_id=r.data["id"])
     assert rep.start_time.hour == 23 and rep.end_time.hour == 1
+
+
+# ── Rapportino unico per più sistemi (selezione in Scadenze) ──────────────────
+
+def test_one_report_for_many_systems(w):
+    inv2 = Inventory.objects.create(customer=w["cust"], site=w["site"], name="SRV-2", status=w["inv"].status, type=w["inv"].type,
+                                    hostname="srv-pacs02", serial_number=f"SN-I2-{_uid()}")
+    targets = [{"plan": w["iplan"].id, "inventory": inv2.id}, {"plan": w["dplan"].id, "device": w["dev"].id}]
+    r = _client(_user()).post(URL, _payload(w, targets=targets), format="json")
+    assert r.status_code == 201, r.data
+    main = MaintenanceEvent.objects.get(pk=r.data["id"])
+    rep = main.report
+    extras = list(MaintenanceEvent.objects.filter(signed_with=rep))
+    assert {e.inventory_id or e.device_id for e in extras} == {inv2.id, w["dev"].id}
+    # Un solo numero, un PDF uguale su ogni intervento, tutti i sistemi nell'apparecchio.
+    assert MaintenanceReport.objects.filter(client_uuid=rep.client_uuid).count() == 1
+    assert all("rapportino_biotron_31170" in e.pdf_file.name for e in extras)
+    assert "srv-pacs01" in rep.device_text and "srv-pacs02" in rep.device_text and "MyLab" in rep.device_text
+    assert "Pad. 5" not in rep.device_text  # stesso sito: non si ripete
+    # Tutti risultano firmati e bloccati; le scadenze escono dall'elenco.
+    c = _client(_user("view_maintenanceevent", "change_maintenanceevent"))
+    assert c.get(f"/api/maintenance-events/{extras[0].id}/").data["report"]["number"] == 31170
+    assert c.patch(f"/api/maintenance-events/{extras[0].id}/", {"notes": "x"}, format="json").status_code == 409
+    assert MaintenanceEvent.objects.filter(signed_events_q()).count() == 3
+
+
+def test_many_systems_same_customer_and_no_duplicates(w):
+    other = Customer.objects.create(name=f"Altro {_uid()}")
+    oplan = MaintenancePlan.objects.create(title="Altro", customer=other, schedule_type=ScheduleType.INTERVAL,
+                                           interval_unit=IntervalUnit.YEARS, interval_value=1, next_due_date=w["today"])
+    oplan.inventory_types.set([w["inv"].type])
+    oinv = Inventory.objects.create(customer=other, site=None, name="O", status=w["inv"].status, type=w["inv"].type)
+    c = _client(_user())
+    r = c.post(URL, _payload(w, targets=[{"plan": oplan.id, "inventory": oinv.id}]), format="json")
+    assert r.status_code == 400 and "targets" in r.data
+    r = c.post(URL, _payload(w, targets=[{"plan": w["iplan"].id, "inventory": w["inv"].id}]), format="json")
+    assert r.status_code == 400 and "targets" in r.data
+    assert not MaintenanceEvent.objects.exists()

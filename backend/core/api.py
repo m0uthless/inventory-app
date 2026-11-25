@@ -3,7 +3,7 @@ import datetime
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, When
 from django.utils import timezone
 from rest_framework import serializers, viewsets, status
 from rest_framework.decorators import action
@@ -531,6 +531,10 @@ class AreaTaskFilter(filters.FilterSet):
     unassigned  = filters.BooleanFilter(method='filter_unassigned')
     title_q     = filters.CharFilter(field_name='title', lookup_expr='icontains')
     assigned_q  = filters.CharFilter(method='filter_assigned_q')
+    # Riga di ricerca: data di creazione (giorno locale) e «ha commenti».
+    created_after  = filters.DateFilter(field_name='created_at', lookup_expr='date__gte')
+    created_before = filters.DateFilter(field_name='created_at', lookup_expr='date__lte')
+    has_comments   = filters.BooleanFilter(method='filter_has_comments')
 
     class Meta:
         model  = AreaTask
@@ -565,6 +569,12 @@ class AreaTaskFilter(filters.FilterSet):
             Q(assigned_to__first_name__icontains=v) | Q(assigned_to__last_name__icontains=v) | Q(assigned_to__username__icontains=v)
         )
 
+    def filter_has_comments(self, queryset, name, value):
+        if value is None:
+            return queryset
+        cond = Exists(AreaTaskComment.objects.filter(task=OuterRef('pk')))
+        return queryset.filter(cond) if value else queryset.exclude(cond)
+
 
 class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewSet):
     """
@@ -595,6 +605,9 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     ordering_fields    = [
         'created_at', 'updated_at', 'due_date', 'priority', 'status', 'title',
         'completed_at', 'deleted_at',
+        # Tutte le colonne della tabella ordinabili: id, priorità e stato nel loro ordine
+        # (non alfabetico), assegnatario e numero di commenti.
+        'id', 'priority_rank', 'status_rank', 'assigned_to__last_name', 'comments_count',
     ]
 
     def get_queryset(self):
@@ -603,6 +616,10 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
         ).prefetch_related('drive_files')
         if getattr(self, 'action', None) in ('list', 'retrieve'):
             qs = qs.annotate(comments_count=Count('comments'))
+        qs = qs.annotate(
+            priority_rank=Case(When(priority='critical', then=4), When(priority='high', then=3), When(priority='medium', then=2), default=1, output_field=IntegerField()),
+            status_rank=Case(When(status=AreaTask.STATUS_DA_FARE, then=1), When(status=AreaTask.STATUS_IN_CORSO, then=2), When(status=AreaTask.STATUS_IN_ATTESA, then=3), default=4, output_field=IntegerField()),
+        )
         if getattr(self, 'action', None) in ('list', 'retrieve', 'restore', 'bulk_restore'):
             qs = apply_soft_delete_filters(
                 qs, request=self.request, action_name=getattr(self, 'action', ''),

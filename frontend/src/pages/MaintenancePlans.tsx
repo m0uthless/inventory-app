@@ -109,9 +109,11 @@ export default function MaintenancePlans() {
   const [target, setTargetState, canDevices] = useMtTarget()
   const dev = target === 'device'
   const setTarget = (t: MtTarget) => { setTargetState(t); setOpenId(null); setCustomerF('', opts) }
-  const grid = useServerGrid({ defaultOrdering: 'next_due_date', allowedOrderingFields: ['next_due_date', 'title', 'updated_at'], defaultPageSize: 25 })
+  const grid = useServerGrid({ defaultOrdering: 'next_due_date', allowedOrderingFields: ['next_due_date', 'title', 'updated_at', 'customer_name', 'inventory_type_labels', 'schedule_type', 'covered_count', 'is_active'], defaultPageSize: 25 })
   const listParams = React.useMemo(() => buildDrfListParams({
-    search: grid.search, ordering: grid.ordering, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
+    search: grid.search, ordering: grid.ordering,
+    // «Tipi» sul primo tipo, «Copertura» sulle manutenzioni eseguite nel ciclo.
+    orderingMap: { customer_name: 'customer__name', inventory_type_labels: 'first_type_label', covered_count: 'completed_count' }, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
     includeDeleted: grid.includeDeleted, onlyDeleted: grid.onlyDeleted,
     extra: { state: view, target, ...mtAreaParams(areaChoice), ...(customerF !== '' ? { customer: customerF } : {}) },
   }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, grid.includeDeleted, grid.onlyDeleted, view, customerF, areaChoice, target])
@@ -182,7 +184,7 @@ export default function MaintenancePlans() {
     { field: 'title', headerName: 'Piano', flex: 1, minWidth: 160, renderCell: (p) => <Box component="span" sx={{ fontWeight: 550, ...ellipsis }}>{p.row.title}</Box> },
     // Cliente e area in una colonna (come «Seguito da · area» nei PO): la tabella non scorre in orizzontale.
     {
-      field: 'customer_name', headerName: 'Cliente · area', flex: 0.8, minWidth: 170, sortable: false,
+      field: 'customer_name', headerName: 'Cliente · area', flex: 0.8, minWidth: 170,
       renderCell: (p) => (
         <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
           <Box sx={ellipsis}>{p.row.customer_name}</Box>
@@ -191,18 +193,18 @@ export default function MaintenancePlans() {
       ),
     },
     {
-      field: 'inventory_type_labels', headerName: dev ? 'Copre' : 'Tipi', width: 150, sortable: false,
+      field: 'inventory_type_labels', headerName: dev ? 'Copre' : 'Tipi', width: 150,
       renderCell: (p) => p.row.target === 'device'
         ? <Box component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.field', color: 'primary.main', whiteSpace: 'nowrap' }}>{p.row.covered_count ?? 0} device</Box>
         : <Box sx={{ display: 'flex', gap: 0.5, minWidth: 0, overflow: 'hidden' }}>{(p.row.inventory_type_labels ?? []).map((t) => <Box key={t} component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary', whiteSpace: 'nowrap' }}>{t}</Box>)}</Box>,
     },
     {
-      field: 'schedule_type', headerName: 'Cadenza', width: 188, sortable: false,
+      field: 'schedule_type', headerName: 'Cadenza', width: 188,
       renderCell: (p) => <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12.5, whiteSpace: 'nowrap', '& svg': { color: 'text.secondary' } }}><CampoIcon name={p.row.schedule_type === 'fixed_date' ? 'calendar' : 'restore'} size={14} />{scheduleText(p.row)}</Box>,
     },
-    { field: 'covered_count', headerName: 'Copertura', width: 176, sortable: false, renderCell: (p) => <Coverage p={p.row} /> },
+    { field: 'covered_count', headerName: 'Copertura', width: 176, renderCell: (p) => <Coverage p={p.row} /> },
     { field: 'next_due_date', headerName: 'Prossima scadenza', width: 136, renderCell: (p) => (planStateOf(p.row) === 'arch' || !p.row.next_due_date ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <DueCell due={p.row.next_due_date} />) },
-    { field: 'is_active', headerName: 'Stato', width: 128, sortable: false, renderCell: (p) => <PlanStateBadge state={planStateOf(p.row)} /> },
+    { field: 'is_active', headerName: 'Stato', width: 128, renderCell: (p) => <PlanStateBadge state={planStateOf(p.row)} /> },
   ] as GridColDef<PlanRow>[]).filter((c) => !narrow || c.field !== 'inventory_type_labels'), [dev, narrow])
 
   const filterConfig = React.useMemo<Record<string, ColumnFilterConfig>>(() => ({

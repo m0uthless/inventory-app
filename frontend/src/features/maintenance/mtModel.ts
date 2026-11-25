@@ -104,3 +104,52 @@ export function planStateOf(p: { next_due_date?: string | null; is_active?: bool
 export function unsignedIds(ids: number[], rows: { id: number; report?: unknown }[]): number[] {
   return ids.filter((id) => !rows.find((r) => r.id === id)?.report)
 }
+
+// ── Rapportino da firmare sul telefono ────────────────────────────────────────
+
+/** Sistema nel link del telefono: `piano.i.inventario` o `piano.d.device`. */
+export type PhoneTarget = { plan: number; target: 'inventory' | 'device'; id: number }
+
+const targetOf = (r: TodoRow): PhoneTarget => (r.target === 'device'
+  ? { plan: r.plan_id, target: 'device', id: r.device_id as number }
+  : { plan: r.plan_id, target: 'inventory', id: r.inventory_id as number })
+const encodeTarget = (t: PhoneTarget) => `${t.plan}.${t.target === 'device' ? 'd' : 'i'}.${t.id}`
+
+/** Pagina del telefono per un rapportino unico su questi sistemi: il primo nel percorso, gli altri in `?altri=`. */
+export function phoneReportPath(rows: TodoRow[]): string {
+  const [first, ...rest] = rows.map(targetOf)
+  const base = `/m/rapportino/${first.plan}/${first.target}/${first.id}`
+  return rest.length ? `${base}?altri=${rest.map(encodeTarget).join(',')}` : base
+}
+
+/** Legge `?altri=`; scarta voci malformate e doppioni. */
+export function parsePhoneTargets(raw: string | null): PhoneTarget[] {
+  const out: PhoneTarget[] = []
+  const seen = new Set<string>()
+  for (const part of (raw ?? '').split(',')) {
+    const m = /^(\d+)\.([id])\.(\d+)$/.exec(part.trim())
+    if (!m || seen.has(m[0])) continue
+    seen.add(m[0])
+    out.push({ plan: Number(m[1]), target: m[2] === 'd' ? 'device' : 'inventory', id: Number(m[3]) })
+  }
+  return out
+}
+
+export const matchesTarget = (r: TodoRow, t: PhoneTarget) =>
+  r.plan_id === t.plan && r.target === t.target && (t.target === 'device' ? r.device_id : r.inventory_id) === t.id
+
+/**
+ * «Compila e firma» sulle righe scelte: tutte le scadenze sono ancora da registrare (il server toglie
+ * quelle chiuse nel ciclo, un parziale resta aperto); serve solo lo stesso cliente.
+ */
+export function signable(rows: TodoRow[]): { ok: boolean; reason?: string } {
+  if (!rows.length) return { ok: false }
+  if (new Set(rows.map((r) => r.customer_id)).size > 1) return { ok: false, reason: 'Un rapportino vale per un solo cliente: seleziona sistemi dello stesso cliente' }
+  return { ok: true }
+}
+
+/** Cliente della selezione in corso (null se vuota): si selezionano solo scadenze dello stesso cliente. */
+export const selectionCustomer = (sel: Map<string, TodoRow>): number | null => {
+  const first = sel.values().next()
+  return first.done ? null : first.value.customer_id
+}

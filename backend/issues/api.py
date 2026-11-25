@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Case, Exists, IntegerField, OuterRef, Q, When
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -372,6 +372,10 @@ class IssueFilter(filters.FilterSet):
     servicenow_q = filters.CharFilter(field_name="servicenow_id", lookup_expr="icontains")
     assigned_q  = filters.CharFilter(method="filter_assigned_q")
     has_due     = filters.BooleanFilter(field_name="due_date", lookup_expr="isnull", exclude=True)
+    # Riga di ricerca: data di apertura e «ha commenti».
+    opened_after  = filters.DateFilter(field_name="opened_at", lookup_expr="gte")
+    opened_before = filters.DateFilter(field_name="opened_at", lookup_expr="lte")
+    has_comments  = filters.BooleanFilter(method="filter_has_comments")
     # Vista «Senza assegnatario» della pagina Issue.
     unassigned  = filters.BooleanFilter(field_name="assigned_to", lookup_expr="isnull")
 
@@ -402,6 +406,12 @@ class IssueFilter(filters.FilterSet):
         return queryset.filter(
             Q(assigned_to__first_name__icontains=v) | Q(assigned_to__last_name__icontains=v) | Q(assigned_to__username__icontains=v)
         )
+
+    def filter_has_comments(self, queryset, name, value):
+        if value is None:
+            return queryset
+        cond = Exists(IssueComment.objects.filter(issue=OuterRef("pk")))
+        return queryset.filter(cond) if value else queryset.exclude(cond)
 
     def filter_hide_closed(self, queryset, name, value):
         if value:
@@ -510,6 +520,8 @@ class IssueViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewS
         "opened_at", "customer__name", "category__label",
         "assigned_to__last_name", "comments_count",
         "deleted_at",
+        # id e priorità/stato nel loro ordine (non alfabetico).
+        "id", "priority_rank", "status_rank",
     ]
     ordering = ["-created_at"]
 
@@ -529,6 +541,9 @@ class IssueViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewS
         ).annotate(
             comments_count=Count("comments"),
             servicenow_external_url=Subquery(external_url_sq),
+            priority_rank=Case(When(priority="critical", then=4), When(priority="high", then=3), When(priority="medium", then=2), default=1, output_field=IntegerField()),
+            status_rank=Case(When(status=IssueStatus.OPEN, then=1), When(status=IssueStatus.IN_PROGRESS, then=2), When(status=IssueStatus.WAITING, then=3),
+                             When(status=IssueStatus.RESOLVED, then=4), default=5, output_field=IntegerField()),
             # Sottoquery: un secondo Count sulla stessa join moltiplicherebbe i commenti.
             attachments_count=Subquery(
                 IssueAttachment.objects.filter(issue=OuterRef("pk")).order_by().values("issue")

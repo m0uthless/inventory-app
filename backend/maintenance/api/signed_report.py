@@ -40,6 +40,8 @@ MAX_SPARE_PARTS = 60
 MAX_ROW_CHARS = 255
 MAX_TEXT_CHARS = 10_000
 EVENT_FIELDS = ("plan", "inventory", "device", "performed_at", "result", "tech")
+# Un rapportino unico per più sistemi dello stesso cliente (selezione in Scadenze).
+MAX_EXTRA_TARGETS = 50
 
 
 class Conflict(APIException):
@@ -137,6 +139,8 @@ class ReportFormSerializer(serializers.Serializer):
 class SignedReportInputSerializer(ReportFormSerializer):
     # Evento: plan, inventory|device, performed_at, tech validati da MaintenanceEventSerializer.
     result = serializers.ChoiceField(choices=[("ok", "OK"), ("ko", "KO"), ("partial", "Parziale")])
+    # Altri sistemi coperti dallo stesso rapportino: [{plan, inventory|device}].
+    targets = serializers.ListField(child=serializers.DictField(), required=False, default=list, max_length=MAX_EXTRA_TARGETS)
 
     def validate(self, attrs):
         from maintenance.api.events import MaintenanceEventSerializer
@@ -155,7 +159,38 @@ class SignedReportInputSerializer(ReportFormSerializer):
         if inventory is not None and inventory.customer_id != event_attrs["plan"].customer_id:
             raise serializers.ValidationError({"inventory": "Inventario non trovato per il cliente del piano."})
         attrs["event"] = event_attrs
+        attrs["extra_events"] = self._extra_events(attrs, event_data, event_attrs)
         return attrs
+
+    @staticmethod
+    def _extra_events(attrs, event_data, main) -> list[dict]:
+        from maintenance.api.events import MaintenanceEventSerializer
+
+        def key(a):
+            return (a["plan"].id, "d" if a.get("device") else "i", (a.get("device") or a.get("inventory")).id)
+
+        seen = {key(main)}
+        out = []
+        for i, t in enumerate(attrs.pop("targets", [])):
+            data = {k: v for k, v in event_data.items() if k not in ("plan", "inventory", "device")}
+            data.update({k: t.get(k) for k in ("plan", "inventory", "device") if t.get(k) is not None})
+            ser = MaintenanceEventSerializer(data=data)
+            if not ser.is_valid():
+                raise serializers.ValidationError({"targets": {i: ser.errors}})
+            ev = dict(ser.validated_data)
+            ev.pop("pdf_file", None)
+            ev.pop("created_by", None)
+            if ev["plan"].customer_id != main["plan"].customer_id:
+                raise serializers.ValidationError({"targets": "Un rapportino unico vale per un solo cliente."})
+            inv = ev.get("inventory")
+            if inv is not None and inv.customer_id != ev["plan"].customer_id:
+                raise serializers.ValidationError({"targets": {i: {"inventory": "Inventario non trovato per il cliente del piano."}}})
+            k = key(ev)
+            if k in seen:
+                raise serializers.ValidationError({"targets": "Lo stesso sistema compare due volte."})
+            seen.add(k)
+            out.append(ev)
+        return out
 
 
 def _customer_address(target) -> str:
@@ -180,6 +215,18 @@ def _device_text(event: MaintenanceEvent) -> str:
     if serial:
         parts.append(f"S/N {serial}")
     return " · ".join(p for p in parts if p) or (device_label(event.device) if event.device_id else "")
+
+
+def _devices_text(events: list[MaintenanceEvent]) -> str:
+    """Un sistema per riga; se stanno in siti diversi, ognuno col suo sito."""
+    def site(e):
+        t = e.inventory if e.inventory_id else e.device
+        return t.site if getattr(t, "site_id", None) else None
+    many_sites = len({getattr(site(e), "pk", None) for e in events}) > 1
+    return "\n".join(
+        " · ".join(p for p in (_device_text(e), (site(e).name if many_sites and site(e) else "")) if p)
+        for e in events
+    )
 
 
 def build_signed_report(data, *, saved_files: list, **target) -> MaintenanceReport:
@@ -238,34 +285,42 @@ def create_signed_report(user, data, request=None) -> tuple[MaintenanceEvent, bo
         return existing, False
 
     event_attrs = data["event"]
-    if not can_edit_plan(user, event_attrs["plan"]):
+    extra_attrs = data.get("extra_events") or []
+    if not all(can_edit_plan(user, a["plan"]) for a in [event_attrs, *extra_attrs]):
         raise PermissionDenied("Puoi registrare rapportini solo sui piani della tua area.")
 
     saved_files: list = []
     try:
         with transaction.atomic():
             event = MaintenanceEvent.objects.create(**event_attrs, created_by=user)
+            extras = [MaintenanceEvent.objects.create(**a, created_by=user) for a in extra_attrs]
+            events = [event, *extras]
             report = build_signed_report(
                 data, saved_files=saved_files, event=event, performed_at=event.performed_at,
                 customer_name=event.plan.customer.name,
                 customer_address=_customer_address(event.inventory if event.inventory_id else event.device),
-                device_text=_device_text(event), tech_name=str(event.tech) if event.tech_id else "",
+                # Un sistema per riga: oltre la terza il PDF continua nel foglio aggiuntivo.
+                device_text=_devices_text(events), tech_name=str(event.tech) if event.tech_id else "",
                 created_by=user,
             )
             company, number = report.company, report.number
 
             pdf = build_report_pdf(report)
-            event.pdf_file.save(f"rapportino_{company}_{number}.pdf", ContentFile(pdf), save=False)
-            saved_files.append(event.pdf_file)
-            event.save(update_fields=["pdf_file", "updated_at"])
+            for e in events:
+                if e is not event:
+                    e.signed_with = report
+                e.pdf_file.save(f"rapportino_{company}_{number}.pdf", ContentFile(pdf), save=False)
+                saved_files.append(e.pdf_file)
+                e.save(update_fields=["pdf_file", "signed_with", "updated_at"])
 
-            recalculate_plan_due_date(event)
-            consume_override(event)
-            log_event(
-                actor=user, action="create", instance=event, request=request,
-                changes={"signed_report": {"company": company, "number": number}},
-                subject=f"rapportino firmato {ReportCompany(company).label} n. {number}",
-            )
+            for e in events:
+                recalculate_plan_due_date(e)
+                consume_override(e)
+                log_event(
+                    actor=user, action="create", instance=e, request=request,
+                    changes={"signed_report": {"company": company, "number": number, "systems": len(events)}},
+                    subject=f"rapportino firmato {ReportCompany(company).label} n. {number}",
+                )
     except Exception as exc:
         cleanup_files(saved_files)
         if isinstance(exc, IntegrityError):

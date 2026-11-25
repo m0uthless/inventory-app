@@ -64,7 +64,7 @@ function buildColumns(canViewValue: boolean): GridColDef<ContractListItem>[] {
       renderCell: (p) => <Box component="span" sx={{ fontWeight: 550, ...ellipsis }}>{p.row.title}</Box>,
     },
     { field: 'customer_name', headerName: 'Cliente', width: 150, renderCell: (p) => <Box component="span" sx={ellipsis}>{p.row.customer_name}</Box> },
-    { field: 'contract_type', headerName: 'Tipo', width: 104, sortable: false, renderCell: (p) => p.row.contract_type_label },
+    { field: 'contract_type', headerName: 'Tipo', width: 104, renderCell: (p) => p.row.contract_type_label },
     { field: 'seller_name', headerName: 'Venditore', width: 140, renderCell: (p) => (p.row.seller_name ? <Box component="span" sx={ellipsis}>{p.row.seller_name}</Box> : dash) },
     { field: 'company', headerName: 'Società', width: 132, renderCell: (p) => p.row.company || dash },
     {
@@ -81,7 +81,7 @@ function buildColumns(canViewValue: boolean): GridColDef<ContractListItem>[] {
       renderCell: (p) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{p.row.total_value !== undefined ? formatEuro(p.row.total_value) : '—'}</Box>,
     } satisfies GridColDef<ContractListItem>] : []),
     {
-      field: 'status', headerName: 'Stato', width: 126, sortable: false,
+      field: 'status', headerName: 'Stato', width: 126,
       renderCell: (p) => <StateCell status={p.row.status} label={p.row.status_label} state={p.row.expiry_state} end={p.row.end_date} reminder={p.row.reminder_date} />,
     },
   ]
@@ -125,7 +125,7 @@ export default function Contracts() {
 
   const grid = useServerGrid({
     defaultOrdering: 'end_date',
-    allowedOrderingFields: ['code', 'title', 'customer_name', 'seller_name', 'company', 'start_date', 'end_date', 'updated_at', ...(canViewValue ? ['total_value'] : [])],
+    allowedOrderingFields: ['code', 'title', 'customer_name', 'seller_name', 'company', 'start_date', 'end_date', 'updated_at', 'contract_type', 'status', ...(canViewValue ? ['total_value'] : [])],
     defaultPageSize: 25,
   })
 
