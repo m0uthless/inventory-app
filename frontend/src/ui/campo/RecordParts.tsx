@@ -273,3 +273,14 @@ export function QuickPick({ label, value, options, onPick, disabled, after, wide
     </Box>
   )
 }
+
+const PRIORITY_LEVEL: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 }
+/** Tacche della priorità sulla testata (bianche su verde): issue e task di area. */
+export function PriorityBars({ priority }: { priority: string }) {
+  const n = PRIORITY_LEVEL[priority] ?? 0
+  return (
+    <Box component="span" aria-hidden sx={{ display: 'inline-flex', gap: '2px' }}>
+      {[1, 2, 3, 4].map((i) => <Box key={i} component="span" sx={{ width: 3, height: 10, borderRadius: '1px', bgcolor: i <= n ? '#fff' : 'rgb(255 255 255 / .3)' }} />)}
+    </Box>
+  )
+}

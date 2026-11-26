@@ -12,7 +12,7 @@ import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import {
-  BandEditing, BandProp, BandStat, CampoIcon, RecordEmpty, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows,
+  BandEditing, BandProp, BandStat, CampoIcon, PriorityBars, RecordEmpty, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows,
   RecordSection, RecordSelect, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft,
 } from '../../ui/campo'
 import { inventoryDrawerPath } from '../../utils/entityPaths'
@@ -182,17 +182,6 @@ function OpenTimeline({ issue, events }: { issue: IssueRow; events?: IssueEvent[
         <span>{fmtIssueDate(issue.opened_at) || fmtIssueDate(issue.created_at)}</span>
         <span>{due != null ? `Scadenza ${fmtIssueDate(issue.due_date)}` : ''}</span>
       </Box>
-    </Box>
-  )
-}
-
-const PRIORITY_LEVEL: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 }
-/** Tacche della priorità sulla testata (bianche su verde). */
-function PriorityBars({ priority }: { priority: string }) {
-  const n = PRIORITY_LEVEL[priority] ?? 0
-  return (
-    <Box component="span" aria-hidden sx={{ display: 'inline-flex', gap: '2px' }}>
-      {[1, 2, 3, 4].map((i) => <Box key={i} component="span" sx={{ width: 3, height: 10, borderRadius: '1px', bgcolor: i <= n ? '#fff' : 'rgb(255 255 255 / .3)' }} />)}
     </Box>
   )
 }

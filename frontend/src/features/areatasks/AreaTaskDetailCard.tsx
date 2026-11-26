@@ -7,8 +7,8 @@ import { copyToClipboard } from '@shared/utils/clipboard'
 import { buildQuery } from '@shared/utils/nav'
 import { useToast } from '@shared/ui/toast'
 import {
-  BandChip, BandEditing, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLoader, RecordModal, RecordNotes, RecordSection,
-  RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, FileTiles,
+  BandChip, BandEditing, BandProp, BandStat, CampoIcon, PriorityBars, RecordEmpty, RecordLoader, RecordModal, RecordNotes, RecordSection,
+  bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, FileTiles,
 } from '../../ui/campo'
 import { IssuePriorityMark } from '../issues/IssueBadges'
 import { TaskStatusBadge, daysTo, ddmmyyyy, isOpenTask } from './taskUi'
@@ -18,11 +18,11 @@ import {
 } from './types'
 
 /*
- * Finestra del task di area (DESIGN.md › Record window, anteprima design-previews/tsk-base.html), sullo schema
- * della issue: testata con area, stato e azione principale che segue il ciclo (Inizia, Completa, Riprendi,
- * Riapri); al centro descrizione, allegati da Drive e attività (commenti e modifiche) con il commento in fondo;
- * a lato dettagli (stato, priorità, assegnatario al volo), tempo e «Trasforma in issue». I dati si leggono
- * come testo, «Modifica» nel ⋯ li rende campi. Chi non è dell'area lo vede in sola lettura.
+ * Finestra del task di area (DESIGN.md › Record window, anteprima design-previews/task-base.html), sullo schema
+ * della issue: le proprietà stanno nella testata (stato con il motivo dell'attesa, priorità e assegnatario al volo,
+ * scadenza da «Modifica»; l'area resta fissa), il codice in filigrana, l'azione principale che segue il ciclo
+ * (Inizia, Completa, Riprendi, Riapri). Al centro descrizione, allegati da Drive e attività (commenti a chat e
+ * modifiche); a lato il tempo con le tappe e «Trasforma in issue». Chi non è dell'area lo vede in sola lettura.
  */
 
 export type AreaTaskPatch = Partial<Pick<AreaTaskRow, 'status' | 'waiting_reason' | 'priority' | 'assigned_to' | 'due_date' | 'description' | 'title'>>
@@ -117,27 +117,59 @@ function TaskTimeline({ task }: { task: AreaTaskRow }) {
   )
 }
 
-/** Valore che si cambia al volo (stato, priorità, assegnatario), come nella issue. */
-function QuickPick({ label, value, options, onPick, disabled, after, wide }: {
-  label: string; value: React.ReactNode; options: { value: string; label: React.ReactNode; selected?: boolean }[]; onPick: (v: string) => void
-  disabled?: boolean; after?: React.ReactNode; wide?: boolean
-}) {
-  const [el, setEl] = React.useState<HTMLElement | null>(null)
+type Milestone = { at: number; title: string; sub: string; tone?: 'error' | 'success' | 'now' }
+const pairOf = (x: unknown): [unknown, unknown] | null => {
+  if (!x) return null
+  if (Array.isArray(x)) return [x[0], x[1]]
+  const o = x as { from?: unknown; to?: unknown }
+  return [o.from, o.to]
+}
+const hours = (ms: number) => { const h = Math.round(Math.abs(ms) / 36e5); return h < 1 ? `${Math.max(1, Math.round(Math.abs(ms) / 6e4))} minuti` : h < 24 ? `${h} ${h === 1 ? 'ora' : 'ore'}` : dur(ms) }
+
+/** Tappe del task (creato, preso in carico, scadenza, completato o oggi): si aprono dalla freccia di «Tempo». */
+function TaskMilestones({ task, events }: { task: AreaTaskRow; events: AuditEvent[] | null }) {
+  const [now] = React.useState(() => Date.now())
+  const opened = new Date(task.created_at).getTime()
+  const items: Milestone[] = [{ at: opened, title: 'Creato', sub: `${fmtTaskDateTime(task.created_at)}${task.created_by_name ? ` · da ${task.created_by_name}` : ''}` }]
+  // Preso in carico: la prima modifica che lo mette in corso o gli dà un assegnatario.
+  const take = (events ?? []).filter((e) => e.action === 'update').find((e) => {
+    const st = pairOf(e.changes?.status)
+    const as = pairOf(e.changes?.assigned_to)
+    return (st && st[1] === 'in_corso') || (as && as[1] != null && as[1] !== '')
+  })
+  if (take) {
+    const at = new Date(take.created_at).getTime()
+    items.push({ at, title: 'Preso in carico', sub: `${fmtTaskDateTime(take.created_at)} · dopo ${hours(at - opened)}${take.actor_username ? ` · ${take.actor_username}` : ''}` })
+  }
+  const open = isOpenTask(task)
+  if (task.due_date) {
+    const due = new Date(`${task.due_date}T18:00:00`).getTime()
+    const over = open && now > due
+    items.push({ at: due, title: over ? 'Scadenza superata' : 'Scadenza', tone: over ? 'error' : undefined,
+      sub: `${ddmmyyyy(task.due_date)}${over ? ` · ${dur(now - due)} fa` : open && due > now ? ` · fra ${dur(due - now)}` : ''}` })
+  }
+  const doneAt = task.completed_at && !open ? new Date(task.completed_at).getTime() : null
+  if (doneAt != null) items.push({ at: doneAt, title: 'Completato', tone: 'success', sub: `${fmtTaskDateTime(task.completed_at!)} · dopo ${hours(doneAt - opened)}` })
+  else items.push({ at: now, title: 'Oggi', tone: 'now', sub: `aperto da ${dur(now - opened)}` })
+  items.sort((a, b) => a.at - b.at)
   return (
-    <Box sx={{ display: 'grid', gap: '3px', minWidth: 0, gridColumn: wide ? '1 / -1' : undefined }}>
-      <Typography component="span" sx={{ fontSize: 11.5, fontWeight: 550, color: 'text.secondary' }}>{label}</Typography>
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.25, minHeight: 22 }}>
-        <ButtonBase disabled={disabled} aria-haspopup="menu" aria-label={`${label}: cambia`} onClick={(e) => setEl(e.currentTarget)} sx={{
-          display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 13, borderRadius: '6px', pr: 0.5, py: '1px',
-          '&:hover': { bgcolor: 'archie.surface2', boxShadow: (t) => `0 0 0 4px ${t.palette.archie.surface2}` }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing },
+    <Box component="ol" aria-label="Tappe" sx={{ listStyle: 'none', m: 0, p: '16px 0 0', display: 'grid' }}>
+      {items.map((it, i) => (
+        <Box component="li" key={`${it.title}-${i}`} sx={{
+          position: 'relative', display: 'grid', gridTemplateColumns: '12px 1fr', gap: 1.25, pb: i < items.length - 1 ? 1.25 : 0,
+          '&::after': i < items.length - 1 ? { content: '""', position: 'absolute', left: 5, top: 16, bottom: 0, width: 2, borderRadius: 1, bgcolor: 'archie.borderStrong' } : undefined,
         }}>
-          {value}{disabled ? null : <Box component="span" sx={{ display: 'inline-flex', color: 'text.disabled' }}><CampoIcon name="chevD" size={13} /></Box>}
-        </ButtonBase>
-        {after}
-      </Box>
-      <Menu anchorEl={el} open={Boolean(el)} onClose={() => setEl(null)}>
-        {options.map((o) => <MenuItem key={o.value} selected={o.selected} onClick={() => { setEl(null); onPick(o.value) }} sx={{ fontSize: 13, gap: 1 }}>{o.label}</MenuItem>)}
-      </Menu>
+          <Box component="span" sx={{
+            width: 12, height: 12, mt: '3px', borderRadius: '50%',
+            bgcolor: it.tone === 'now' ? 'background.paper' : it.tone === 'error' ? 'error.main' : it.tone === 'success' ? 'success.main' : 'primary.main',
+            border: it.tone === 'now' ? '2px solid' : 0, borderColor: 'text.secondary',
+          }} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: it.tone === 'error' ? 'error.main' : 'text.primary' }}>{it.title}</Typography>
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{it.sub}</Typography>
+          </Box>
+        </Box>
+      ))}
     </Box>
   )
 }
@@ -185,16 +217,22 @@ export default function AreaTaskDetailCard(p: Props) {
   type Item = { kind: 'cm'; at: string; c: AreaTaskComment } | { kind: 'ev'; at: string; e: AuditEvent }
   const items: Item[] = [...p.comments.map((c) => ({ kind: 'cm' as const, at: c.created_at, c })), ...visible.map((e) => ({ kind: 'ev' as const, at: e.created_at, e }))].sort((a, b) => a.at.localeCompare(b.at))
   const shownItems = items.filter((i) => feed === 'all' || i.kind === feed)
+  const mineOf = (c: AreaTaskComment) => p.meId != null && c.author === p.meId
 
   // ── Testata ─────────────────────────────────────────────────────
   const left = t.due_date ? daysTo(t.due_date) : null
   const late = open && left != null && left < 0
   const soon = open && left != null && left >= 0 && left <= 1
   const scrollTo = (id: string) => document.getElementById(`task-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const chip = (txt: React.ReactNode, warn?: boolean) => (
-    <Box component="span" sx={{ height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 } }}>{txt}</Box>
-  )
+  // ── Al volo: stato (con il motivo dell'attesa), priorità, assegnatario ──
+  const statusOptions = [
+    ...STATUS_ORDER.filter((s) => s !== 'in_attesa').map((s) => ({ value: s, label: <TaskStatusBadge status={s} />, selected: t.status === s })),
+    // «In attesa» si sceglie insieme al motivo, come nelle Issue.
+    ...Object.entries(WAITING_REASON_META).map(([k, m]) => ({ value: `waiting:${k}`, label: <><TaskStatusBadge status="in_attesa" /><Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{m.label}</Box></>, selected: t.status === 'in_attesa' && t.waiting_reason === k })),
+  ]
+  const pickStatus = (val: string) => void (val.startsWith('waiting:')
+    ? p.onPatch({ status: 'in_attesa', waiting_reason: val.slice(8) }, `In attesa di ${WAITING_REASON_META[val.slice(8)]?.label ?? ''}`)
+    : p.onPatch({ status: val as TaskStatus }, `Stato: ${STATUS_META[val as TaskStatus].label}`))
   const primary = !canAct || editing ? null
     : t.status === 'da_fare' ? <Button variant="outlined" startIcon={<PlayArrowRoundedIcon />} onClick={() => void p.onPatch({ status: 'in_corso' }, 'Stato: In corso')} sx={{ ...bandButtonSx, ...bandSolidSx }}>Inizia</Button>
       : t.status === 'in_corso' ? <Button variant="outlined" startIcon={<CheckIcon sx={{ fontSize: 16 }} />} onClick={() => void p.onPatch({ status: 'completato' }, 'Task completato')} sx={{ ...bandButtonSx, ...bandSolidSx }}>Completa</Button>
@@ -202,24 +240,52 @@ export default function AreaTaskDetailCard(p: Props) {
           : <Button variant="outlined" onClick={() => void p.onPatch({ status: 'in_corso' }, 'Task riaperto')} sx={bandButtonSx}>Riapri</Button>
   const files = t.drive_files_detail
   const link = `${window.location.origin}/tasks${buildQuery({ open: t.id })}`
-  const assignee = t.assigned_to_name
-    ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Avatar sx={{ width: 20, height: 20, fontSize: 9, fontWeight: 700, bgcolor: 'archie.field', color: 'primary.main' }}>{personInitials(t.assigned_to_name)}</Avatar>{t.assigned_to_name}</Box>
-    : <Box component="span" sx={{ color: open ? 'warning.main' : 'text.secondary', fontWeight: 550 }}>Da assegnare</Box>
-
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Task ${t.id}`} compact
       watermark={`T-${t.id}`}
-      title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>T-{t.id}</Box>{v.title.trim() || t.title}</>}
+      title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>T-{t.id}</Box>{editing ? (
+        <InputBase value={draft.title} onChange={(e) => set('title')(e.target.value)} inputProps={{ 'aria-label': 'Titolo' }}
+          sx={{ flex: 1, minWidth: 200, height: 32, px: 1.25, fontSize: 17, fontWeight: 650, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', borderRadius: '6px',
+            border: '1px solid', borderStyle: isDirty('title') ? 'solid' : 'dashed', borderColor: isDirty('title') ? '#fff' : 'rgb(255 255 255 / .45)', '&.Mui-focused': { borderStyle: 'solid', borderColor: '#fff' } }} />
+      ) : t.title}</>}
       status={<>
-        <BandChip>{STATUS_META[t.status].label}{t.status === 'in_attesa' && t.waiting_reason_label ? ` · ${t.waiting_reason_label}` : ''}</BandChip>
         {!edit ? <BandChip><CampoIcon name="lock" size={11} />Sola lettura</BandChip> : null}
         {editing ? <BandEditing /> : null}
       </>}
       subtitle={<>Area <Box component="b" sx={{ fontWeight: 600 }}>{t.area_label}</Box> · creato{t.created_by_name ? ` da ${t.created_by_name}` : ''} il {ddmmyyyy(t.created_at)}</>}
       tags={<>
-        {chip(<>priorità <b>{PRIO_LABEL[t.priority].toLowerCase()}</b></>, t.priority === 'critical')}
-        {chip(t.assigned_to_name ? <>assegnato a <b>{t.assigned_to_name}</b></> : 'da assegnare', open && !t.assigned_to)}
-        {t.due_date && open ? chip(late ? <>scaduto il <b>{ddmmyyyy(t.due_date)}</b></> : <>scade il <b>{ddmmyyyy(t.due_date)}</b></>, late || soon) : null}
+        {/* Le proprietà del task stanno qui (niente card «Dettagli»): stato, priorità e assegnatario al volo con un clic,
+            la scadenza da «Modifica», che rende tratteggiate tutte le proprietà. L'area non si cambia. */}
+        <BandProp label="Stato" disabled={!canAct} editable={editing} options={statusOptions} onPick={pickStatus}>
+          <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', border: '1.5px solid currentColor', background: 'linear-gradient(90deg, currentColor 50%, transparent 50%)' }} />
+          <b>{STATUS_META[t.status].label}{t.status === 'in_attesa' && t.waiting_reason_label ? ` · ${t.waiting_reason_label}` : ''}</b>
+        </BandProp>
+        <BandProp label="Priorità" disabled={!canAct} editable={editing}
+          options={(['critical', 'high', 'medium', 'low'] as TaskPriority[]).map((k) => ({ value: k, label: <IssuePriorityMark priority={k} />, selected: t.priority === k }))}
+          onPick={(val) => void p.onPatch({ priority: val as TaskPriority }, 'Priorità aggiornata')}>
+          priorità <PriorityBars priority={t.priority} /><b>{PRIO_LABEL[t.priority].toLowerCase()}</b>
+        </BandProp>
+        <BandProp label="Assegnato a" disabled={!canAct} editable={editing} tone={!t.assigned_to && open ? 'warning' : undefined}
+          options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Nessuno</Box>, selected: !t.assigned_to }, ...users.map((u) => ({ value: String(u.id), label: u.label, selected: t.assigned_to === u.id }))]}
+          onPick={(val) => void p.onPatch({ assigned_to: val ? Number(val) : null }, 'Assegnatario aggiornato')}>
+          {t.assigned_to_name ? <>assegnato a <b>{t.assigned_to_name}</b></> : <b>da assegnare</b>}
+        </BandProp>
+        {!t.assigned_to && canAct && open && p.meId != null && !editing ? (
+          <ButtonBase onClick={() => void p.onPatch({ assigned_to: p.meId }, 'Assegnato a te')} sx={{ height: 26, px: 1.1, borderRadius: '6px', fontSize: 12, fontWeight: 600, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', '&:hover': { bgcolor: 'rgb(255 255 255 / .2)' }, '&.Mui-focusVisible': { boxShadow: '0 0 0 2px rgb(255 255 255 / .6)' } }}>Assegna a me</ButtonBase>
+        ) : null}
+        {v.due_date || editing ? (
+          <BandProp label="Scadenza" editable={editing} dirty={isDirty('due_date')} tone={!editing && late ? 'error' : !editing && soon ? 'warning' : undefined}
+            panel={editing ? (close) => (
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <InputBase type="date" autoFocus value={draft.due_date} onChange={(e) => set('due_date')(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': 'Scadenza' }}
+                  sx={{ height: 32, px: 1, fontSize: 13, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
+                {draft.due_date ? <Button size="small" onClick={() => { set('due_date')(''); close() }}>Togli</Button> : null}
+              </Box>
+            ) : undefined}>
+            {!v.due_date ? <b>senza scadenza</b> : !editing && late ? <>scaduto il <b>{ddmmyyyy(v.due_date)}</b> · da {-left!} {left === -1 ? 'giorno' : 'giorni'}</> : <>scade il <b>{ddmmyyyy(v.due_date)}</b></>}
+          </BandProp>
+        ) : null}
+        <BandProp label="Area" disabled>area <b>{t.area_label}</b></BandProp>
         <BandStat n={p.comments.length} one=" commento" many=" commenti" onClick={() => scrollTo('att')} />
         <BandStat n={files.length} one=" allegato" many=" allegati" onClick={() => scrollTo('file')} />
       </>}
@@ -298,11 +364,11 @@ export default function AreaTaskDetailCard(p: Props) {
               {p.commentsLoading || events === null ? <RecordLoader /> : shownItems.length ? (
                 <Box sx={{ display: 'grid', gap: 1.5 }}>
                   {shownItems.map((it) => it.kind === 'cm' ? (
-                    <Box key={`c${it.c.id}`} sx={{ display: 'grid', gridTemplateColumns: '24px 1fr', gap: 1, alignItems: 'start' }}>
-                      <Avatar sx={{ width: 24, height: 24, fontSize: 9, fontWeight: 700, bgcolor: 'archie.field', color: 'primary.main' }}>{personInitials(it.c.author_name)}</Avatar>
-                      <Box sx={{ bgcolor: 'archie.surface2', border: '1px solid', borderColor: 'divider', borderRadius: '4px 10px 10px 10px', px: 1.25, py: 1, minWidth: 0 }}>
+                    <Box key={`c${it.c.id}`} sx={{ display: 'grid', gridTemplateColumns: mineOf(it.c) ? '1fr 24px' : '24px 1fr', gap: 1, alignItems: 'start', maxWidth: { sm: '85%' }, justifySelf: mineOf(it.c) ? 'end' : 'start', width: '100%' }}>
+                      <Avatar sx={{ width: 24, height: 24, fontSize: 9, fontWeight: 700, order: mineOf(it.c) ? 2 : 0, ...(mineOf(it.c) ? { bgcolor: 'primary.main', color: 'primary.contrastText' } : { bgcolor: 'archie.field', color: 'primary.main' }) }}>{personInitials(it.c.author_name)}</Avatar>
+                      <Box sx={{ bgcolor: mineOf(it.c) ? 'archie.field' : 'archie.surface2', border: '1px solid', borderColor: 'divider', borderRadius: mineOf(it.c) ? '10px 4px 10px 10px' : '4px 10px 10px 10px', px: 1.25, py: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 0.25 }}>
-                          <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{it.c.author_name}</Typography>
+                          <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{mineOf(it.c) ? 'Tu' : it.c.author_name}</Typography>
                           <Typography sx={{ ml: 'auto', fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}>{fmtTaskDateTime(it.c.created_at)}</Typography>
                         </Box>
                         <Typography sx={{ fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{it.c.body}</Typography>
@@ -334,32 +400,9 @@ export default function AreaTaskDetailCard(p: Props) {
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Task" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection icon="info" title="Dettagli">
-            <RecordGrid>
-              {editing ? <RecordField editing label="Titolo" value={draft.title} onChange={set('title')} dirty={isDirty('title')} wide /> : null}
-              <QuickPick label="Stato" disabled={!canAct} value={<><TaskStatusBadge status={t.status} />{t.status === 'in_attesa' && t.waiting_reason_label ? <Box component="span" sx={{ ml: 0.75, fontSize: 12, color: 'text.secondary' }}>{t.waiting_reason_label}</Box> : null}</>}
-                options={[
-                  ...STATUS_ORDER.filter((s) => s !== 'in_attesa').map((s) => ({ value: s, label: <TaskStatusBadge status={s} />, selected: t.status === s })),
-                  // «In attesa» si sceglie insieme al motivo, come nelle Issue.
-                  ...Object.entries(WAITING_REASON_META).map(([k, m]) => ({ value: `waiting:${k}`, label: <><TaskStatusBadge status="in_attesa" /><Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{m.label}</Box></>, selected: t.status === 'in_attesa' && t.waiting_reason === k })),
-                ]}
-                onPick={(val) => void (val.startsWith('waiting:')
-                  ? p.onPatch({ status: 'in_attesa', waiting_reason: val.slice(8) }, `In attesa di ${WAITING_REASON_META[val.slice(8)]?.label ?? ''}`)
-                  : p.onPatch({ status: val as TaskStatus }, `Stato: ${STATUS_META[val as TaskStatus].label}`))} />
-              <QuickPick label="Priorità" disabled={!canAct} value={<IssuePriorityMark priority={t.priority} />}
-                options={(['critical', 'high', 'medium', 'low'] as TaskPriority[]).map((k) => ({ value: k, label: <IssuePriorityMark priority={k} />, selected: t.priority === k }))}
-                onPick={(val) => void p.onPatch({ priority: val as TaskPriority }, 'Priorità aggiornata')} />
-              <QuickPick label="Assegnato a" wide disabled={!canAct} value={assignee}
-                options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Nessuno</Box>, selected: !t.assigned_to }, ...users.map((u) => ({ value: String(u.id), label: u.label, selected: t.assigned_to === u.id }))]}
-                onPick={(val) => void p.onPatch({ assigned_to: val ? Number(val) : null }, 'Assegnatario aggiornato')}
-                after={!t.assigned_to && canAct && open && p.meId != null ? <Button size="small" onClick={() => void p.onPatch({ assigned_to: p.meId }, 'Assegnato a te')} sx={{ minWidth: 0, px: 0.5 }}>Assegna a me</Button> : null} />
-              <RecordField editing={editing} type="date" label="Scadenza" value={v.due_date} onChange={set('due_date')} dirty={isDirty('due_date')} show={(x) => ddmmyyyy(x)} />
-              <RecordValue label="Area">{t.area_label}</RecordValue>
-              <RecordValue label="Creato" wide>{ddmmyyyy(t.created_at)}{t.created_by_name ? ` · ${t.created_by_name}` : ''}</RecordValue>
-            </RecordGrid>
+          <RecordSection icon="clock" title="Tempo" tone={late ? 'error' : undefined} collapsible defaultOpen={false} toggleLabel="le tappe" peek={<TaskTimeline task={t} />}>
+            <TaskMilestones task={t} events={events} />
           </RecordSection>
-
-          <RecordSection icon="clock" title="Tempo" tone={isOpenTask(t) && t.due_date && daysTo(t.due_date) < 0 ? 'error' : undefined}><TaskTimeline task={t} /></RecordSection>
 
           {(open || issueTrashed) && p.canConvert ? (
             <ButtonBase onClick={p.onConvert} aria-label="Trasforma in issue: serve un intervento su un cliente" sx={{

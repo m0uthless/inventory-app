@@ -281,3 +281,35 @@ describe('motivo dell\'attesa', () => {
   })
 })
 
+
+describe('proprietà nella testata', () => {
+  it('niente card «Dettagli»: stato e priorità si cambiano dalla testata, le tappe dalla freccia di «Tempo»', async () => {
+    apiPatch.mockResolvedValue({ data: { ...baseTask, priority: 'high' } })
+    setup()
+    expect(await screen.findByRole('button', { name: 'Stato: cambia' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Dettagli' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Priorità: cambia' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Alta/ }))
+    await waitFor(() => expect(apiPatch).toHaveBeenCalledWith('/area-tasks/7/', { priority: 'high' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mostra le tappe' }))
+    expect(await screen.findByRole('button', { name: 'Nascondi le tappe' })).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Tappe' })).getByText('Creato')).toBeInTheDocument()
+    // L'area non si cambia.
+    expect(screen.queryByRole('button', { name: 'Area: cambia' })).not.toBeInTheDocument()
+  })
+
+  it('in «Modifica» titolo e scadenza si cambiano dalla testata, con «In modifica»', async () => {
+    apiPatch.mockResolvedValue({ data: { ...baseTask, title: 'Ordine toner nero', due_date: '2026-11-30' } })
+    setup()
+    fireEvent.click(await menu('Modifica'))
+    expect(screen.getByText('In modifica')).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Titolo' }), { target: { value: 'Ordine toner nero' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Scadenza: cambia' }))
+    const due = await screen.findByLabelText('Scadenza')
+    fireEvent.change(due, { target: { value: '2026-11-30' } })
+    fireEvent.keyDown(due, { key: 'Enter' })
+    await waitFor(() => expect(screen.queryByLabelText('Scadenza')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(apiPatch).toHaveBeenCalledWith('/area-tasks/7/', { title: 'Ordine toner nero', due_date: '2026-11-30' }))
+  })
+})
