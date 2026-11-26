@@ -106,7 +106,7 @@ export default function EventDetailCard(p: Props) {
           </Box>
 
           {np ? null : (
-            <RecordSection title="Rapportino firmato">
+            <RecordSection icon="file" title="Rapportino firmato">
               {e.pdf_url ? (
                 <>
                   <Box sx={{ position: 'relative', height: 280, borderRadius: '8px', overflow: 'hidden', border: '1px solid', borderColor: 'divider', bgcolor: 'archie.surface2' }}>
@@ -140,7 +140,7 @@ export default function EventDetailCard(p: Props) {
           )}
 
           {bad && p.canAddIssue ? (
-            <RecordSection title="Seguito">
+            <RecordSection icon="arrowR" title="Seguito">
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: '10px 12px', border: '1px solid', borderColor: 'warning.main', bgcolor: 'warning.light', borderRadius: '8px' }}>
                 <Box sx={{ color: 'warning.main', display: 'inline-flex' }}><CampoIcon name="alert" size={16} /></Box>
                 <Typography sx={{ flex: 1, minWidth: 0, fontSize: 13 }}><b>Il ripasso va seguito.</b> Apri una issue collegata all'inventario per non perderlo.</Typography>
@@ -151,7 +151,7 @@ export default function EventDetailCard(p: Props) {
         </Box>
 
         <Box component="aside" aria-label="Intervento" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Intervento">
+          <RecordSection icon="wrench" title="Intervento">
             <RecordGrid>
               <RecordValue label="Data">{dIt(e.performed_at)}</RecordValue>
               <RecordValue label="Esito">{LABEL[r]}</RecordValue>

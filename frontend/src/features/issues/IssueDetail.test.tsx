@@ -44,6 +44,32 @@ const show = (over: Partial<IssueRow> = {}, users = USERS) => {
 describe('IssueDetail', () => {
   beforeEach(() => { Object.values(api).forEach((f) => f.mockReset()); api.get.mockResolvedValue({ data: [] }) })
 
+  it('niente card «Dettagli»: le proprietà stanno nella testata; «Tempo» apre le tappe', () => {
+    show()
+    expect(screen.queryByRole('heading', { name: 'Dettagli' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stato: cambia' })).toBeInTheDocument()
+    const toggle = screen.getByRole('button', { name: 'Mostra le tappe' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Nascondi le tappe' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('list', { name: 'Tappe' })).toHaveTextContent('Aperta')
+  })
+
+  it('in modifica il titolo e la scadenza si cambiano dalla testata, con «In modifica» accanto', async () => {
+    const { onPatch } = show()
+    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Modifica' }))
+    expect(screen.getByText('In modifica')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Titolo'), { target: { value: 'Worklist ferma sulla CT 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Scadenza: cambia' }))
+    fireEvent.change(screen.getByLabelText('Scadenza'), { target: { value: '2026-11-30' } })
+    fireEvent.keyDown(screen.getByLabelText('Scadenza'), { key: 'Enter' })
+    await waitFor(() => expect(screen.queryByLabelText('Scadenza')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Scadenza: cambia' })).toHaveTextContent('30/11')
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(onPatch).toHaveBeenCalledWith({ title: 'Worklist ferma sulla CT 2', due_date: '2026-11-30' }, 'Issue aggiornata'))
+  })
+
   it('«Segna come risolta» e «Assegna a me» salvano subito', async () => {
     const { onPatch } = show()
     fireEvent.click(await screen.findByRole('button', { name: 'Segna come risolta' }))
@@ -98,7 +124,9 @@ describe('IssueDetail', () => {
 
   it('in sola lettura l\'area non si cambia', async () => {
     show({ area: 4, area_label: 'Radiologia', can_edit: false })
-    expect(await screen.findByRole('button', { name: 'Area: cambia' })).toBeDisabled()
+    // Sola lettura: l'area resta un'etichetta nella testata, non un pulsante.
+    expect(await screen.findByText('Radiologia')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Area: cambia' })).not.toBeInTheDocument()
   })
 
   it('«Assegna a me» non compare a chi non è assegnabile', async () => {

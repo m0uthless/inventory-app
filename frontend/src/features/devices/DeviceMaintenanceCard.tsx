@@ -23,7 +23,7 @@ export default function DeviceMaintenanceCard({ deviceId, onLeave }: { deviceId:
   const go = (to: string) => { if (onLeave && onLeave()) return; navigate(to) }
 
   return (
-    <RecordSection title={<>Manutenzione<SectionCount n={members?.length ?? 0} /></>}>
+    <RecordSection icon="wrench" title={<>Manutenzione<SectionCount n={members?.length ?? 0} /></>}>
       {!members || !todo ? <RecordLoader /> : !members.length ? <RecordEmpty>Nessun piano di manutenzione.</RecordEmpty> : (
         <RecordRows>
           {members.map((m) => {

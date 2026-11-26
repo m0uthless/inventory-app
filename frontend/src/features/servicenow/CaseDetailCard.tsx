@@ -34,6 +34,7 @@ export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, po
 
   return (
     <RecordModal open onClose={onClose} ariaLabel={`Caso ${c.number}`} compact
+      watermark={c.number || undefined}
       title={c.account}
       status={deleted ? <BandChip>Nel cestino</BandChip> : undefined}
       subtitle={<><Box component="span" sx={{ ...mono, fontSize: 12 }}>{c.number}</Box>{[c.case_type_label, c.category_label, opened ? `aperto il ${opened}` : null].filter(Boolean).map((x) => ` · ${x}`).join('')}</>}
@@ -56,11 +57,11 @@ export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, po
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Descrizione">
+          <RecordSection icon="file" title="Descrizione">
             <Typography sx={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: c.short_description ? 'text.primary' : 'text.secondary' }}>{c.short_description || 'Nessuna descrizione.'}</Typography>
           </RecordSection>
           {c.screenshot_url ? (
-            <RecordSection title="Screenshot" end={<Link href={c.screenshot_url} target="_blank" rel="noopener" underline="hover" sx={{ fontSize: 12.5, fontWeight: 550 }}>Apri a tutto schermo</Link>}>
+            <RecordSection icon="image" title="Screenshot" end={<Link href={c.screenshot_url} target="_blank" rel="noopener" underline="hover" sx={{ fontSize: 12.5, fontWeight: 550 }}>Apri a tutto schermo</Link>}>
               <Box component="a" href={c.screenshot_url} target="_blank" rel="noopener" aria-label="Apri lo screenshot a tutto schermo" sx={{ display: 'block', cursor: 'zoom-in' }}>
                 <Box component="img" src={c.screenshot_url} alt={`Screenshot ${c.number}`} sx={{ display: 'block', width: '100%', maxHeight: 520, objectFit: 'contain', objectPosition: 'top left', borderRadius: '8px', border: '1px solid', borderColor: 'divider', bgcolor: 'archie.surface2' }} />
               </Box>
@@ -69,7 +70,7 @@ export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, po
         </Box>
 
         <Box component="aside" aria-label="Dati del caso" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Dati">
+          <RecordSection icon="info" title="Dati">
             <RecordGrid>
               <RecordValue label="Numero" mono>{c.number}</RecordValue>
               <RecordValue label="Type">{c.case_type_label || null}</RecordValue>

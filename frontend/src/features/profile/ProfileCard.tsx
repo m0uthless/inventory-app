@@ -67,7 +67,7 @@ function DatiRail({ me, form, editing }: { me: Me; form: DatiForm; editing: bool
   }, [custQ, editing])
   const custDirty = (v.cust?.id ?? null) !== (me.profile?.preferred_customer ?? null)
   return (
-    <RecordSection title="Dati personali">
+    <RecordSection icon="user" title="Dati personali">
       <RecordGrid>
         <RecordField editing={editing} label="Nome" value={v.first} onChange={(x) => set('first', x)} dirty={v.first !== (me.first_name || '')} />
         <RecordField editing={editing} label="Cognome" value={v.last} onChange={(x) => set('last', x)} dirty={v.last !== (me.last_name || '')} />
@@ -251,7 +251,7 @@ function PermessiTab({ me }: { me: Me }) {
 // ── Gruppi (colonna laterale) ───────────────────────────────────────────
 function GruppiBlock({ me }: { me: Me }) {
   return (
-    <RecordSection title="Gruppi">
+    <RecordSection icon="users" title="Gruppi">
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
           {me.is_superuser ? <Box component="span" sx={{ ...tag, bgcolor: (t) => t.palette.archie.tints.sand.bg, color: (t) => t.palette.archie.tints.sand.ink }}>Superuser · accesso completo</Box> : null}
           {(me.groups ?? []).map((g) => <Box key={g} component="span" sx={{ ...tag, borderRadius: '11px', border: '1px solid', borderColor: 'divider', fontWeight: 550 }}>{g}</Box>)}
@@ -345,10 +345,10 @@ export default function ProfileCard({ onClose }: { onClose: () => void }) {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Aspetto"><AspettoTab me={me} onSaved={refreshMe} /></RecordSection>
-          <RecordSection title="Sicurezza"><SicurezzaTab /></RecordSection>
-          <RecordSection title="Cosa puoi fare"><PermessiTab me={me} /></RecordSection>
-          <RecordSection title="Attività recente"><AttivitaTab me={me} onOpenAudit={openAudit} /></RecordSection>
+          <RecordSection icon="sun" title="Aspetto"><AspettoTab me={me} onSaved={refreshMe} /></RecordSection>
+          <RecordSection icon="lock" tone="safe" title="Sicurezza"><SicurezzaTab /></RecordSection>
+          <RecordSection icon="key" title="Cosa puoi fare"><PermessiTab me={me} /></RecordSection>
+          <RecordSection icon="history" title="Attività recente"><AttivitaTab me={me} onOpenAudit={openAudit} /></RecordSection>
         </Box>
         <Box component="aside" aria-label="Dati personali" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
           <DatiRail key={me.id} me={me} form={form} editing={editing} />

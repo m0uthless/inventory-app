@@ -87,6 +87,7 @@ export default function AuditDetailCard(p: Props) {
 
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Evento ${e.id}`} compact
+      watermark={`#${e.id}`}
       title={objectTitle(e)}
       status={<AuditActionBadge action={e.action} onDark />}
       subtitle={<>{entityLabel(e)} · {whenLabel(e.created_at)} · {a.kind === 'user' ? <>da <b>{a.name}</b></> : a.kind === 'system' ? 'operazione automatica' : <>nome utente tentato <b>«{failedUsername(e) || '?'}»</b></>}</>}
@@ -117,7 +118,7 @@ export default function AuditDetailCard(p: Props) {
           ) : null}
 
           {changes.length ? (
-            <RecordSection title={<>{e.action === 'create' ? 'Valori iniziali' : 'Cosa è cambiato'}<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{changes.length} {changes.length === 1 ? 'campo' : 'campi'}</Box></>}>
+            <RecordSection icon="activity" title={<>{e.action === 'create' ? 'Valori iniziali' : 'Cosa è cambiato'}<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{changes.length} {changes.length === 1 ? 'campo' : 'campi'}</Box></>}>
               <Box component="table" sx={{
                 width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 12.5,
                 '& th, & td': { textAlign: 'left', p: '7px 8px', borderBottom: '1px solid', borderColor: 'divider', verticalAlign: 'top', overflowWrap: 'anywhere', whiteSpace: 'normal' },
@@ -147,7 +148,7 @@ export default function AuditDetailCard(p: Props) {
 
           {hasObject ? (
             <Box id="aud-his" sx={{ scrollMarginTop: 16 }}>
-              <RecordSection title={<>Storico dell'oggetto<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{history?.length ?? ''}</Box></>}>
+              <RecordSection icon="history" title={<>Storico dell'oggetto<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{history?.length ?? ''}</Box></>}>
                 {!history ? <RecordLoader /> : !history.length ? <RecordEmpty>Nessun altro evento per questo oggetto.</RecordEmpty> : (
                   <Box sx={{ display: 'grid', gap: 0.25 }}>
                     {history.map((h) => {
@@ -176,7 +177,7 @@ export default function AuditDetailCard(p: Props) {
         </Box>
 
         <Box component="aside" aria-label="Chi e da dove" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Chi e da dove">
+          <RecordSection icon="user" title="Chi e da dove">
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, mb: 1.5 }}>
               <ActorAvatar ev={e} size={32} />
               <Box sx={{ display: 'grid', lineHeight: 1.3, minWidth: 0 }}>
@@ -191,7 +192,7 @@ export default function AuditDetailCard(p: Props) {
               {browser ? <RecordValue label="Browser" wide>{browser}</RecordValue> : null}
             </RecordGrid>
           </RecordSection>
-          <RecordSection title="Dettagli tecnici" end={<Button size="small" onClick={() => setTech((x) => !x)}>{tech ? 'Nascondi' : 'Mostra'}</Button>}>
+          <RecordSection icon="info" title="Dettagli tecnici" end={<Button size="small" onClick={() => setTech((x) => !x)}>{tech ? 'Nascondi' : 'Mostra'}</Button>}>
             {tech ? (
               <RecordGrid>
                 {e.method || e.path ? <RecordValue label="Richiesta" wide mono>{[e.method, e.path].filter(Boolean).join(' ')}</RecordValue> : null}

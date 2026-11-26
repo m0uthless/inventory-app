@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { Box, ButtonBase, InputBase, Menu, MenuItem, TextField, Typography } from '@mui/material'
+import { Box, ButtonBase, IconButton, InputBase, Menu, MenuItem, Popover, TextField, Tooltip, Typography } from '@mui/material'
+import { copyToClipboard } from '@shared/utils/clipboard'
 import { CampoIcon } from './CampoIcon'
 
 /*
@@ -95,13 +96,37 @@ export function RecordLoader() {
   return <Box aria-busy="true" sx={{ minHeight: 48 }} />
 }
 
-/** Un dato letto come testo (finestre in lettura): etichetta sopra, valore sotto, senza riquadro. */
-export function RecordValue({ label, children, wide, mono }: { label: string; children?: React.ReactNode; wide?: boolean; mono?: boolean }) {
-  const empty = children == null || children === '' || children === false
+/** «Copia» di un valore: compare al passaggio sulla riga (sempre visibile sugli schermi touch), poi conferma con la spunta. */
+function CopyValue({ text, label }: { text: string; label: string }) {
+  const [done, setDone] = React.useState(false)
+  React.useEffect(() => { if (!done) return; const t = window.setTimeout(() => setDone(false), 1400); return () => window.clearTimeout(t) }, [done])
   return (
-    <Box sx={{ display: 'grid', gap: '3px', minWidth: 0, gridColumn: wide ? '1 / -1' : undefined }}>
-      <Typography component="span" sx={labelSx}>{label}</Typography>
-      <Box component="span" sx={{ fontSize: mono ? 12.5 : 13, minHeight: 19, overflowWrap: 'anywhere', ...(mono ? recordMono : {}), color: empty ? 'text.disabled' : 'text.primary' }}>{empty ? '—' : children}</Box>
+    <Tooltip title={done ? 'Copiato' : 'Copia'}>
+      <IconButton className="rec-copy" size="small" aria-label={`Copia ${label.toLowerCase()}`} onClick={() => { void copyToClipboard(text).then(() => setDone(true)) }}
+        sx={{ width: 24, height: 24, alignSelf: 'center', color: done ? 'primary.main' : 'text.disabled', opacity: done ? 1 : 0, transition: 'opacity .12s', '&:hover': { color: 'primary.main' }, '&.Mui-focusVisible': { opacity: 1 }, '@media (hover: none)': { opacity: 1 } }}>
+        <CampoIcon name={done ? 'check' : 'copy'} size={14} />
+      </IconButton>
+    </Tooltip>
+  )
+}
+
+/**
+ * Un dato letto come testo (finestre in lettura, variante «Righe» di design-previews/card-tipi.html):
+ * etichetta a sinistra, valore, e «copia» al passaggio per i valori a spaziatura fissa (codici, IP, telefoni)
+ * o con `copy`. Occupa sempre tutta la riga della griglia; le righe sono separate da una linea.
+ */
+export function RecordValue({ label, children, mono, copy }: { label: string; children?: React.ReactNode; wide?: boolean; mono?: boolean; copy?: string }) {
+  const empty = children == null || children === '' || children === false
+  const text = empty ? undefined : copy ?? (mono && (typeof children === 'string' || typeof children === 'number') ? String(children) : undefined)
+  return (
+    <Box className="rec-value" sx={{
+      gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: { xs: '96px minmax(0,1fr) 24px', sm: '112px minmax(0,1fr) 24px' }, columnGap: 1.25, alignItems: 'baseline', minWidth: 0, py: '7px',
+      '.rec-value + &': { borderTop: '1px solid', borderColor: 'divider' }, '&:first-child': { pt: 0 }, '&:last-child': { pb: 0 },
+      '&:hover .rec-copy': { opacity: 1 },
+    }}>
+      <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' }}>{label}</Typography>
+      <Box component="span" sx={{ fontSize: mono ? 12.5 : 13, minHeight: 19, minWidth: 0, overflowWrap: 'anywhere', ...(mono ? recordMono : {}), color: empty ? 'text.disabled' : 'text.primary' }}>{empty ? '—' : children}</Box>
+      {text ? <CopyValue text={text} label={label} /> : <span />}
     </Box>
   )
 }
@@ -151,14 +176,70 @@ export function RecordField({ editing, label, value, onChange, dirty, wide, mono
   )
 }
 
-/** Griglia a due colonne dei dati della colonna laterale. */
+/** Griglia dei dati della colonna laterale: due colonne per i campi in modifica, righe in lettura. */
 export function RecordGrid({ children }: { children: React.ReactNode }) {
-  return <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '12px 16px' }}>{children}</Box>
+  // In lettura i valori sono righe a tutta larghezza separate da una linea: niente spazio fra una riga e l'altra.
+  return <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '12px 16px', '&:not(:has(input, textarea, [role="combobox"]))': { rowGap: 0 } }}>{children}</Box>
 }
 
 /** Etichetta «In modifica» sulla testata. */
 export function BandEditing() {
   return <Box component="span" sx={{ fontSize: 11.5, fontWeight: 650, px: 1, py: '2px', borderRadius: '5px', bgcolor: '#e0a43a', color: '#2b1d00' }}>In modifica</Box>
+}
+
+/**
+ * Proprietà nella testata (finestra della issue): si legge come etichetta e, se si può cambiare, apre un menu
+ * (`options`) o un piccolo riquadro (`panel`: data, testo). In modifica ha il bordo tratteggiato, cambiata il bordo pieno.
+ */
+export function BandProp({ label, children, options, onPick, panel, onClick, editable, dirty, tone, disabled }: {
+  /** Nome della proprietà: il pulsante si chiama «<label>: cambia». */
+  label: string
+  children: React.ReactNode
+  options?: { value: string; label: React.ReactNode; selected?: boolean }[]
+  onPick?: (v: string) => void
+  panel?: (close: () => void) => React.ReactNode
+  /** Azione semplice al clic (es. aprire il caso ServiceNow). */
+  onClick?: () => void
+  editable?: boolean
+  dirty?: boolean
+  tone?: 'error' | 'warning'
+  disabled?: boolean
+}) {
+  const [el, setEl] = React.useState<HTMLElement | null>(null)
+  const active = !disabled && Boolean(options || panel || onClick)
+  const sx = {
+    display: 'inline-flex', alignItems: 'center', gap: 0.6, height: 26, px: 1.1, borderRadius: '6px', fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap',
+    border: '1px solid', borderStyle: editable && !dirty ? 'dashed' : 'solid',
+    borderColor: dirty ? '#fff' : editable ? 'rgb(255 255 255 / .45)' : 'transparent',
+    bgcolor: dirty ? 'rgb(255 255 255 / .2)' : tone === 'error' ? 'rgb(214 64 52 / .8)' : tone === 'warning' ? 'rgb(224 164 58 / .3)' : 'rgb(255 255 255 / .1)',
+    color: tone === 'error' ? '#ffe7e3' : tone === 'warning' ? '#fde9c4' : '#d7e9e3',
+    '& b': { color: '#fff', fontWeight: 600 },
+  } as const
+  if (!active) return <Box component="span" sx={sx}>{children}</Box>
+  const close = () => setEl(null)
+  return (
+    <>
+      <ButtonBase aria-haspopup={onClick ? undefined : options ? 'menu' : 'dialog'} aria-label={onClick ? undefined : `${label}: cambia`}
+        onClick={(e) => (onClick ? onClick() : setEl(e.currentTarget))}
+        sx={{ ...sx, '&:hover': { bgcolor: tone === 'error' ? 'rgb(214 64 52 / .92)' : 'rgb(255 255 255 / .18)' }, '&:hover .bp-car': { opacity: 0.85 }, '&.Mui-focusVisible': { boxShadow: '0 0 0 2px rgb(255 255 255 / .6)' } }}>
+        {children}
+        {onClick ? null : <Box component="span" className="bp-car" sx={{ display: 'inline-flex', mr: -0.4, opacity: editable || el ? 0.85 : 0, transition: 'opacity .15s' }}><CampoIcon name="chevD" size={12} /></Box>}
+        {dirty ? <Box component="span" aria-label="cambiata" sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#ffd27a' }} /> : null}
+      </ButtonBase>
+      {options ? (
+        <Menu anchorEl={el} open={Boolean(el)} onClose={close}>
+          {options.map((o) => (
+            <MenuItem key={o.value} selected={o.selected} onClick={() => { close(); onPick?.(o.value) }} sx={{ fontSize: 13, gap: 1 }}>{o.label}</MenuItem>
+          ))}
+        </Menu>
+      ) : panel ? (
+        <Popover open={Boolean(el)} anchorEl={el} onClose={close} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }} slotProps={{ paper: { sx: { mt: 0.75, p: 1.25, minWidth: 240 } } }}>
+          <Typography sx={{ ...labelSx, mb: 0.75 }}>{label}</Typography>
+          {panel(close)}
+        </Popover>
+      ) : null}
+    </>
+  )
 }
 
 /** Valore che si cambia sul posto da un piccolo menu (stato, priorità, assegnatario), senza passare da «Modifica». */

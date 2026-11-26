@@ -97,7 +97,7 @@ function PfWindow({ req, areaLabel, areaId, areaPeople, cells, cal, canDecide, c
             </Box>
           ) : null}
 
-          <RecordSection title={`Presenti in ${areaLabel} in quei giorni`}>
+          <RecordSection icon="users" title={`Presenti in ${areaLabel} in quei giorni`}>
             <Box sx={miniSx}>
               {cov.map((c) => (
                 <span key={c.d} className={c.off ? 'is-off' : `cov-${c.level}`} title={c.off ? cal.holiday(c.d) ?? 'Non lavorativo' : `${ddmm(c.d)} · ${c.present}/${total} presenti`}>
@@ -108,11 +108,11 @@ function PfWindow({ req, areaLabel, areaId, areaPeople, cells, cal, canDecide, c
             <Typography sx={{ mt: 1, fontSize: 12, color: 'text.secondary' }}>Su {total} persone dell'area, senza contare {first}.</Typography>
           </RecordSection>
 
-          {req.note ? <RecordSection title="Nota"><Typography sx={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{req.note}</Typography></RecordSection> : null}
+          {req.note ? <RecordSection icon="note" title="Nota"><Typography sx={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{req.note}</Typography></RecordSection> : null}
         </Box>
 
         <Box component="aside" aria-label="Richiesta" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Richiesta">
+          <RecordSection icon="file" title="Richiesta">
             <RecordGrid>
               <RecordValue label="Persona" wide><Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.875 }}><Ava name={req.userName} size={20} />{req.userName}</Box></RecordValue>
               <RecordValue label="Area">{areaLabel}</RecordValue>
@@ -123,7 +123,7 @@ function PfWindow({ req, areaLabel, areaId, areaPeople, cells, cal, canDecide, c
               <RecordValue label="Stato"><StatusBadge status={req.status} /></RecordValue>
             </RecordGrid>
           </RecordSection>
-          <RecordSection title="Attività">
+          <RecordSection icon="chat" title="Attività">
             <Box sx={{ display: 'grid', gap: 1, fontSize: 13, '& > div': { display: 'grid', gridTemplateColumns: '16px minmax(0,1fr) auto', gap: 1, alignItems: 'start' }, '& svg': { mt: '2px', color: 'text.secondary' }, '& time': { fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }, '& b': { fontWeight: 600 } }}>
               <div><CampoIcon name="plus" size={14} /><span><b>{req.userName}</b>: {REASON_LABEL[req.reason].toLowerCase()} {req.from === req.to ? `il ${ddmm(req.from)}` : `dal ${ddmm(req.from)} al ${ddmm(req.to)}`}</span><time>{when(req.createdAt)}</time></div>
               {req.status !== 'proposta' && req.validatedByName ? (

@@ -12,8 +12,8 @@ import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import {
-  BandChip, BandEditing, BandStat, CampoIcon, QuickPick, RecordEmpty, RecordField, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows,
-  RecordSection, RecordSelect, RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft,
+  BandEditing, BandProp, BandStat, CampoIcon, RecordEmpty, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows,
+  RecordSection, RecordSelect, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft,
 } from '../../ui/campo'
 import { inventoryDrawerPath } from '../../utils/entityPaths'
 import { useAuth } from '../../auth/AuthProvider'
@@ -119,6 +119,8 @@ function describeEvent(e: IssueEvent): React.ReactNode {
   })
 }
 const durText = (ms: number) => {
+  const m = Math.round(Math.abs(ms) / 6e4)
+  if (m < 60) return `${m} ${m === 1 ? 'minuto' : 'minuti'}`
   const h = Math.round(Math.abs(ms) / 36e5)
   const g = Math.floor(h / 24)
   return g >= 1 ? `${g} ${g === 1 ? 'giorno' : 'giorni'}` : `${h} ${h === 1 ? 'ora' : 'ore'}`
@@ -184,7 +186,73 @@ function OpenTimeline({ issue, events }: { issue: IssueRow; events?: IssueEvent[
   )
 }
 
-const ava = (name: string) => name.replace(/[^\p{L}\s]/gu, ' ').split(/\s+/).filter(Boolean).map((x) => x[0]).join('').slice(0, 2).toUpperCase()
+const PRIORITY_LEVEL: Record<string, number> = { low: 1, medium: 2, high: 3, critical: 4 }
+/** Tacche della priorità sulla testata (bianche su verde). */
+function PriorityBars({ priority }: { priority: string }) {
+  const n = PRIORITY_LEVEL[priority] ?? 0
+  return (
+    <Box component="span" aria-hidden sx={{ display: 'inline-flex', gap: '2px' }}>
+      {[1, 2, 3, 4].map((i) => <Box key={i} component="span" sx={{ width: 3, height: 10, borderRadius: '1px', bgcolor: i <= n ? '#fff' : 'rgb(255 255 255 / .3)' }} />)}
+    </Box>
+  )
+}
+
+type Milestone = { at: number; title: string; sub: string; tone?: 'error' | 'success' | 'now' }
+const pairOf = (v: unknown): [unknown, unknown] | null => {
+  if (!v) return null
+  if (Array.isArray(v)) return [v[0], v[1]]
+  const o = v as { from?: unknown; to?: unknown }
+  return [o.from, o.to]
+}
+
+/** Tappe della issue (apertura, presa in carico, scadenza, chiusura o oggi): si aprono dalla freccia di «Tempo». */
+function Milestones({ issue, events }: { issue: IssueRow; events?: IssueEvent[] | null }) {
+  const [now] = React.useState(() => Date.now())
+  const opened = new Date(issue.opened_at || issue.created_at).getTime()
+  const author = issue.created_by_full_name || issue.created_by_username
+  const items: Milestone[] = [{ at: opened, title: 'Aperta', sub: `${fmtIssueDateTime(issue.opened_at || issue.created_at)}${author ? ` · da ${author}` : ''}` }]
+  // Presa in carico: la prima modifica che la mette in lavorazione o le dà un assegnatario.
+  const take = [...(events ?? [])].filter((e) => e.action === 'update').sort((a, b) => a.created_at.localeCompare(b.created_at)).find((e) => {
+    const st = pairOf(e.changes?.status)
+    const as = pairOf(e.changes?.assigned_to)
+    return (st && st[1] === 'in_progress') || (as && as[1] != null && as[1] !== '')
+  })
+  if (take) {
+    const at = new Date(take.created_at).getTime()
+    items.push({ at, title: 'Presa in carico', sub: `${fmtIssueDateTime(take.created_at)} · dopo ${durText(at - opened)}${take.actor_username ? ` · ${take.actor_username}` : ''}` })
+  }
+  const isClosed = issue.status === 'resolved' || issue.status === 'closed'
+  const closedAt = issue.closed_at ? new Date(issue.closed_at).getTime() : null
+  if (issue.due_date) {
+    const due = new Date(`${issue.due_date}T18:00:00`).getTime()
+    const over = !isClosed && now > due
+    items.push({ at: due, title: over ? 'Scadenza superata' : 'Scadenza', tone: over ? 'error' : undefined,
+      sub: `${fmtIssueDate(issue.due_date)}${over ? ` · ${durText(now - due)} fa` : !isClosed && due > now ? ` · fra ${durText(due - now)}` : ''}` })
+  }
+  if (isClosed && closedAt != null) items.push({ at: closedAt, title: issue.status === 'closed' ? 'Chiusa' : 'Risolta', tone: 'success', sub: `${fmtIssueDateTime(issue.closed_at)} · dopo ${durText(closedAt - opened)}` })
+  else items.push({ at: now, title: 'Oggi', tone: 'now', sub: `aperta da ${durText(now - opened)}` })
+  items.sort((a, b) => a.at - b.at)
+  return (
+    <Box component="ol" aria-label="Tappe" sx={{ listStyle: 'none', m: 0, p: '16px 0 0', display: 'grid' }}>
+      {items.map((it, i) => (
+        <Box component="li" key={`${it.title}-${i}`} sx={{
+          position: 'relative', display: 'grid', gridTemplateColumns: '12px 1fr', gap: 1.25, pb: i < items.length - 1 ? 1.25 : 0,
+          '&::after': i < items.length - 1 ? { content: '""', position: 'absolute', left: 5, top: 16, bottom: 0, width: 2, borderRadius: 1, bgcolor: 'archie.borderStrong' } : undefined,
+        }}>
+          <Box component="span" sx={{
+            width: 12, height: 12, mt: '3px', borderRadius: '50%',
+            bgcolor: it.tone === 'now' ? 'background.paper' : it.tone === 'error' ? 'error.main' : it.tone === 'success' ? 'success.main' : 'primary.main',
+            border: it.tone === 'now' ? '2px solid' : 0, borderColor: 'text.secondary',
+          }} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: it.tone === 'error' ? 'error.main' : 'text.primary' }}>{it.title}</Typography>
+            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{it.sub}</Typography>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  )
+}
 
 type Draft = { title: string; description: string; due_date: string; category: string; servicenow_id: string; site: string }
 const toDraft = (i: IssueRow): Draft => ({
@@ -253,10 +321,6 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
   const soon = !closed && !resolved && due != null && !over && due - now < DAY * 1.5
   const customerLabel = issue.customer_name || issue.customer_placeholder || 'Cliente'
   const scrollTo = (id: string) => document.getElementById(`iss-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const chip = (txt: React.ReactNode, warn?: boolean) => (
-    <Box component="span" sx={{ height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 } }}>{txt}</Box>
-  )
   const bandLink = (label: React.ReactNode, onClick: () => void) => (
     <ButtonBase onClick={onClick} sx={{ font: 'inherit', color: '#fff', fontWeight: 600, verticalAlign: 'baseline', textDecoration: 'underline', textDecorationColor: 'rgb(255 255 255 / .4)', textUnderlineOffset: '3px', '&:hover': { textDecorationColor: '#fff' }, '&.Mui-focusVisible': { outline: '2px solid rgb(255 255 255 / .6)', borderRadius: '3px' } }}>{label}</ButtonBase>
   )
@@ -272,30 +336,77 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
     if (val.startsWith('waiting:')) void p.onPatch({ status: 'waiting', waiting_reason: val.slice(8) }, 'Stato aggiornato')
     else void p.onPatch({ status: val, waiting_reason: '' }, 'Stato aggiornato')
   }
-  const assignee = issue.assigned_to_full_name
-    ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Avatar sx={{ width: 20, height: 20, fontSize: 9, fontWeight: 700, bgcolor: 'archie.field', color: 'primary.main' }}>{ava(issue.assigned_to_full_name)}</Avatar>{issue.assigned_to_full_name}</Box>
-    : <Box component="span" sx={{ color: 'warning.main', fontWeight: 550 }}>Non assegnata</Box>
-
   const issueLink = `${window.location.origin}/issues${buildQuery({ open: issue.id })}`
 
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Issue ${issue.id}`} compact
-      title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>#{issue.id}</Box>{v.title.trim() || issue.title}</>}
-      status={<>
-        <BandChip>{STATUS_META[issue.status]?.label ?? issue.status_label}{issue.status === 'waiting' && issue.waiting_reason_label ? ` · ${issue.waiting_reason_label}` : ''}</BandChip>
-        {editing ? <BandEditing /> : null}
-      </>}
+      watermark={`#${issue.id}`}
+      title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>#{issue.id}</Box>{editing ? (
+        <InputBase value={draft.title} onChange={(e) => set('title')(e.target.value)} inputProps={{ 'aria-label': 'Titolo' }}
+          sx={{ flex: 1, minWidth: 200, height: 32, px: 1.25, fontSize: 17, fontWeight: 650, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', borderRadius: '6px',
+            border: '1px solid', borderStyle: isDirty('title') ? 'solid' : 'dashed', borderColor: isDirty('title') ? '#fff' : 'rgb(255 255 255 / .45)', '&.Mui-focused': { borderStyle: 'solid', borderColor: '#fff' } }} />
+      ) : issue.title}</>}
+      status={editing ? <BandEditing /> : null}
       subtitle={<>
         {issue.is_customer_placeholder ? customerLabel : bandLink(customerLabel, () => go(`/customers${buildQuery({ open: issue.customer })}`))}
         {issue.site_name ? <> · {issue.site ? bandLink(issue.site_name, () => go(`/sites${buildQuery({ open: issue.site })}`)) : issue.site_name}</> : null}
         {issue.inventory ? <> · {bandLink(issueInventoryLabel(issue), () => go(inventoryDrawerPath(issue.inventory!, { customer: issue.customer })))}</> : null}
-        {issue.servicenow_id ? <> · <Box component="span" sx={{ ...mono, fontSize: 12 }}>{issue.servicenow_id}</Box></> : null}
       </>}
       tags={<>
-        {issue.area_label ? chip(<>area <b>{issue.area_label}</b></>) : null}
-        {chip(<>priorità <b>{(PRIORITY_META[issue.priority]?.label ?? issue.priority).toLowerCase()}</b></>, issue.priority === 'critical')}
-        {chip(issue.assigned_to_full_name ? <>assegnata a <b>{issue.assigned_to_full_name}</b></> : 'non assegnata', !issue.assigned_to)}
-        {due != null && !closed && !resolved ? chip(over ? <>scaduta il <b>{fmtIssueDate(issue.due_date)}</b></> : <>scade il <b>{fmtIssueDate(issue.due_date)}</b></>, over || soon) : null}
+        {/* Le proprietà della issue stanno qui (niente card «Dettagli»): stato, priorità, assegnatario e area si cambiano
+            al volo con un clic; scadenza, categoria e ServiceNow da «Modifica», che rende tratteggiate tutte le proprietà. */}
+        <BandProp label="Stato" disabled={!canChange} editable={editing} options={statusOptions} onPick={pickStatus}>
+          <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', border: '1.5px solid currentColor', background: 'linear-gradient(90deg, currentColor 50%, transparent 50%)' }} />
+          <b>{STATUS_META[issue.status]?.label ?? issue.status_label}{issue.status === 'waiting' && issue.waiting_reason_label ? ` · ${issue.waiting_reason_label}` : ''}</b>
+        </BandProp>
+        <BandProp label="Priorità" disabled={!canChange} editable={editing}
+          options={['critical', 'high', 'medium', 'low'].map((k) => ({ value: k, label: <IssuePriorityMark priority={k} />, selected: issue.priority === k }))}
+          onPick={(val) => void p.onPatch({ priority: val }, 'Priorità aggiornata')}>
+          priorità <PriorityBars priority={issue.priority} /><b>{(PRIORITY_META[issue.priority]?.label ?? issue.priority).toLowerCase()}</b>
+        </BandProp>
+        <BandProp label="Assegnata a" disabled={!canChange} editable={editing} tone={issue.assigned_to ? undefined : 'warning'}
+          options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Nessuno</Box>, selected: !issue.assigned_to }, ...assigneeChoices(p.users, issue.area, issue.assigned_to, issue.assigned_to_full_name || issue.assigned_to_username).map((u) => ({ value: String(u.id), label: u.label, selected: issue.assigned_to === u.id }))]}
+          onPick={(val) => void p.onPatch({ assigned_to: val ? Number(val) : null }, 'Assegnatario aggiornato')}>
+          {issue.assigned_to ? <>assegnata a <b>{issue.assigned_to_full_name || issue.assigned_to_username}</b></> : <b>non assegnata</b>}
+        </BandProp>
+        {!issue.assigned_to && canChange && canSelfAssign(p.users, p.meId, issue.area) ? (
+          <ButtonBase onClick={() => void p.onPatch({ assigned_to: p.meId! }, 'Assegnata a te')} sx={{ height: 26, px: 1.1, borderRadius: '6px', fontSize: 12, fontWeight: 600, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', '&:hover': { bgcolor: 'rgb(255 255 255 / .2)' }, '&.Mui-focusVisible': { boxShadow: '0 0 0 2px rgb(255 255 255 / .6)' } }}>Assegna a me</ButtonBase>
+        ) : null}
+        {v.due_date || editing ? (
+          <BandProp label="Scadenza" editable={editing} dirty={isDirty('due_date')} tone={!editing && over ? 'error' : !editing && soon ? 'warning' : undefined}
+            panel={editing ? (close) => (
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <InputBase type="date" autoFocus value={draft.due_date} onChange={(e) => set('due_date')(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': 'Scadenza' }}
+                  sx={{ height: 32, px: 1, fontSize: 13, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
+                {draft.due_date ? <Button size="small" onClick={() => { set('due_date')(''); close() }}>Togli</Button> : null}
+              </Box>
+            ) : undefined}>
+            {!v.due_date ? <b>senza scadenza</b> : !editing && over ? <>scaduta il <b>{fmtIssueDate(v.due_date)}</b> · da {durText(now - due!)}</> : <>scade il <b>{fmtIssueDate(v.due_date)}</b></>}
+          </BandProp>
+        ) : null}
+        <BandProp label="Area" disabled={!canChange} editable={editing}
+          options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Nessuna area</Box>, selected: !issue.area },
+            ...(p.areas ?? []).map((a) => ({ value: String(a.id), label: a.label, selected: issue.area === a.id }))]}
+          onPick={(val) => pickArea(val ? Number(val) : null)}>
+          {issue.area_label ? <>area <b>{issue.area_label}</b></> : <b>nessuna area</b>}
+        </BandProp>
+        {v.category || editing ? (
+          <BandProp label="Categoria" editable={editing} dirty={isDirty('category')}
+            options={editing ? [{ value: '', label: 'Nessuna', selected: !draft.category }, ...p.categories.map((c) => ({ value: String(c.id), label: c.label, selected: draft.category === String(c.id) }))] : undefined}
+            onPick={set('category')}>
+            {v.category ? <>categoria <b>{editing ? p.categories.find((c) => String(c.id) === draft.category)?.label ?? issue.category_label : issue.category_label}</b></> : <b>senza categoria</b>}
+          </BandProp>
+        ) : null}
+        {v.servicenow_id || editing ? (
+          <BandProp label="ServiceNow" editable={editing} dirty={isDirty('servicenow_id')}
+            onClick={!editing && v.servicenow_id ? () => p.onOpenServiceNow(v.servicenow_id) : undefined}
+            panel={editing ? (close) => (
+              <InputBase autoFocus value={draft.servicenow_id} placeholder="CS0000000" onChange={(e) => set('servicenow_id')(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': 'Caso ServiceNow' }}
+                sx={{ width: '100%', height: 32, px: 1, fontSize: 13, ...mono, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
+            ) : undefined}>
+            ServiceNow <Box component="b" sx={{ ...mono, textDecoration: editing ? 'none' : 'underline', textDecorationColor: 'rgb(255 255 255 / .35)', textUnderlineOffset: '3px' }}>{v.servicenow_id || '—'}</Box>
+          </BandProp>
+        ) : null}
         <BandStat n={p.comments.length} one=" commento" many=" commenti" onClick={() => scrollTo('att')} />
         {attCount ? <BandStat n={attCount} one=" allegato" many=" allegati" onClick={() => scrollTo('all')} /> : null}
       </>}
@@ -320,19 +431,19 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
           {otherArea ? <Typography role="note" sx={{ fontSize: 12.5, p: '8px 10px', borderRadius: '8px', bgcolor: 'info.light', color: 'info.main' }}>Issue dell'area {issue.area_label}: puoi solo consultarla.</Typography> : null}
           <NextStepCard wiki={wiki} canEdit={canChange} />
-          <RecordSection title="Descrizione">
+          <RecordSection title="Descrizione" icon="file" headed>
             {editing ? <RecordNotes value={draft.description} onChange={set('description')} dirty={isDirty('description')} placeholder="Cosa succede, da quando, cosa è già stato provato" ariaLabel="Descrizione" />
               : <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap', color: issue.description ? 'text.primary' : 'text.disabled' }}>{issue.description || 'Nessuna descrizione.'}</Typography>}
           </RecordSection>
           <Box id="iss-all" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection title={<>Allegati{attCount ? <Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{attCount}</Box> : null}</>}>
+            <RecordSection icon="folder" headed title={<>Allegati{attCount ? <Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{attCount}</Box> : null}</>}>
               <IssueAttachments issueId={issue.id} canEdit={canChange && !editing} onCount={setAttCount} onChanged={p.onActivityChanged} />
             </RecordSection>
           </Box>
           <IssueProcedure wiki={wiki} canEdit={canChange} />
           <Box id="iss-att" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection title={<>Attività<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{p.comments.length + visibleEvents(p.events).length}</Box></>}>
-              <ActivityFeed comments={p.comments} events={p.events} loading={p.commentsLoading} />
+            <RecordSection icon="chat" headed title={<>Attività<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{p.comments.length + visibleEvents(p.events).length}</Box></>}>
+              <ActivityFeed comments={p.comments} events={p.events} loading={p.commentsLoading} meId={p.meId} />
               {closed ? <RecordEmpty>Issue chiusa: non si commenta più.</RecordEmpty> : otherArea ? null : (
                 <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1, mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
                   <InputBase multiline minRows={2} maxRows={6} value={p.newComment} onChange={(e) => p.onNewCommentChange(e.target.value)} disabled={p.sendingComment}
@@ -350,37 +461,12 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Issue" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Dettagli">
-            <RecordGrid>
-              {editing ? <RecordField editing label="Titolo" value={draft.title} onChange={set('title')} dirty={isDirty('title')} wide /> : null}
-              <QuickPick label="Stato" disabled={!canChange} options={statusOptions} onPick={pickStatus}
-                value={<><IssueStatusBadge status={issue.status} />{issue.status === 'waiting' && issue.waiting_reason_label ? <Box component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{issue.waiting_reason_label}</Box> : null}</>} />
-              <QuickPick label="Priorità" disabled={!canChange} value={<IssuePriorityMark priority={issue.priority} />}
-                options={['critical', 'high', 'medium', 'low'].map((k) => ({ value: k, label: <IssuePriorityMark priority={k} />, selected: issue.priority === k }))}
-                onPick={(val) => void p.onPatch({ priority: val }, 'Priorità aggiornata')} />
-              <QuickPick label="Area" disabled={!canChange}
-                value={issue.area_label ?? <Box component="span" sx={{ color: 'text.secondary' }}>Nessuna area</Box>}
-                options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Nessuna area</Box>, selected: !issue.area },
-                  ...(p.areas ?? []).map((a) => ({ value: String(a.id), label: a.label, selected: issue.area === a.id }))]}
-                onPick={(val) => pickArea(val ? Number(val) : null)} />
-              <QuickPick label="Assegnata a" wide disabled={!canChange} value={assignee}
-                options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Nessuno</Box>, selected: !issue.assigned_to }, ...assigneeChoices(p.users, issue.area, issue.assigned_to, issue.assigned_to_full_name || issue.assigned_to_username).map((u) => ({ value: String(u.id), label: u.label, selected: issue.assigned_to === u.id }))]}
-                onPick={(val) => void p.onPatch({ assigned_to: val ? Number(val) : null }, 'Assegnatario aggiornato')}
-                after={!issue.assigned_to && canChange && canSelfAssign(p.users, p.meId, issue.area) ? <Button size="small" onClick={() => void p.onPatch({ assigned_to: p.meId! }, 'Assegnata a te')} sx={{ minWidth: 0, px: 0.5 }}>Assegna a me</Button> : null} />
-              <RecordField editing={editing} type="date" label="Scadenza" value={v.due_date} onChange={set('due_date')} dirty={isDirty('due_date')} show={(x) => fmtIssueDate(x)} />
-              {editing ? (
-                <RecordSelect label="Categoria" value={draft.category} onChange={set('category')} dirty={isDirty('category')}
-                  options={[{ value: '', label: 'Nessuna' }, ...p.categories.map((c) => ({ value: String(c.id), label: c.label }))]} />
-              ) : <RecordValue label="Categoria">{issue.category_label || null}</RecordValue>}
-              <RecordField editing={editing} label="ServiceNow" value={v.servicenow_id} onChange={set('servicenow_id')} dirty={isDirty('servicenow_id')} mono placeholder="CS0000000" wide
-                show={(x) => <RecordLink onClick={() => p.onOpenServiceNow(x)}><Box component="span" sx={{ ...mono, fontSize: 12.5 }}>{x}</Box></RecordLink>} />
-            </RecordGrid>
-            {editing ? <Typography sx={{ mt: 1.25, fontSize: 11.5, color: 'text.secondary' }}>Stato, priorità e assegnatario si cambiano al volo, anche fuori dalla modifica.</Typography> : null}
+          <RecordSection title="Tempo" icon="clock" headed tone={over ? 'error' : undefined} collapsible defaultOpen={false} toggleLabel="le tappe"
+            peek={<OpenTimeline issue={issue} events={p.events} />}>
+            <Milestones issue={issue} events={p.events} />
           </RecordSection>
 
-          <RecordSection title="Tempo"><OpenTimeline issue={issue} events={p.events} /></RecordSection>
-
-          <RecordSection title="Dove intervenire">
+          <RecordSection title="Dove intervenire" icon="pin" headed>
             <RecordRows>
               <RecordRow lead={<CampoIcon name="building" size={18} />} title={customerLabel}
                 sub={issue.is_customer_placeholder ? 'Cliente non presente in anagrafica' : 'Cliente'}
@@ -434,7 +520,7 @@ function visibleEvents(events?: IssueEvent[] | null) {
 type FeedItem = { kind: 'cm'; at: string; c: IssueComment } | { kind: 'ev'; at: string; e: IssueEvent }
 
 /** Cronologia: commenti e modifiche insieme, con filtro (DESIGN.md › Detail card › Attività). */
-function ActivityFeed({ comments, events, loading }: { comments: IssueComment[]; events?: IssueEvent[] | null; loading: boolean }) {
+function ActivityFeed({ comments, events, loading, meId }: { comments: IssueComment[]; events?: IssueEvent[] | null; loading: boolean; meId?: number }) {
   const [filter, setFilter] = React.useState<'all' | 'cm' | 'ev'>('all')
   const items: FeedItem[] = [
     ...comments.map((c) => ({ kind: 'cm' as const, at: c.created_at, c })),
@@ -461,18 +547,22 @@ function ActivityFeed({ comments, events, loading }: { comments: IssueComment[];
           <ChatBubbleOutlineIcon sx={{ fontSize: 28, color: 'text.disabled', mb: 1 }} />
           <Typography sx={{ fontSize: 13 }}>{filter === 'ev' ? 'Nessuna modifica registrata.' : 'Nessun commento. Scrivi il primo qui sotto.'}</Typography>
         </Box>
-      ) : shown.map((it) => it.kind === 'cm' ? (
-        <Box key={`c${it.c.id}`} sx={{ display: 'grid', gridTemplateColumns: '24px 1fr', gap: 1, alignItems: 'start' }}>
-          <Avatar sx={{ width: 24, height: 24, fontSize: 9, fontWeight: 700, bgcolor: 'archie.field', color: 'primary.main' }}>{issueAuthorInitials(it.c)}</Avatar>
-          <Box sx={{ bgcolor: 'archie.surface2', border: '1px solid', borderColor: 'divider', borderRadius: '4px 10px 10px 10px', px: 1.25, py: 1 }}>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 0.25 }}>
-              <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{issueAuthorName(it.c)}</Typography>
-              <Typography sx={{ ml: 'auto', fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}>{fmtIssueDateTime(it.c.created_at)}</Typography>
+      ) : shown.map((it) => it.kind === 'cm' ? (() => {
+        // A chat: i miei commenti a destra su campo sterile, quelli degli altri a sinistra.
+        const mine = meId != null && it.c.author === meId
+        return (
+          <Box key={`c${it.c.id}`} data-mine={mine || undefined} sx={{ display: 'grid', gridTemplateColumns: mine ? '1fr 24px' : '24px 1fr', gap: 1, alignItems: 'start' }}>
+            <Avatar sx={{ order: mine ? 2 : 0, width: 24, height: 24, fontSize: 9, fontWeight: 700, bgcolor: mine ? 'primary.main' : 'archie.field', color: mine ? 'primary.contrastText' : 'primary.main' }}>{issueAuthorInitials(it.c)}</Avatar>
+            <Box sx={{ justifySelf: mine ? 'end' : 'start', maxWidth: { xs: '100%', sm: '85%' }, minWidth: 0, bgcolor: mine ? 'archie.field' : 'archie.surface2', border: '1px solid', borderColor: mine ? 'transparent' : 'divider', borderRadius: mine ? '10px 4px 10px 10px' : '4px 10px 10px 10px', px: 1.25, py: 1 }}>
+              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 0.25 }}>
+                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{mine ? 'Tu' : issueAuthorName(it.c)}</Typography>
+                <Typography sx={{ ml: 'auto', fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}>{fmtIssueDateTime(it.c.created_at)}</Typography>
+              </Box>
+              <Typography sx={{ fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{it.c.body}</Typography>
             </Box>
-            <Typography sx={{ fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{it.c.body}</Typography>
           </Box>
-        </Box>
-      ) : (
+        )
+      })() : (
         <Box key={`e${it.e.id}`} sx={{ display: 'grid', gridTemplateColumns: '24px 1fr auto', gap: 1, alignItems: 'center', fontSize: 12, color: 'text.secondary', '& b': { color: 'text.primary', fontWeight: 600 } }}>
           <Box sx={{ width: 22, height: 22, ml: '1px', borderRadius: '50%', bgcolor: 'archie.neutralBg', display: 'grid', placeItems: 'center', '& svg': { fontSize: 13 } }}>
             {it.e.action === 'create' ? <AddIcon /> : <EditIcon />}

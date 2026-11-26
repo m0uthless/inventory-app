@@ -218,6 +218,7 @@ export function ReportDetail({ r, busy, position, onPrev, onNext, onClose, onRes
   const onBand = { ...bandButtonSx, color: '#fff', borderColor: 'rgb(255 255 255 / .4)', '&:hover': { borderColor: '#fff', bgcolor: 'rgb(255 255 255 / .1)' } }
   return (
     <RecordModal open onClose={onClose} ariaLabel={`Segnalazione ${r.id}`} compact
+      watermark={`#${r.id}`}
       title={firstLine(r.description)}
       status={<StatusBadge status={r.status} onDark />}
       subtitle={<><Box component="span" sx={{ ...recordMono, fontSize: 12 }}>#{r.id}</Box> · {KIND_LABEL[r.kind]} · {sectionLabel(r.section, r.section_label)} · aperta {agoLabel(r.created_at)}{r.created_by_full_name ? ` da ${r.created_by_full_name}` : ''}</>}
@@ -241,15 +242,15 @@ export function ReportDetail({ r, busy, position, onPrev, onNext, onClose, onRes
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
           {r.status === 'rejected' ? callout('archie.neutralBg', 'text.primary', `Rifiutata da ${c?.by ?? '—'} · ${agoLabel(c?.at)}`, r.rejection_reason) : null}
           {r.status === 'resolved' ? callout('success.light', 'success.main', `Risolta da ${c?.by ?? '—'} · ${agoLabel(c?.at)}`, "Chi l'ha segnalata ha ricevuto la notifica.") : null}
-          <RecordSection title="Descrizione">
+          <RecordSection icon="file" title="Descrizione">
             <Typography sx={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.description}</Typography>
           </RecordSection>
           {r.screenshot_url ? (
-            <RecordSection title="Screenshot" end={<Link href={r.screenshot_url} target="_blank" rel="noopener" underline="hover" sx={{ fontSize: 12.5, fontWeight: 550 }}>Apri a tutto schermo</Link>}>
+            <RecordSection icon="image" title="Screenshot" end={<Link href={r.screenshot_url} target="_blank" rel="noopener" underline="hover" sx={{ fontSize: 12.5, fontWeight: 550 }}>Apri a tutto schermo</Link>}>
               <Shot src={r.screenshot_url} big />
             </RecordSection>
           ) : r.can_upload_screenshot && r.status === 'open' ? (
-            <RecordSection title="Screenshot">
+            <RecordSection icon="image" title="Screenshot">
               <Box onPaste={(e: React.ClipboardEvent) => { const f = imageFromPaste(e); if (f) { e.preventDefault(); onUpload(f) } }}>
                 <ImageDrop file={null} onFile={(f) => { if (f) onUpload(f) }} label="Aggiungi uno screenshot" />
               </Box>
@@ -258,7 +259,7 @@ export function ReportDetail({ r, busy, position, onPrev, onNext, onClose, onRes
         </Box>
 
         <Box component="aside" aria-label="Dati della segnalazione" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Dati">
+          <RecordSection icon="info" title="Dati">
             <RecordGrid>
               <RecordValue label="Tipo"><KindBadge kind={r.kind} /></RecordValue>
               <RecordValue label="Stato"><StatusBadge status={r.status} /></RecordValue>
@@ -267,7 +268,7 @@ export function ReportDetail({ r, busy, position, onPrev, onNext, onClose, onRes
               <RecordValue label="Aperta da" wide>{r.created_by_full_name ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.875 }}><Ava name={r.created_by_full_name} />{r.created_by_full_name}</Box> : null}</RecordValue>
             </RecordGrid>
           </RecordSection>
-          <RecordSection title="Storia">
+          <RecordSection icon="history" title="Storia">
             <Box sx={{ display: 'grid', gap: 1 }}>
               {ev(<CampoIcon name="plus" size={12} />, <><b style={{ fontWeight: 600 }}>{r.created_by_full_name ?? '—'}</b> l'ha aperta</>, r.created_at)}
               {c ? ev(r.status === 'resolved' ? <DoneRoundedIcon sx={{ fontSize: 13 }} /> : <CampoIcon name="x" size={12} />, <><b style={{ fontWeight: 600 }}>{c.by ?? '—'}</b> l'ha {r.status === 'resolved' ? 'risolta' : 'rifiutata'}</>, c.at) : null}

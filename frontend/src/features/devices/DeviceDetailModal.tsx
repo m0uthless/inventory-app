@@ -151,7 +151,7 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 340px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
           {editing ? (
-            <RecordSection title="Identità">
+            <RecordSection icon="info" title="Identità">
               <RecordGrid>
                 {select('Vendor', 'vendor', vendorOptions.map((x) => ({ value: x, label: vendors?.includes(x) ? x : `${x} (non più nell'elenco)` })), d.vendor)}
                 {select('Tipo', 'type', (types ?? []).map((t) => ({ value: String(t.id), label: t.name })), d.type_name)}
@@ -184,7 +184,7 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
             </RecordSection>
           )}
 
-          <RecordSection title="Dal Portal" hint="Si modificano dal Portal.">
+          <RecordSection icon="cloud" title="Dal Portal" hint="Si modificano dal Portal.">
             <Box sx={{ display: 'grid', gap: 1.75 }}>
               <RecordGrid>
                 {editing ? <RecordValue label="Numero di inventario" mono>{d.inventario || null}</RecordValue> : null}
@@ -213,7 +213,7 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
           </RecordSection>
 
           {p.canViewContracts ? (
-            <RecordSection title={<>Contratti<SectionCount n={contracts?.length ?? 0} /></>}>
+            <RecordSection icon="receipt" title={<>Contratti<SectionCount n={contracts?.length ?? 0} /></>}>
               {contracts && contracts.length ? (
                 <RecordRows>
                   {contracts.map((c) => (
@@ -237,7 +237,7 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
             </RecordSection>
           ) : null}
 
-          <RecordSection title="Dove si trova">
+          <RecordSection icon="pin" title="Dove si trova">
             {siteAddress ? (
               <Box sx={{ mb: 1.75 }}>
                 <WhereBlock address={siteAddress} line1={[siteLabel, site?.address_line1].filter(Boolean).join(' · ')}
@@ -254,12 +254,12 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
             ) : <PlacePath steps={[['Reparto', d.reparto], ['Stanza/Sala', d.room], ['Posizione', d.location]]} />}
           </RecordSection>
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.note} onChange={set('note')} dirty={isDirty('note')} placeholder="Note sul device" />
               : d.note ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.note}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="device" model="device" objectId={d.id} fields={DEVICE_FIELDS} noun="il device" limit={5} reloadKey={d} />
           </RecordSection>
         </Box>

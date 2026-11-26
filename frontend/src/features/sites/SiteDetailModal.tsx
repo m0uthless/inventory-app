@@ -188,7 +188,7 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
           <Anchor id="site-iss"><IssuesSection issues={issues} go={go} onNew={!deleted ? p.onNewIssue : undefined} showSite={false} /></Anchor>
           <Anchor id="site-inv"><InventoriesSection invs={invs} go={go} showSite={false} emptyText="Nessun inventario in questo sito." onOpen={(i) => openRec({ kind: 'inventory', id: i.id, label: i.name || i.hostname || `Inventario #${i.id}` })} resetKey={d.id} /></Anchor>
           <Anchor id="site-con">
-            <RecordSection title={<>Contatti del sito<SectionCount n={people?.length} /></>}
+            <RecordSection icon="users" title={<>Contatti del sito<SectionCount n={people?.length} /></>}
               end={<Button size="small" onClick={() => go(`/contacts${buildQuery({ customer: d.customer ?? undefined, site: d.id })}`)}>Apri elenco</Button>}>
               {!people ? <RecordLoader /> : people.length ? <PeopleList people={people} primaryId={primary?.id ?? null} go={go} onOpen={(id) => openRec({ kind: 'contact', id, label: people.find((x) => x.id === id)?.name ?? 'Contatto' })} showSite={false} />
                 : <RecordEmpty>Nessun contatto in questo sito.</RecordEmpty>}
@@ -198,7 +198,7 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
 
         {/* ── Colonna laterale: anagrafica e contesto ── */}
         <Box component="aside" aria-label="Sito" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Anagrafica">
+          <RecordSection icon="info" title="Anagrafica">
             <RecordGrid>
               {field('Nome', 'name', { wide: true })}
               {field('Nome breve', 'display_name', { wide: true, placeholder: draft.name })}
@@ -215,18 +215,18 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
           </RecordSection>
 
           {savedAddress ? (
-            <RecordSection title="Dove">
+            <RecordSection icon="pin" title="Dove">
               <WhereBlock address={savedAddress} line1={d.address_line1 || savedAddress} line2={[d.postal_code, d.city, d.province ? `(${d.province})` : null].filter(Boolean).join(' ') || undefined}
                 map={<AddressMap address={savedAddress} height={150} zoom={15} quiet title={d.name} />} />
             </RecordSection>
           ) : null}
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.notes} onChange={set('notes')} dirty={isDirty('notes')} placeholder="Note interne sul sito" />
               : d.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="crm" model="site" objectId={d.id} fields={SITE_FIELDS} noun="il sito" limit={5} reloadKey={d} />
           </RecordSection>
         </Box>

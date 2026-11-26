@@ -8,7 +8,7 @@ import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import {
   BandChip, BandEditing, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLoader as Loader, RecordModal, RecordNotes, RecordRow, RecordRows,
-  RecordSection, RecordValue, SectionCount, SoftTag, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, useShownWhenReady,
+  RecordSection, RecordValue, SectionCount, SoftTag, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, useShownWhenReady, FileTiles,
 } from '../../ui/campo'
 import AddressMap from '../../ui/AddressMap'
 import DeviceDialog from '../devices/DeviceDialog'
@@ -197,6 +197,7 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
 
   return (
     <RecordModal open={shown} onClose={p.onClose} ariaLabel={`Cliente ${d.display_name || d.name}`} compact
+      watermark={d.code || undefined}
       title={v.display_name.trim() || d.display_name || d.name}
       status={<>
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
@@ -234,7 +235,7 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
           <Anchor id="cust-iss"><IssuesSection issues={issues} go={go} onNew={!deleted ? p.onNewIssue : undefined} /></Anchor>
 
           <Anchor id="cust-sites">
-            <RecordSection title={<>Siti<SectionCount n={sites?.length} /></>} end={<Button size="small" onClick={() => go(`/sites${buildQuery({ customer: d.id })}`)}>Apri elenco</Button>}>
+            <RecordSection icon="building" title={<>Siti<SectionCount n={sites?.length} /></>} end={<Button size="small" onClick={() => go(`/sites${buildQuery({ customer: d.id })}`)}>Apri elenco</Button>}>
               {!sites ? <Loader /> : sites.length ? (
                 <RecordRows>
                   {sites.map((s) => {
@@ -254,7 +255,7 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
           <Anchor id="cust-inv"><InventoriesSection invs={invs} go={go} emptyText="Nessun inventario per questo cliente." onOpen={(i) => openRec({ kind: 'inventory', id: i.id, label: i.name || i.hostname || `Inventario #${i.id}` })} resetKey={d.id} /></Anchor>
 
           {p.showDevices && devices ? (
-            <RecordSection title={<>Device<SectionCount n={devices.length} /></>} hint="I device seguiti da un vendor dell'elenco «Vendor»."
+            <RecordSection icon="monitor" title={<>Device<SectionCount n={devices.length} /></>} hint="I device seguiti da un vendor dell'elenco «Vendor»."
               end={p.canAddDevices && !deleted ? <Button size="small" onClick={() => setAddingDevice(true)}>Aggiungi device</Button> : undefined}>
               {devices.length ? (
                 <RecordRows>
@@ -269,9 +270,10 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
           ) : null}
 
           <Anchor id="cust-doc">
-            <RecordSection title="Contratti e documenti" end={<Button size="small" onClick={() => go('/drive')}>Apri nel Drive</Button>}>
+            <RecordSection icon="folder" title="Contratti e documenti" end={<Button size="small" onClick={() => go('/drive')}>Apri nel Drive</Button>}>
               {(p.showContracts && !contracts) || !files ? <Loader /> : (contracts?.length || files.length) ? (
-                <RecordRows>
+                <Box sx={{ display: 'grid', gap: 1.5 }}>
+                {contracts?.length ? <RecordRows>
                   {(contracts ?? []).map((c) => {
                     const n = daysTo(c.end_date)
                     const tag = c.expiry_state === 'expired' || n < 0 ? <SoftTag tone="neutral">scaduto</SoftTag>
@@ -283,11 +285,9 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
                         onClick={() => go(`/contracts${buildQuery({ customer: d.id, open: c.id })}`)} />
                     )
                   })}
-                  {files.map((f) => (
-                    <RecordRow key={`f${f.id}`} lead={<CampoIcon name="file" size={18} />} title={f.name} sub={[dIt(f.updated_at), f.size_human].filter(Boolean).join(' · ')}
-                      end={<Tooltip title="Scarica"><IconButton size="small" aria-label={`Scarica ${f.name}`} onClick={() => window.open(`/api/drive-files/${f.id}/download/`, '_blank')} sx={{ width: 28, height: 28 }}><CampoIcon name="download" size={14} /></IconButton></Tooltip>} />
-                  ))}
-                </RecordRows>
+                </RecordRows> : null}
+                {files.length ? <FileTiles ariaLabel="Documenti nel Drive" items={files.map((f) => ({ key: f.id, name: f.name, url: `/api/drive-files/${f.id}/download/`, meta: [dIt(f.updated_at), f.size_human].filter(Boolean).join(' · ') }))} /> : null}
+                </Box>
               ) : <RecordEmpty>Nessun contratto né documento.</RecordEmpty>}
             </RecordSection>
           </Anchor>
@@ -295,7 +295,7 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
 
         {/* ── Colonna laterale: anagrafica e contesto ── */}
         <Box component="aside" aria-label="Cliente" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Anagrafica">
+          <RecordSection icon="info" title="Anagrafica">
             <RecordGrid>
               {field('Ragione sociale', 'name', { wide: true })}
               {field('Nome breve', 'display_name', { wide: true, placeholder: draft.name })}
@@ -308,13 +308,13 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
             {editing ? <Typography sx={{ mt: 1.25, fontSize: 11.5, color: 'text.secondary' }}>La città e l'indirizzo stanno nei campi personalizzati: si cambiano da «Tutti i campi…» nel ⋯.</Typography> : null}
           </RecordSection>
 
-          <RecordSection title={<>Referenti<SectionCount n={people?.length} /></>} end={<Button size="small" onClick={() => go(`/contacts${buildQuery({ customer: d.id })}`)}>Tutti i contatti</Button>}>
+          <RecordSection icon="users" title={<>Referenti<SectionCount n={people?.length} /></>} end={<Button size="small" onClick={() => go(`/contacts${buildQuery({ customer: d.id })}`)}>Tutti i contatti</Button>}>
             {!people ? <Loader /> : people.length ? (
               <PeopleList people={people} primaryId={primary?.id ?? null} go={go} onOpen={(id) => openRec({ kind: 'contact', id, label: people.find((x) => x.id === id)?.name ?? 'Contatto' })} />
             ) : <RecordEmpty>Nessun referente registrato.</RecordEmpty>}
           </RecordSection>
 
-          <RecordSection title={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><CampoIcon name="lock" size={13} />Accesso remoto{d.has_vpn && vpn?.applicativo ? <Box component="span" sx={{ fontSize: 12, fontWeight: 400, color: 'text.secondary', ml: 0.5 }}>{vpn.applicativo}</Box> : null}</Box>}
+          <RecordSection icon="lock" tone="safe" title={<>Accesso remoto{d.has_vpn && vpn?.applicativo ? <Box component="span" sx={{ fontSize: 12, fontWeight: 400, color: 'text.secondary', ml: 0.75 }}>{vpn.applicativo}</Box> : null}</>}
             end={d.has_vpn && p.canEditVpn && !deleted ? <Button size="small" onClick={p.onEditVpn}>Modifica</Button> : undefined}>
             {d.has_vpn ? (vpn ? (
               <>
@@ -344,18 +344,18 @@ export function CustomerWindow(p: CustomerDetailModalProps & { detail: CustomerM
           </RecordSection>
 
           {p.address ? (
-            <RecordSection title="Dove">
+            <RecordSection icon="pin" title="Dove">
               <WhereBlock address={p.address} line1={street || p.address} line2={[cityPart, d.province ? `(${d.province})` : null].filter(Boolean).join(' ') || undefined}
                 map={<AddressMap address={p.address} height={150} zoom={15} quiet title={d.display_name || d.name} />} />
             </RecordSection>
           ) : null}
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.notes} onChange={set('notes')} dirty={isDirty('notes')} placeholder="Note interne sul cliente" />
               : d.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="crm" model="customer" objectId={d.id} fields={CUSTOMER_FIELDS} noun="il cliente" limit={5} reloadKey={d} />
           </RecordSection>
         </Box>

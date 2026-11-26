@@ -137,7 +137,7 @@ export function MonitorDetailCard({ m, canChange, canDelete, canAudit, busy, pos
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Workstation">
+          <RecordSection icon="monitor" title="Workstation">
             {editing ? (
               <Box sx={isDirty('inventory') ? { '& .MuiOutlinedInput-notchedOutline': { borderColor: 'warning.main', borderWidth: 2 } } : undefined}>
                 <WorkstationPicker value={draft.inventory ? Number(draft.inventory) : null} initialLabel={isDirty('inventory') ? ws : initialWs} onChange={(o) => { setWs(o); set('inventory')(o ? String(o.id) : '') }} />
@@ -158,7 +158,7 @@ export function MonitorDetailCard({ m, canChange, canDelete, canAudit, busy, pos
             )}
           </RecordSection>
           {siblings.length ? (
-            <RecordSection title={<>Sulla stessa workstation<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{siblings.length}</Box></>}>
+            <RecordSection icon="monitor" title={<>Sulla stessa workstation<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{siblings.length}</Box></>}>
               <Box sx={{ display: 'grid', gap: 0.75 }}>
                 {siblings.map((x) => (
                   <ButtonBase key={x.id} onClick={() => onOpenMonitor(x.id)} disabled={editing} sx={{ display: 'grid', gridTemplateColumns: '18px minmax(0,1fr) auto', gap: 1.5, alignItems: 'center', p: '9px 12px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', textAlign: 'left', '&:hover': { borderColor: 'archie.borderStrong' } }}>
@@ -174,14 +174,14 @@ export function MonitorDetailCard({ m, canChange, canDelete, canAudit, busy, pos
             </RecordSection>
           ) : null}
           {canAudit ? (
-            <RecordSection title="Storia">
+            <RecordSection icon="history" title="Storia">
               <AuditFeedPanel appLabel="inventory" model="monitor" objectId={m.id} fields={MONITOR_FIELDS} noun="il monitor" />
             </RecordSection>
           ) : null}
         </Box>
 
         <Box component="aside" aria-label="Dati del monitor" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Dati">
+          <RecordSection icon="info" title="Dati">
             <RecordGrid>
               <RecordField editing={editing} label="Produttore" value={v.produttore} onChange={set('produttore')} dirty={isDirty('produttore')} missing />
               <RecordField editing={editing} label="Modello" value={v.modello} onChange={set('modello')} dirty={isDirty('modello')} />

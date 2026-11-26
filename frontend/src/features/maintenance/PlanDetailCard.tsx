@@ -143,7 +143,7 @@ export default function PlanDetailCard(p: Props) {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title={<>Avanzamento del ciclo<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{done} di {covered}</Box></>}>
+          <RecordSection icon="trendUp" title={<>Avanzamento del ciclo<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{done} di {covered}</Box></>}>
             <Box aria-hidden sx={{ display: 'flex', gap: '2px', height: 10, borderRadius: '5px', overflow: 'hidden', bgcolor: 'archie.neutralBg' }}>
               {bar(done, 'success.main')}{bar(over, 'error.main')}{bar(todoN - over, 'archie.seq.0')}
             </Box>
@@ -156,7 +156,7 @@ export default function PlanDetailCard(p: Props) {
 
           <Box id="plan-inv" sx={{ scrollMarginTop: 16 }}>
             {isDev ? (
-              <RecordSection title={<>Device coperti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{members?.length ?? ''}</Box></>}
+              <RecordSection icon="monitor" title={<>Device coperti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{members?.length ?? ''}</Box></>}
                 end={<>
                   {todoN ? <Button size="small" onClick={p.onTodo}>Vedi le scadenze</Button> : null}
                   {p.canChange && !deleted ? <Button size="small" startIcon={<CampoIcon name="plus" size={14} />} onClick={() => { setToAdd([]); setAdding(true) }}>Aggiungi device</Button> : null}
@@ -191,7 +191,7 @@ export default function PlanDetailCard(p: Props) {
                 )}
               </RecordSection>
             ) : (
-            <RecordSection title={<>Inventari coperti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{inventories?.length ?? ''}</Box></>}
+            <RecordSection icon="server" title={<>Inventari coperti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{inventories?.length ?? ''}</Box></>}
               end={todoN ? <Button size="small" onClick={p.onTodo}>Vedi le scadenze</Button> : undefined}>
               {!inventories || !todo ? <RecordLoader /> : !inventories.length ? <RecordEmpty>Nessun inventario attivo di questi tipi per il cliente.</RecordEmpty> : (
                 <RecordRows>
@@ -221,7 +221,7 @@ export default function PlanDetailCard(p: Props) {
             )}
           </Box>
 
-          <RecordSection title={<>Storico rapportini<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{events?.length ?? ''}</Box></>}>
+          <RecordSection icon="history" title={<>Storico rapportini<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{events?.length ?? ''}</Box></>}>
             {!events ? <RecordLoader /> : events.length ? (
               <RecordRows>
                 {events.map((e) => (
@@ -240,7 +240,7 @@ export default function PlanDetailCard(p: Props) {
         </Box>
 
         <Box component="aside" aria-label="Piano" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Programmazione">
+          <RecordSection icon="calendar" title="Programmazione">
             <RecordGrid>
               <RecordValue label="Cliente" wide><RecordLink onClick={() => { p.onClose(); navigate(`/customers${buildQuery({ open: pl.customer })}`) }}>{pl.customer_name}</RecordLink></RecordValue>
               <RecordValue label="Area">{pl.area_label ?? 'Senza area'}</RecordValue>
@@ -254,10 +254,10 @@ export default function PlanDetailCard(p: Props) {
               <RecordValue label="Stato">{pl.is_active ? 'Attivo' : 'Non attivo'}</RecordValue>
             </RecordGrid>
           </RecordSection>
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {pl.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{pl.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="maintenance" model="maintenanceplan" objectId={pl.id} fields={PLAN_FIELDS} noun="il piano" limit={5} reloadKey={p.reloadKey} />
           </RecordSection>
         </Box>

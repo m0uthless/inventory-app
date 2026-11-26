@@ -60,12 +60,12 @@ export function SectionCount({ n }: { n: number | null | undefined }) {
 }
 
 /** Etichetta di stato/tipo su tono tenue (In lavorazione, Server, Da attivare…). */
-export function SoftTag({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'info' | 'warning' | 'success' | 'sky' | 'mint' | 'sand' }) {
+export function SoftTag({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'info' | 'warning' | 'success' | 'error' | 'sky' | 'mint' | 'sand' }) {
   return (
     <Box component="span" sx={(t) => {
       const tint = tone === 'sky' || tone === 'mint' || tone === 'sand' ? t.palette.archie.tints[tone] : null
       const pal = tone === 'info' ? { bg: t.palette.info.light, fg: t.palette.info.main } : tone === 'warning' ? { bg: t.palette.warning.light, fg: t.palette.warning.main }
-        : tone === 'success' ? { bg: t.palette.success.light, fg: t.palette.success.main } : tint ? { bg: tint.bg, fg: tint.ink } : { bg: t.palette.archie.neutralBg, fg: t.palette.text.secondary }
+        : tone === 'success' ? { bg: t.palette.success.light, fg: t.palette.success.main } : tone === 'error' ? { bg: t.palette.error.light, fg: t.palette.error.main } : tint ? { bg: tint.bg, fg: tint.ink } : { bg: t.palette.archie.neutralBg, fg: t.palette.text.secondary }
       return { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', height: 20, px: 0.875, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, whiteSpace: 'nowrap', bgcolor: pal.bg, color: pal.fg, maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }
     }}>{children}</Box>
   )

@@ -92,7 +92,7 @@ export default function TodoDetailCard(p: Props) {
             </Typography>
           </Box>
 
-          <RecordSection title={<>Interventi su questo {noun}<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{events?.length ?? ''}</Box></>}>
+          <RecordSection icon="wrench" title={<>Interventi su questo {noun}<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{events?.length ?? ''}</Box></>}>
             {!events ? <RecordLoader /> : events.length ? (
               <RecordRows>
                 {events.map((e) => (
@@ -111,14 +111,14 @@ export default function TodoDetailCard(p: Props) {
         </Box>
 
         <Box component="aside" aria-label="Scadenza" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Scadenza">
+          <RecordSection icon="clock" title="Scadenza" tone={s === 'overdue' ? 'error' : undefined}>
             <RecordGrid>
               <RecordValue label={`Data per questo ${noun}`} wide>{dIt(r.next_due_date)}</RecordValue>
               <RecordValue label="Del piano">{dIt(r.plan_next_due_date || r.next_due_date)}</RecordValue>
               <RecordValue label="Dopo questa">{dIt(nextDueAfter(r, r.next_due_date))}</RecordValue>
             </RecordGrid>
           </RecordSection>
-          <RecordSection title="Piano">
+          <RecordSection icon="calendarCheck" title="Piano">
             <RecordGrid>
               <RecordValue label="Nome" wide><RecordLink onClick={p.onOpenPlan}>{r.plan_title}</RecordLink></RecordValue>
               <RecordValue label="Cadenza" wide>{scheduleText(r)}</RecordValue>
@@ -126,7 +126,7 @@ export default function TodoDetailCard(p: Props) {
             </RecordGrid>
           </RecordSection>
           {isDev ? (
-            <RecordSection title="Device">
+            <RecordSection icon="monitor" title="Device">
               <RecordGrid>
                 <RecordValue label="Nome" wide><RecordLink onClick={openInventory}>{name}</RecordLink></RecordValue>
                 <RecordValue label="Tipo">{r.type_label || null}</RecordValue>
@@ -136,7 +136,7 @@ export default function TodoDetailCard(p: Props) {
               <Button size="small" startIcon={<CampoIcon name="activity" size={14} />} onClick={openInventory} sx={{ mt: 1 }}>Apri la scheda del device</Button>
             </RecordSection>
           ) : (
-          <RecordSection title="Inventario">
+          <RecordSection icon="server" title="Inventario">
             <RecordGrid>
               <RecordValue label="Nome" wide><RecordLink onClick={openInventory}>{r.inventory_name}</RecordLink></RecordValue>
               <RecordValue label="Tipo">{r.type_label || null}</RecordValue>

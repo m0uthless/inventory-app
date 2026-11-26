@@ -5,10 +5,9 @@ import { alpha } from '@mui/material/styles'
 import { useToast } from '@shared/ui/toast'
 import {
   BandChip, BandEditing, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLink, RecordModal, RecordNotes, RecordRow, RecordRows,
-  RecordSection, RecordSelect, RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft,
+  RecordSection, RecordSelect, RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft, FileTiles,
 } from '../../ui/campo'
 import { AuditFeedPanel } from '../customers/CustomerTabs'
-import { FileIcon } from '../drive/DriveIcons'
 import { formatEuro } from '../purchaseorders/types'
 import { daysLabel, dShort, expiryHint, EXPIRY_TONE, parseAmount } from './contractModel'
 import { amountSummary, eurFull, todayIso } from './contractAmount'
@@ -129,6 +128,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
 
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Contratto ${d.code}`} compact
+      watermark={d.code || undefined}
       title={<><Box component="span" sx={{ ...mono, fontSize: 14, fontWeight: 500, opacity: 0.75 }}>{v.code || d.code}</Box>{v.title.trim() || d.title}</>}
       status={<>
         {active ? (exp !== 'none' ? (
@@ -168,7 +168,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         {/* ── Colonna principale ── */}
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Periodo" end={<ExpiryBadge state={d.expiry_state} end={d.end_date} reminder={d.reminder_date} />}>
+          <RecordSection icon="calendar" title="Periodo" tone={active && exp === 'expired' ? 'error' : undefined} end={<ExpiryBadge state={d.expiry_state} end={d.end_date} reminder={d.reminder_date} />}>
             <PeriodBar start={d.start_date} end={d.end_date} reminder={d.reminder_date} state={d.expiry_state} />
             <Box sx={{ mt: 1.5, p: '9px 12px', borderRadius: '8px', bgcolor: needsAction && active ? (exp === 'expired' ? 'error.light' : 'warning.light') : 'archie.neutralBg' }}>
               <Typography sx={{ fontSize: 13, fontWeight: 600, color: needsAction && active ? (exp === 'expired' ? 'error.main' : 'warning.main') : 'text.primary' }}>
@@ -182,14 +182,14 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
 
           {d.reminders ? (
             <Box id="ctr-rem" sx={{ scrollMarginTop: 16 }}>
-              <RecordSection title="Promemoria di rinnovo">
+              <RecordSection icon="bell" title="Promemoria di rinnovo">
                 <ContractReminders reminders={d.reminders} sellerName={d.seller_name ?? ''} active={active} endDate={d.end_date} />
               </RecordSection>
             </Box>
           ) : null}
 
           {p.canViewValue ? (
-            <RecordSection title="Importo">
+            <RecordSection icon="euro" title="Importo">
               {value != null ? (() => {
                 const am = amountSummary(value, d.billing_freq, d.start_date, d.end_date, todayIso())
                 const pct = Math.round(am.elapsed * 100)
@@ -227,7 +227,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
           ) : null}
 
           <Box id="ctr-dev" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection title={<>Device<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{d.devices_detail.length}</Box></>}
+            <RecordSection icon="monitor" title={<>Device<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{d.devices_detail.length}</Box></>}
               end={editable ? <Button size="small" onClick={p.onEdit}>Gestisci</Button> : undefined}>
               {d.devices_detail.length ? (
                 <RecordRows>
@@ -239,7 +239,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
             </RecordSection>
           </Box>
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.notes} onChange={set('notes')} dirty={isDirty('notes')} placeholder="Note interne sul contratto" />
               : d.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
@@ -247,7 +247,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Contratto" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Dettagli">
+          <RecordSection icon="info" title="Dettagli">
             <RecordGrid>
               {editing ? <>
                 <RecordField editing label="Codice" value={draft.code} onChange={set('code')} dirty={isDirty('code')} mono />
@@ -279,20 +279,15 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
 
           {/* Il PDF riporta di norma il prezzo: visibile solo con il permesso sui valori. */}
           {p.canViewValue ? (
-            <RecordSection title="Documento">
+            <RecordSection icon="file" title="Documento">
               {d.document_url ? (
-                <Box sx={{ display: 'grid', gridTemplateColumns: '32px minmax(0,1fr) auto', alignItems: 'center', gap: 1.25 }}>
-                  <FileIcon kind="pdf" size={30} />
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{d.document_filename || 'contratto.pdf'}</Typography>
-                    <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>PDF del contratto</Typography>
-                  </Box>
-                  <Box sx={{ display: 'inline-flex' }}>
-                    <Tooltip title="Apri il PDF"><IconButton size="small" aria-label="Apri documento" onClick={() => d.document_url && window.open(d.document_url, '_blank', 'noopener')}><CampoIcon name="eye" size={16} /></IconButton></Tooltip>
-                    {editable ? <Tooltip title="Sostituisci"><IconButton size="small" aria-label="Sostituisci documento" disabled={p.documentBusy} onClick={() => fileRef.current?.click()}><CampoIcon name="upload" size={16} /></IconButton></Tooltip> : null}
-                    {editable ? <Tooltip title="Rimuovi"><IconButton size="small" aria-label="Rimuovi documento" disabled={p.documentBusy} onClick={p.onDeleteDocument}>{p.documentBusy ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={16} />}</IconButton></Tooltip> : null}
-                  </Box>
-                </Box>
+                <FileTiles ariaLabel="Documento" items={[{
+                  key: 'doc', name: d.document_filename || 'contratto.pdf', url: d.document_url, mime: 'application/pdf', meta: 'PDF del contratto',
+                  extra: editable ? (<>
+                    <Tooltip title="Sostituisci"><IconButton size="small" aria-label="Sostituisci documento" disabled={p.documentBusy} onClick={() => fileRef.current?.click()}><CampoIcon name="upload" size={15} /></IconButton></Tooltip>
+                    <Tooltip title="Rimuovi"><IconButton size="small" aria-label="Rimuovi documento" disabled={p.documentBusy} onClick={p.onDeleteDocument}>{p.documentBusy ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={15} />}</IconButton></Tooltip>
+                  </>) : undefined,
+                }]} />
               ) : editable ? (
                 <Box component="button" type="button" disabled={p.documentBusy} onClick={() => fileRef.current?.click()} sx={{
                   width: '100%', display: 'flex', alignItems: 'center', gap: 1.25, p: '10px 12px', borderRadius: '8px', cursor: 'pointer', font: 'inherit', textAlign: 'left',
@@ -307,7 +302,7 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
             </RecordSection>
           ) : null}
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="contracts" model="contract" objectId={d.id} fields={FIELDS} noun="il contratto" limit={5} reloadKey={d} />
           </RecordSection>
         </Box>

@@ -137,15 +137,15 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Permessi in Archie" hint="Valgono per tutti i membri. «Eccezioni»: chi ha già di più a mano.">
+          <RecordSection icon="key" title="Permessi in Archie" hint="Valgono per tutti i membri. «Eccezioni»: chi ha già di più a mano.">
             <PermMatrix modules={archie} get={(a) => ({ level: lv(a) })} onChange={(a, l) => setMods((m) => ({ ...m, [a]: LEVEL_TO_RWD[l] }))}
               sourceLabel="Eccezioni" renderSource={renderExceptions} changed={permChanged} />
           </RecordSection>
-          <RecordSection title="Permessi speciali" hint="Accessi a dati riservati, oltre al livello del modulo.">
+          <RecordSection icon="lock" tone="safe" title="Permessi speciali" hint="Accessi a dati riservati, oltre al livello del modulo.">
             <ExtraPermissions modules={archie} value={extra} onToggle={(c, on) => setExtra((s) => { const x = new Set(s); if (on) x.add(c); else x.delete(c); return x })} />
           </RecordSection>
           {hasPortal || portalMods.length ? (
-            <RecordSection title="Portal clienti">
+            <RecordSection icon="cloud" title="Portal clienti">
               {hasPortal ? (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: portalMods.length ? 2 : 0 }}>
                   <Typography sx={{ fontSize: 13, fontWeight: 550, flex: 1 }}>Accesso al Portal</Typography>
@@ -159,7 +159,7 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
         </Box>
 
         <Box component="aside" aria-label="Gruppo" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title={<>Membri <Box component="span" sx={{ fontSize: 12, fontWeight: 400, color: 'text.secondary', ml: 0.5 }}>{n}</Box></>}>
+          <RecordSection icon="users" title={<>Membri <Box component="span" sx={{ fontSize: 12, fontWeight: 400, color: 'text.secondary', ml: 0.5 }}>{n}</Box></>}>
             {shown.length ? (
               <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: '2px' }}>
                 {shown.map((u) => {
@@ -205,7 +205,7 @@ export default function GroupDetailModal({ group, modules, users, currentUserIsS
             />
           </RecordSection>
 
-          <RecordSection title="Gruppo">
+          <RecordSection icon="users" title="Gruppo">
             <TextField fullWidth size="small" label="Nome" value={name} onChange={(e) => setName(e.target.value)} />
             <TextField select fullWidth size="small" label="Lato predefinito" value={side} onChange={(e) => setSide(e.target.value as AssetSide)} sx={{ mt: 1.5 }}
               helperText="Con quale lato i membri aprono Site Repository e Manutenzione (vale se l'utente non ne ha uno suo)"

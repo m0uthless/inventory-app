@@ -8,7 +8,7 @@ import { buildQuery } from '@shared/utils/nav'
 import { useToast } from '@shared/ui/toast'
 import {
   BandChip, BandEditing, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLoader, RecordModal, RecordNotes, RecordSection,
-  RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft,
+  RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, FileTiles,
 } from '../../ui/campo'
 import { IssuePriorityMark } from '../issues/IssueBadges'
 import { TaskStatusBadge, daysTo, ddmmyyyy, isOpenTask } from './taskUi'
@@ -208,6 +208,7 @@ export default function AreaTaskDetailCard(p: Props) {
 
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Task ${t.id}`} compact
+      watermark={`T-${t.id}`}
       title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>T-{t.id}</Box>{v.title.trim() || t.title}</>}
       status={<>
         <BandChip>{STATUS_META[t.status].label}{t.status === 'in_attesa' && t.waiting_reason_label ? ` · ${t.waiting_reason_label}` : ''}</BandChip>
@@ -258,46 +259,32 @@ export default function AreaTaskDetailCard(p: Props) {
             </Box>
           ) : null}
 
-          <RecordSection title="Descrizione">
+          <RecordSection icon="file" title="Descrizione">
             {editing ? <RecordNotes value={draft.description} onChange={set('description')} dirty={isDirty('description')} placeholder="Il contesto per chi prende il task" ariaLabel="Descrizione" />
               : <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap', color: t.description ? 'text.primary' : 'text.disabled' }}>{t.description || 'Nessuna descrizione.'}</Typography>}
           </RecordSection>
 
           <Box id="task-file" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection title={<>Allegati<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{files.length}</Box></>}
+            <RecordSection icon="folder" title={<>Allegati<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{files.length}</Box></>}
               end={p.canLinkFiles && canAct ? <Button size="small" onClick={p.onLinkFiles}>+ Collega da Drive</Button> : undefined}>
               {files.length ? (
-                <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-                  {files.map((f) => {
-                    const ext = (f.name.split('.').pop() || '').slice(0, 4).toUpperCase()
-                    return (
-                      <Box component="li" key={f.id} sx={{ display: 'grid', gridTemplateColumns: '32px minmax(0,1fr) auto', gap: 1.25, alignItems: 'center', py: 1, '& + &': { borderTop: '1px solid', borderColor: 'divider' } }}>
-                        <Box sx={{ width: 32, height: 32, borderRadius: '7px', display: 'grid', placeItems: 'center', ...mono, fontSize: 9, fontWeight: 650, ...(ext === 'PDF' ? { bgcolor: 'error.light', color: 'error.main' } : { bgcolor: 'archie.neutralBg', color: 'text.secondary' }) }}>{ext || 'FILE'}</Box>
-                        <Box sx={{ minWidth: 0 }}>
-                          <Typography noWrap sx={{ fontSize: 13, fontWeight: 550 }}>{f.name}</Typography>
-                          <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{formatBytes(f.size)} · in Drive</Typography>
-                        </Box>
-                        <Box sx={{ display: 'inline-flex' }}>
-                          <Tooltip title="Scarica"><IconButton size="small" aria-label={`Scarica ${f.name}`} component="a" href={`/api/drive-files/${f.id}/download/`} target="_blank" rel="noopener"><CampoIcon name="download" size={15} /></IconButton></Tooltip>
-                          {canAct ? (
-                            <Tooltip title="Scollega dal task (il file resta in Drive)">
-                              <span><IconButton size="small" aria-label={`Scollega ${f.name}`} disabled={p.unlinkingId !== null} onClick={() => p.onUnlinkFile(f.id)}>
-                                {p.unlinkingId === f.id ? <CircularProgress size={14} /> : <CampoIcon name="x" size={15} />}
-                              </IconButton></span>
-                            </Tooltip>
-                          ) : null}
-                        </Box>
-                      </Box>
-                    )
-                  })}
-                </Box>
+                <FileTiles ariaLabel="File collegati" items={files.map((f) => ({
+                  key: f.id, name: f.name, url: `/api/drive-files/${f.id}/download/`, meta: `${formatBytes(f.size)} · in Drive`,
+                  extra: canAct ? (
+                    <Tooltip title="Scollega dal task (il file resta in Drive)">
+                      <span><IconButton size="small" aria-label={`Scollega ${f.name}`} disabled={p.unlinkingId !== null} onClick={() => p.onUnlinkFile(f.id)}>
+                        {p.unlinkingId === f.id ? <CircularProgress size={14} /> : <CampoIcon name="x" size={15} />}
+                      </IconButton></span>
+                    </Tooltip>
+                  ) : undefined,
+                }))} />
               ) : <RecordEmpty>Nessun file collegato.</RecordEmpty>}
               <Typography sx={{ display: 'flex', gap: 0.75, alignItems: 'center', mt: 1, fontSize: 11, color: 'text.disabled' }}><CampoIcon name="folder" size={12} />I file restano nella loro cartella di Drive: il task ne tiene solo il collegamento.</Typography>
             </RecordSection>
           </Box>
 
           <Box id="task-att" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection title={<>Attività<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{items.length}</Box></>}
+            <RecordSection icon="chat" title={<>Attività<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{items.length}</Box></>}
               end={
                 <Box role="group" aria-label="Filtra attività" sx={{ display: 'inline-flex', gap: '2px', p: '2px', borderRadius: '7px', bgcolor: 'archie.neutralBg' }}>
                   {([['all', 'Tutto', items.length], ['cm', 'Commenti', p.comments.length], ['ev', 'Modifiche', visible.length]] as const).map(([k, l, n]) => (
@@ -347,7 +334,7 @@ export default function AreaTaskDetailCard(p: Props) {
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Task" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Dettagli">
+          <RecordSection icon="info" title="Dettagli">
             <RecordGrid>
               {editing ? <RecordField editing label="Titolo" value={draft.title} onChange={set('title')} dirty={isDirty('title')} wide /> : null}
               <QuickPick label="Stato" disabled={!canAct} value={<><TaskStatusBadge status={t.status} />{t.status === 'in_attesa' && t.waiting_reason_label ? <Box component="span" sx={{ ml: 0.75, fontSize: 12, color: 'text.secondary' }}>{t.waiting_reason_label}</Box> : null}</>}
@@ -372,7 +359,7 @@ export default function AreaTaskDetailCard(p: Props) {
             </RecordGrid>
           </RecordSection>
 
-          <RecordSection title="Tempo"><TaskTimeline task={t} /></RecordSection>
+          <RecordSection icon="clock" title="Tempo" tone={isOpenTask(t) && t.due_date && daysTo(t.due_date) < 0 ? 'error' : undefined}><TaskTimeline task={t} /></RecordSection>
 
           {(open || issueTrashed) && p.canConvert ? (
             <ButtonBase onClick={p.onConvert} aria-label="Trasforma in issue: serve un intervento su un cliente" sx={{

@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tipi di card · ARCHIE</title>
+<!--
+  Anteprima 26/11/2026: catalogo dei tipi di card delle finestre dei record, con lo standard della finestra
+  della issue (issd-base, variante A) applicato a ciascuno: fascia del titolo, icona colorata a tratto normale,
+  niente filigrana nelle card. Dove c'è da scegliere, 2-3 varianti; la scelta si segna col pulsante e finisce
+  nella barra in basso («Copia le scelte»).
+-->
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-400_600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c; --primary-ink: #fff;
+  --bg: #eef2f1; --surface: #fff; --surface-2: #f5f8f7; --rail: #e3eae8;
+  --border: #d5dedb; --border-strong: #b9c7c3;
+  --text: #15201e; --muted: #5b6b67; --faint: #66766f;
+  --field: #e2f0eb; --band: #17463c; --band-2: #1f5a4d;
+  --success: #2e7d4f; --success-bg: #e3f3e9;
+  --warning: #9a5b00; --warning-bg: #fbefd9;
+  --error: #c2362b;   --error-bg: #fbe5e2;
+  --info: #2f5f9e;    --info-bg: #e5edf8;
+  --neutral-bg: #edf1f0;
+  --shadow-float: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+  --focus: 0 0 0 3px rgb(31 107 92 / .28);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --primary-ink: #0f1615;
+  --bg: #0f1615; --surface: #151e1c; --surface-2: #1a2523; --rail: #121a19;
+  --border: #2a3734; --border-strong: #3a4a46;
+  --text: #e4ecea; --muted: #93a4a0; --faint: #8a9b97;
+  --field: #183a33; --band: #123a32; --band-2: #1a4c41;
+  --success: #6cc48f; --success-bg: #17301f;
+  --warning: #e0a648; --warning-bg: #33260f;
+  --error: #f0786d;   --error-bg: #3a1a17;
+  --info: #7fa9e0;    --info-bg: #17253a;
+  --neutral-bg: #1e2927;
+  --shadow-float: 0 16px 40px -12px rgb(0 0 0 / .6);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 400 13px/1.5 Geist, system-ui, sans-serif; color: var(--text); background: var(--bg); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; padding-bottom: 72px; }
+::selection { background: var(--field); color: var(--text); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: var(--focus); }
+a { color: var(--primary); }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+/* Barra in alto */
+.pv { position: sticky; top: 0; z-index: 30; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 24px; background: var(--rail); border-bottom: 1px solid var(--border); }
+.pv b { font-weight: 650; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; height: 30px; padding: 0 12px; font-weight: 550; font-size: 12px; cursor: pointer; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--field); color: var(--primary); }
+.pv nav { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+.pv nav a { font-size: 12px; font-weight: 550; color: var(--muted); text-decoration: none; padding: 4px 8px; border-radius: 6px; }
+.pv nav a:hover { background: var(--surface); color: var(--text); }
+
+main { max-width: 1180px; margin: 0 auto; padding: 28px 24px; }
+.intro { max-width: 78ch; color: var(--muted); margin: 0 0 8px; }
+.intro b { color: var(--text); }
+
+/* Un tipo */
+.type { margin-top: 36px; scroll-margin-top: 64px; }
+.type > h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.type > p { margin: 4px 0 0; color: var(--muted); max-width: 80ch; }
+.type > p.where { font-size: 12px; color: var(--muted); }
+.vars { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 14px; align-items: start; }
+.vars.wide { grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); }
+.var { display: grid; gap: 8px; align-content: start; }
+.vh { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; }
+.vh b { font-weight: 650; }
+.vh span { grid-row: 2; grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.vh .pick { grid-row: 1; grid-column: 2; }
+.pick { height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
+.pick[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.var.chosen .card, .var.chosen .band { box-shadow: 0 0 0 2px var(--primary); }
+.stage { background: var(--bg); border: 1px dashed var(--border-strong); border-radius: 12px; padding: 12px; display: grid; gap: 12px; }
+
+/* Card standard (come nella issue) */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; min-width: 0; }
+.ch { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 18px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.ch .ic { color: var(--primary); display: inline-flex; }
+.ch h3 { margin: 0; font-size: 14px; font-weight: 650; }
+.ch .n { font-size: 12px; color: var(--muted); }
+.ch .end { margin-left: auto; font-size: 12px; font-weight: 550; color: var(--primary); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.ch .tgl { margin-left: auto; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.cb { padding: 14px 18px 18px; }
+.card.err { background: var(--error-bg); border-color: color-mix(in srgb, var(--error) 30%, transparent); }
+.card.err .ch { background: color-mix(in srgb, var(--error) 7%, var(--error-bg)); border-color: color-mix(in srgb, var(--error) 22%, transparent); }
+.card.err .ch .ic { color: var(--error); }
+.card.warn { background: var(--warning-bg); border-color: color-mix(in srgb, var(--warning) 30%, transparent); }
+.card.warn .ch { background: color-mix(in srgb, var(--warning) 7%, var(--warning-bg)); border-color: color-mix(in srgb, var(--warning) 22%, transparent); }
+.card.warn .ch .ic { color: var(--warning); }
+
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 5px; font-size: 11.5px; font-weight: 550; white-space: nowrap; }
+.chip.ok { background: var(--success-bg); color: var(--success); }
+.chip.no { background: var(--neutral-bg); color: var(--muted); }
+.chip.bad { background: var(--error-bg); color: var(--error); }
+.chip.wa { background: var(--warning-bg); color: var(--warning); }
+.chip.in { background: var(--info-bg); color: var(--info); }
+.miss { color: var(--warning); font-weight: 550; }
+
+/* Testate */
+.band { position: relative; isolation: isolate; overflow: hidden; border-radius: 12px; padding: 16px 20px; color: #fff; background: linear-gradient(160deg, var(--band-2), var(--band)); display: flex; gap: 14px; align-items: center; }
+.band .av { width: 48px; height: 48px; border-radius: 10px; display: grid; place-items: center; background: rgb(255 255 255 / .14); font-weight: 650; font-size: 17px; flex-shrink: 0; }
+.band .bt { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -.01em; }
+.band .sub { font-size: 12.5px; color: rgb(255 255 255 / .74); }
+.band .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.band .tag { height: 20px; padding: 0 8px; border-radius: 5px; font-size: 11.5px; font-weight: 550; display: inline-flex; align-items: center; background: rgb(255 255 255 / .12); color: #e6f2ee; }
+.band .tag b { color: #fff; margin-right: 4px; }
+.band .tag.w { background: rgb(224 164 58 / .28); color: #fde9c4; }
+.band .wm { position: absolute; z-index: -1; pointer-events: none; color: rgb(255 255 255 / .065); }
+.band .wm.txt { right: 16px; bottom: -28px; font: 600 112px/1 "Geist Mono"; letter-spacing: -.04em; }
+.band .wm.ico { right: -10px; top: -26px; width: 150px; height: 150px; }
+.band .wm.ico svg { width: 100%; height: 100%; stroke-width: .9; }
+
+/* Dati */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.f label { display: block; font-size: 11.5px; font-weight: 550; color: var(--muted); margin-bottom: 2px; }
+.f.w { grid-column: 1 / -1; }
+.dl { display: grid; margin: 0; }
+.dl > div { display: grid; grid-template-columns: 104px 1fr auto; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); }
+.dl > div:first-child { border-top: 0; padding-top: 0; }
+.dl dt { font-size: 12px; color: var(--muted); }
+.dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.dl .cp { border: 0; background: none; color: var(--faint); cursor: pointer; padding: 0; opacity: 0; display: inline-flex; }
+.dl > div:hover .cp, .dl .cp:focus-visible { opacity: 1; }
+
+/* Collegati */
+.rows { display: grid; }
+.r { display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.r:first-child { border-top: 0; padding-top: 0; }
+.r .ri { color: var(--primary); display: inline-flex; }
+.r .rt { font-weight: 600; }
+.r .rs { font-size: 12px; color: var(--muted); }
+.r .chev { color: var(--faint); }
+.r:hover .rt { color: var(--primary); }
+.r .tail { display: inline-flex; align-items: center; gap: 6px; }
+.more { margin-top: 10px; font-size: 12px; font-weight: 550; color: var(--primary); cursor: pointer; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tile { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; cursor: pointer; background: var(--surface); }
+.tile:hover { border-color: var(--border-strong); }
+.tile .tt { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.tile .tt svg { color: var(--primary); }
+.tile .ts { font-size: 12px; color: var(--muted); }
+.tile .dot { width: 7px; height: 7px; border-radius: 50%; margin-left: auto; }
+
+/* Testo libero */
+.note { margin: 0; line-height: 1.6; white-space: pre-wrap; max-width: 72ch; }
+.signed { background: var(--field); border-radius: 8px; padding: 10px 12px; }
+.signed .by { margin-top: 8px; font-size: 11.5px; color: var(--muted); }
+.empty { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px dashed var(--border-strong); border-radius: 8px; color: var(--muted); font-size: 12.5px; }
+.empty .btn { margin-left: auto; }
+.btn { height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); font-weight: 550; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+
+/* Allegati */
+.thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.th { width: 164px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 6px 8px; background: var(--surface); }
+.th .pic { height: 100px; border-radius: 5px; overflow: hidden; position: relative; display: block; }
+.th .pic svg { width: 100%; height: 100%; display: block; }
+.th .lbl { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .55); color: #fff; font: 600 11px "Geist Mono"; }
+.th .nm { padding: 6px 4px 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th .sz { padding: 0 4px; font-size: 11.5px; color: var(--muted); }
+.files { display: grid; margin-top: 10px; }
+.file { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--border); }
+.file:first-child { border-top: 0; }
+.ft { width: 28px; height: 32px; border-radius: 4px; display: grid; place-items: end center; padding-bottom: 3px; font: 600 11px "Geist Mono"; color: #fff; background: #c2362b; }
+.file small { display: block; color: var(--muted); font-size: 11.5px; }
+
+/* Cronologia */
+.log { display: grid; gap: 10px; }
+.lg { display: grid; grid-template-columns: 10px 1fr auto; gap: 10px; align-items: baseline; font-size: 12.5px; color: var(--muted); }
+.lg i { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); align-self: center; }
+.lg b { color: var(--text); font-weight: 600; }
+.lg time { font-size: 11.5px; white-space: nowrap; }
+.days { display: grid; gap: 14px; }
+.day h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
+.tline { list-style: none; margin: 0; padding: 0; display: grid; }
+.tline li { position: relative; display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; padding-bottom: 10px; font-size: 12.5px; color: var(--muted); }
+.tline li:last-child { padding-bottom: 0; }
+.tline li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; border-radius: 1px; background: var(--border); }
+.tline li i { width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--surface); border: 2px solid var(--primary); }
+.tline li b { color: var(--text); font-weight: 600; }
+.tline time { font-size: 11.5px; }
+.who { display: grid; gap: 10px; }
+.wh { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; font-size: 12.5px; color: var(--muted); }
+.wh .av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 650; color: #fff; }
+.wh b { color: var(--text); font-weight: 600; }
+.wh time { display: block; font-size: 11.5px; color: var(--faint); }
+
+/* Tempo */
+.bar { height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; display: flex; }
+.card.err .bar, .card.warn .bar { background: var(--surface); }
+.tlrow { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.tlrow b { color: var(--text); font-weight: 600; }
+.big { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+
+/* Sicurezza */
+.creds { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 14px; align-items: center; font-size: 12.5px; }
+.creds span:nth-child(3n+1) { color: var(--muted); }
+.creds button { border: 0; background: none; color: var(--primary); cursor: pointer; font-size: 12px; font-weight: 550; padding: 0; }
+.card.vault .ch { background-color: var(--band); background-image: linear-gradient(160deg, var(--band-2), var(--band)); border-color: transparent; color: #fff; }
+.card.vault .ch .ic { color: #fff; }
+.card.vault .ch .n { color: rgb(255 255 255 / .74); }
+.card.safe { background: color-mix(in srgb, var(--field) 55%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 22%, var(--border)); }
+.card.safe .ch { background: var(--field); border-color: color-mix(in srgb, var(--primary) 18%, var(--border)); }
+.hint { font-size: 11.5px; color: var(--muted); margin-top: 10px; display: flex; align-items: center; gap: 6px; }
+
+/* Barra delle scelte */
+.picks { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 24px; background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -8px 24px -16px rgb(16 40 34 / .3); }
+.picks .sum { flex: 1; font-size: 12.5px; color: var(--muted); min-width: 240px; }
+.picks .sum b { color: var(--text); }
+.picks .btn.pri { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+
+@media (max-width: 700px) {
+  main { padding: 20px 16px; }
+  .pv { padding: 10px 16px; }
+  .vars, .vars.wide { grid-template-columns: 1fr; }
+  .picks { padding: 10px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="building" viewBox="0 0 16 16"><path d="M3 14V3h6v11M9 6h4v8M5 6h2M5 9h2M2 14h12"/></symbol>
+    <symbol id="pin" viewBox="0 0 16 16"><path d="M8 14s-4.5-4-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 10 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></symbol>
+    <symbol id="server" viewBox="0 0 16 16"><rect x="3" y="2.5" width="10" height="4" rx="1"/><rect x="3" y="9.5" width="10" height="4" rx="1"/><path d="M5.5 4.5h.01M5.5 11.5h.01"/></symbol>
+    <symbol id="info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.5v3M8 5.2h.01"/></symbol>
+    <symbol id="note" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></symbol>
+    <symbol id="folder" viewBox="0 0 16 16"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="history" viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 3v2.5H5"/><path d="M8 5.5V8l2 1.2"/></symbol>
+    <symbol id="clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></symbol>
+    <symbol id="lock" viewBox="0 0 16 16"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></symbol>
+    <symbol id="chevR" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+    <symbol id="chevD" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+    <symbol id="copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.2"/><path d="M10.5 5.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h1.5"/></symbol>
+    <symbol id="hospital" viewBox="0 0 64 64"><path d="M8 58V18h48v40M4 58h56M24 58V44h16v14M28 30h8M32 26v8M14 26h4M14 36h4M46 26h4M46 36h4M20 18V8h24v10"/></symbol>
+    <symbol id="plus" viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></symbol>
+  </defs>
+</svg>
+
+<div class="pv" role="toolbar" aria-label="Anteprima">
+  <b>Tipi di card</b>
+  <nav aria-label="Tipi">
+    <a href="#testate">Testate</a><a href="#dati">Dati</a><a href="#collegati">Collegati</a><a href="#testo">Testo libero</a>
+    <a href="#allegati">Allegati</a><a href="#cronologia">Cronologia</a><a href="#tempo">Tempo</a><a href="#sicurezza">Sicurezza</a>
+  </nav>
+  <div class="seg" id="tSeg"><button data-t="light" aria-pressed="true">Chiaro</button><button data-t="dark" aria-pressed="false">Scuro</button></div>
+</div>
+
+<main>
+  <p class="intro">Tutte le card seguono già lo standard della <a href="issd-base.html">finestra della issue</a>: <b>fascia del titolo</b>, <b>icona colorata a tratto normale</b>, nessuna filigrana dentro le card. Qui si sceglie solo, tipo per tipo, come si presenta il contenuto. Segna la variante che preferisci con «Scegli»: le scelte finiscono nella barra in basso.</p>
+  <p class="intro">I <b>record di lavoro</b> (issue, task di area, PO, contratti, manutenzione, bug, casi ServiceNow) avranno le proprietà nella testata come la issue; le <b>anagrafiche</b> (cliente, sito, contatto, inventario, utente) tengono avatar e card Dati.</p>
+
+  <!-- ═══ Testate ═══ -->
+  <section class="type" id="testate" data-type="Testate anagrafiche">
+    <h2>Testate delle anagrafiche</h2>
+    <p>Nelle issue la filigrana è il numero. Nelle anagrafiche non c'è sempre un numero: si può lasciare pulita, usare il codice o la sagoma del tipo.</p>
+    <p class="where">Cliente, sito, contatto, inventario, MI, utente, gruppo.</p>
+    <div class="vars">
+      <div class="var" data-v="A"><div class="vh"><b>A · Pulita</b><span>come oggi</span><button class="pick">Scegli A</button></div>
+        <div class="band"><span class="av">AI</span><div><div class="bt">AUSL Imola</div><div class="sub">Cliente · codice 002 · Imola (BO)</div><div class="tags"><span class="tag"><b>12</b>siti</span><span class="tag"><b>48</b>inventari</span><span class="tag w"><b>3</b>issue aperte</span></div></div></div>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Codice</b><span>codice cliente, K-number, hostname</span><button class="pick">Scegli B</button></div>
+        <div class="band"><span class="wm txt" aria-hidden="true">002</span><span class="av">AI</span><div><div class="bt">AUSL Imola</div><div class="sub">Cliente · codice 002 · Imola (BO)</div><div class="tags"><span class="tag"><b>12</b>siti</span><span class="tag"><b>48</b>inventari</span><span class="tag w"><b>3</b>issue aperte</span></div></div></div>
+      </div>
+      <div class="var" data-v="C"><div class="vh"><b>C · Sagoma</b><span>disegno del tipo di record</span><button class="pick">Scegli C</button></div>
+        <div class="band"><span class="wm ico" aria-hidden="true"><svg class="i"><use href="#hospital"/></svg></span><span class="av">AI</span><div><div class="bt">AUSL Imola</div><div class="sub">Cliente · codice 002 · Imola (BO)</div><div class="tags"><span class="tag"><b>12</b>siti</span><span class="tag"><b>48</b>inventari</span><span class="tag w"><b>3</b>issue aperte</span></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Dati ═══ -->
+  <section class="type" id="dati" data-type="Dati">
+    <h2>Dati</h2>
+    <p>Etichetta e valore. Nelle anagrafiche resta la card principale della colonna a lato.</p>
+    <p class="where">Anagrafica, Dati, Dettagli tecnici, Identità, Recapiti, Importo, Periodo.</p>
+    <div class="vars">
+      <div class="var" data-v="A"><div class="vh"><b>A · Griglia</b><span>etichetta sopra, due colonne (come oggi)</span><button class="pick">Scegli A</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#info"/></svg></span><h3>Anagrafica</h3></header><div class="cb">
+          <div class="grid2">
+            <div class="f w"><label>Indirizzo</label>Viale Amendola 2</div>
+            <div class="f"><label>Città</label>Imola (BO)</div>
+            <div class="f"><label>CAP</label>40026</div>
+            <div class="f"><label>Telefono</label><span class="mono">0542 662111</span></div>
+            <div class="f"><label>Partita IVA</label><span class="mono">02406911202</span></div>
+            <div class="f w"><label>PEC</label><span class="miss">manca</span></div>
+          </div>
+        </div></section>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Righe</b><span>etichetta a sinistra, «copia» al passaggio</span><button class="pick">Scegli B</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#info"/></svg></span><h3>Anagrafica</h3></header><div class="cb">
+          <dl class="dl">
+            <div><dt>Indirizzo</dt><dd>Viale Amendola 2, 40026 Imola (BO)</dd><span></span></div>
+            <div><dt>Telefono</dt><dd class="mono">0542 662111</dd><button class="cp" aria-label="Copia il telefono"><svg class="i" style="width:14px;height:14px"><use href="#copy"/></svg></button></div>
+            <div><dt>Partita IVA</dt><dd class="mono">02406911202</dd><button class="cp" aria-label="Copia la partita IVA"><svg class="i" style="width:14px;height:14px"><use href="#copy"/></svg></button></div>
+            <div><dt>PEC</dt><dd><span class="miss">manca</span></dd><span></span></div>
+          </dl>
+        </div></section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Collegati ═══ -->
+  <section class="type" id="collegati" data-type="Collegati">
+    <h2>Collegati</h2>
+    <p>Elenco di record legati a questo, ognuno apribile. È il tipo più diffuso nella colonna centrale.</p>
+    <p class="where">Siti, Inventari, Device, Referenti, Membri, Gruppi, Issue aperte, Dove si trova, Sulla stessa workstation.</p>
+    <div class="vars wide">
+      <div class="var" data-v="A"><div class="vh"><b>A · Righe</b><span>icona, nome, dettaglio, freccia</span><button class="pick">Scegli A</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#server"/></svg></span><h3>Inventari</h3><span class="n">48</span></header><div class="cb">
+          <div class="rows">
+            <div class="r"><span class="ri"><svg class="i"><use href="#server"/></svg></span><div><div class="rt">CT 2 · Siemens SOMATOM</div><div class="rs"><span class="mono">aimct02</span> · K-<span class="mono">104812</span></div></div><svg class="i chev"><use href="#chevR"/></svg></div>
+            <div class="r"><span class="ri"><svg class="i"><use href="#server"/></svg></span><div><div class="rt">Server applicativo RIS</div><div class="rs"><span class="mono">aimris01</span> · K-<span class="mono">104655</span></div></div><svg class="i chev"><use href="#chevR"/></svg></div>
+            <div class="r"><span class="ri"><svg class="i"><use href="#server"/></svg></span><div><div class="rt">Storage immagini</div><div class="rs"><span class="mono">aimstor01</span> · K-<span class="mono">103990</span></div></div><svg class="i chev"><use href="#chevR"/></svg></div>
+          </div>
+          <div class="more">Vedi tutti e 48</div>
+        </div></section>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Righe con stato</b><span>etichetta di stato e issue aperte a destra</span><button class="pick">Scegli B</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#server"/></svg></span><h3>Inventari</h3><span class="n">48</span><span class="end">Vedi tutti</span></header><div class="cb">
+          <div class="rows">
+            <div class="r"><span class="ri"><svg class="i"><use href="#server"/></svg></span><div><div class="rt">CT 2 · Siemens SOMATOM</div><div class="rs"><span class="mono">aimct02</span> · K-<span class="mono">104812</span></div></div><span class="tail"><span class="chip bad">2 issue</span><span class="chip ok">In uso</span></span></div>
+            <div class="r"><span class="ri"><svg class="i"><use href="#server"/></svg></span><div><div class="rt">Server applicativo RIS</div><div class="rs"><span class="mono">aimris01</span> · K-<span class="mono">104655</span></div></div><span class="tail"><span class="chip ok">In uso</span></span></div>
+            <div class="r"><span class="ri"><svg class="i"><use href="#server"/></svg></span><div><div class="rt">Storage immagini</div><div class="rs"><span class="mono">aimstor01</span> · K-<span class="mono">103990</span></div></div><span class="tail"><span class="chip no">Dismesso</span></span></div>
+          </div>
+        </div></section>
+      </div>
+      <div class="var" data-v="C"><div class="vh"><b>C · Tessere</b><span>griglia compatta, pallino di stato</span><button class="pick">Scegli C</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#server"/></svg></span><h3>Inventari</h3><span class="n">48</span><span class="end">Vedi tutti</span></header><div class="cb">
+          <div class="tiles">
+            <div class="tile"><div class="tt"><svg class="i"><use href="#server"/></svg>CT 2<span class="dot" style="background:var(--error)" title="2 issue aperte"></span></div><div class="ts">Siemens SOMATOM</div><div class="ts mono">aimct02</div></div>
+            <div class="tile"><div class="tt"><svg class="i"><use href="#server"/></svg>RIS<span class="dot" style="background:var(--success)" title="In uso"></span></div><div class="ts">Server applicativo</div><div class="ts mono">aimris01</div></div>
+            <div class="tile"><div class="tt"><svg class="i"><use href="#server"/></svg>Storage<span class="dot" style="background:var(--border-strong)" title="Dismesso"></span></div><div class="ts">Storage immagini</div><div class="ts mono">aimstor01</div></div>
+          </div>
+        </div></section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Testo libero ═══ -->
+  <section class="type" id="testo" data-type="Testo libero">
+    <h2>Testo libero</h2>
+    <p>Note e descrizioni scritte a mano. Conta come si legge e come appare quando è vuoto.</p>
+    <p class="where">Note (8 finestre), Descrizione, Nota, Richiesta.</p>
+    <div class="vars">
+      <div class="var" data-v="A"><div class="vh"><b>A · Semplice</b><span>testo nella card, vuoto in grigio</span><button class="pick">Scegli A</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#note"/></svg></span><h3>Note</h3></header><div class="cb">
+          <p class="note">Accesso al CED dal piano -1, chiedere il badge in portineria. Il referente preferisce essere chiamato al mattino.</p>
+        </div></section>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#note"/></svg></span><h3>Note</h3></header><div class="cb">
+          <p class="note" style="color:var(--faint)">Nessuna nota.</p>
+        </div></section>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Nota firmata</b><span>su campo sterile, chi e quando; vuoto con «Scrivi»</span><button class="pick">Scegli B</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#note"/></svg></span><h3>Note</h3></header><div class="cb">
+          <div class="signed"><p class="note">Accesso al CED dal piano -1, chiedere il badge in portineria. Il referente preferisce essere chiamato al mattino.</p><div class="by">Marco Bassi · aggiornata il 18/11/2026</div></div>
+        </div></section>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#note"/></svg></span><h3>Note</h3></header><div class="cb">
+          <div class="empty">Nessuna nota. Le note aiutano chi interviene dopo di te.<button class="btn"><svg class="i" style="width:14px;height:14px"><use href="#plus"/></svg>Scrivi</button></div>
+        </div></section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Allegati ═══ -->
+  <section class="type" id="allegati" data-type="Allegati">
+    <h2>Allegati e documenti</h2>
+    <p>Le immagini in miniatura come nelle issue. Da scegliere: i PDF (contratti, offerte, rapportini) restano righe o diventano miniature della prima pagina?</p>
+    <p class="where">Allegati, Screenshot, Documenti, Documento, Rapportino firmato.</p>
+    <div class="vars wide">
+      <div class="var" data-v="A"><div class="vh"><b>A · Immagini in miniatura, PDF in righe</b><span>come nelle issue</span><button class="pick">Scegli A</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#folder"/></svg></span><h3>Documenti</h3><span class="n">3</span></header><div class="cb">
+          <div class="thumbs"><div class="th"><span class="pic"><svg viewBox="0 0 152 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="152" height="100" fill="#cdd9d5"/><rect x="0" y="62" width="152" height="38" fill="#9fb3ad"/><rect x="18" y="26" width="46" height="40" rx="3" fill="#eef2f1"/><rect x="74" y="34" width="56" height="32" rx="3" fill="#eef2f1"/><circle cx="126" cy="16" r="8" fill="#f6e7b8"/></svg><span class="lbl">JPG</span></span><div class="nm">armadio-rack.jpg</div><div class="sz">1,2 MB · Anna Ferri</div></div></div>
+          <div class="files">
+            <div class="file"><span class="ft">PDF</span><div>contratto-2026.pdf<small>412 KB · Federico Mutuale</small></div></div>
+            <div class="file"><span class="ft">PDF</span><div>offerta-rinnovo.pdf<small>188 KB · Nicole Spazzoli</small></div></div>
+          </div>
+        </div></section>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Tutto in miniatura</b><span>anche la prima pagina dei PDF</span><button class="pick">Scegli B</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#folder"/></svg></span><h3>Documenti</h3><span class="n">3</span></header><div class="cb">
+          <div class="thumbs">
+            <div class="th"><span class="pic"><svg viewBox="0 0 152 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="152" height="100" fill="#cdd9d5"/><rect x="0" y="62" width="152" height="38" fill="#9fb3ad"/><rect x="18" y="26" width="46" height="40" rx="3" fill="#eef2f1"/><rect x="74" y="34" width="56" height="32" rx="3" fill="#eef2f1"/><circle cx="126" cy="16" r="8" fill="#f6e7b8"/></svg><span class="lbl">JPG</span></span><div class="nm">armadio-rack.jpg</div><div class="sz">1,2 MB · Anna Ferri</div></div>
+            <div class="th"><span class="pic"><svg viewBox="0 0 152 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="152" height="100" fill="#dfe6e4"/><rect x="38" y="8" width="76" height="100" fill="#fff"/><rect x="46" y="18" width="40" height="5" fill="#1f6b5c"/><rect x="46" y="30" width="60" height="3" fill="#c9d3d0"/><rect x="46" y="37" width="56" height="3" fill="#c9d3d0"/><rect x="46" y="44" width="60" height="3" fill="#c9d3d0"/><rect x="46" y="51" width="40" height="3" fill="#c9d3d0"/><rect x="46" y="62" width="60" height="3" fill="#c9d3d0"/><rect x="46" y="69" width="50" height="3" fill="#c9d3d0"/></svg><span class="lbl">PDF</span></span><div class="nm">contratto-2026.pdf</div><div class="sz">412 KB · 6 pagine</div></div>
+            <div class="th"><span class="pic"><svg viewBox="0 0 152 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="152" height="100" fill="#dfe6e4"/><rect x="38" y="8" width="76" height="100" fill="#fff"/><rect x="46" y="18" width="30" height="5" fill="#2f5f9e"/><rect x="46" y="30" width="60" height="3" fill="#c9d3d0"/><rect x="46" y="37" width="60" height="3" fill="#c9d3d0"/><rect x="46" y="50" width="60" height="22" fill="#edf1f0"/><rect x="80" y="78" width="26" height="4" fill="#1f6b5c"/></svg><span class="lbl">PDF</span></span><div class="nm">offerta-rinnovo.pdf</div><div class="sz">188 KB · 2 pagine</div></div>
+          </div>
+        </div></section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Cronologia ═══ -->
+  <section class="type" id="cronologia" data-type="Cronologia">
+    <h2>Cronologia</h2>
+    <p>Chi ha cambiato cosa e quando. Dove ci sono commenti resta la chat delle issue; qui si sceglie per le modifiche e gli storici.</p>
+    <p class="where">Attività recente (10 finestre), Storia, Storico dell'oggetto, Storico rapportini.</p>
+    <div class="vars">
+      <div class="var" data-v="A"><div class="vh"><b>A · Elenco</b><span>una riga per modifica (come oggi)</span><button class="pick">Scegli A</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#history"/></svg></span><h3>Attività recente</h3></header><div class="cb">
+          <div class="log">
+            <div class="lg"><i></i><span><b>Marco Bassi</b> ha cambiato il referente in Laura Conti</span><time>oggi 09:12</time></div>
+            <div class="lg"><i></i><span><b>Anna Ferri</b> ha aggiunto 2 inventari</span><time>ieri 16:40</time></div>
+            <div class="lg"><i></i><span><b>Federico Mutuale</b> ha aggiornato le note</span><time>18/11</time></div>
+            <div class="lg"><i></i><span><b>Federico Mutuale</b> ha creato il sito</span><time>02/09</time></div>
+          </div>
+        </div></section>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Per giorno</b><span>linea del tempo raggruppata</span><button class="pick">Scegli B</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#history"/></svg></span><h3>Attività recente</h3></header><div class="cb">
+          <div class="days">
+            <div class="day"><h4>Oggi</h4><ol class="tline"><li><i></i><span><b>Marco Bassi</b> ha cambiato il referente in Laura Conti</span><time>09:12</time></li></ol></div>
+            <div class="day"><h4>Ieri</h4><ol class="tline"><li><i></i><span><b>Anna Ferri</b> ha aggiunto 2 inventari</span><time>16:40</time></li></ol></div>
+            <div class="day"><h4>Prima</h4><ol class="tline"><li><i></i><span><b>Federico Mutuale</b> ha aggiornato le note</span><time>18/11</time></li><li><i></i><span><b>Federico Mutuale</b> ha creato il sito</span><time>02/09</time></li></ol></div>
+          </div>
+        </div></section>
+      </div>
+      <div class="var" data-v="C"><div class="vh"><b>C · Con la persona</b><span>pallino con le iniziali nel suo colore</span><button class="pick">Scegli C</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#history"/></svg></span><h3>Attività recente</h3></header><div class="cb">
+          <div class="who">
+            <div class="wh"><span class="av" style="background:#2f7f6d">MB</span><span><b>Marco Bassi</b> ha cambiato il referente in Laura Conti<time>oggi 09:12</time></span></div>
+            <div class="wh"><span class="av" style="background:#4a6fa5">AF</span><span><b>Anna Ferri</b> ha aggiunto 2 inventari<time>ieri 16:40</time></span></div>
+            <div class="wh"><span class="av" style="background:#8a6a2a">FM</span><span><b>Federico Mutuale</b> ha aggiornato le note<time>18/11</time></span></div>
+          </div>
+        </div></section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Tempo ═══ -->
+  <section class="type" id="tempo" data-type="Tempo e scadenze">
+    <h2>Tempo e scadenze</h2>
+    <p>Come nelle issue: barra del periodo e tappe dalla freccia. Da scegliere: la card si colora solo quando è scaduta, o anche nel periodo di preavviso?</p>
+    <p class="where">Tempo (issue, task), Scadenza e Promemoria di rinnovo (contratti), Programmazione (piani di manutenzione), Periodo (ferie).</p>
+    <div class="vars">
+      <div class="var" data-v="A"><div class="vh"><b>A · Rossa solo se scaduta</b><span>in preavviso resta neutra, con l'etichetta ambra</span><button class="pick">Scegli A</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#clock"/></svg></span><h3>Scadenza</h3><button class="tgl" aria-label="Mostra le tappe"><svg class="i"><use href="#chevD"/></svg></button></header><div class="cb">
+          <div class="tlrow" style="align-items:flex-end"><span>Scade fra<br><span class="big" style="color:var(--text)">15 giorni</span></span><span class="chip wa">da rinnovare</span></div>
+          <div class="bar" style="margin:12px 0 6px"><span style="width:96%;background:var(--primary)"></span></div>
+          <div class="tlrow" style="font-size:11.5px"><span>01/01/2026</span><span>11/12 promemoria</span><span>31/12/2026</span></div>
+        </div></section>
+        <section class="card err"><header class="ch"><span class="ic"><svg class="i"><use href="#clock"/></svg></span><h3>Scadenza</h3><button class="tgl" aria-label="Mostra le tappe"><svg class="i"><use href="#chevD"/></svg></button></header><div class="cb">
+          <div class="tlrow" style="align-items:flex-end"><span>Scaduto da<br><span class="big" style="color:var(--error)">12 giorni</span></span><span class="chip bad">scaduto</span></div>
+          <div class="bar" style="margin:12px 0 6px"><span style="width:97%;background:var(--primary)"></span><span style="width:3%;background:var(--error)"></span></div>
+          <div class="tlrow" style="font-size:11.5px"><span>15/11/2025</span><span>14/11/2026</span><span>oggi</span></div>
+        </div></section>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Ambra in preavviso, rossa se scaduta</b><span>il colore avvisa prima</span><button class="pick">Scegli B</button></div>
+        <section class="card warn"><header class="ch"><span class="ic"><svg class="i"><use href="#clock"/></svg></span><h3>Scadenza</h3><button class="tgl" aria-label="Mostra le tappe"><svg class="i"><use href="#chevD"/></svg></button></header><div class="cb">
+          <div class="tlrow" style="align-items:flex-end"><span>Scade fra<br><span class="big" style="color:var(--warning)">15 giorni</span></span><span class="chip wa">da rinnovare</span></div>
+          <div class="bar" style="margin:12px 0 6px"><span style="width:90%;background:var(--primary)"></span><span style="width:6%;background:var(--warning)"></span></div>
+          <div class="tlrow" style="font-size:11.5px"><span>01/01/2026</span><span>11/12 promemoria</span><span>31/12/2026</span></div>
+        </div></section>
+        <section class="card err"><header class="ch"><span class="ic"><svg class="i"><use href="#clock"/></svg></span><h3>Scadenza</h3><button class="tgl" aria-label="Mostra le tappe"><svg class="i"><use href="#chevD"/></svg></button></header><div class="cb">
+          <div class="tlrow" style="align-items:flex-end"><span>Scaduto da<br><span class="big" style="color:var(--error)">12 giorni</span></span><span class="chip bad">scaduto</span></div>
+          <div class="bar" style="margin:12px 0 6px"><span style="width:97%;background:var(--primary)"></span><span style="width:3%;background:var(--error)"></span></div>
+          <div class="tlrow" style="font-size:11.5px"><span>15/11/2025</span><span>14/11/2026</span><span>oggi</span></div>
+        </div></section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ Sicurezza ═══ -->
+  <section class="type" id="sicurezza" data-type="Permessi e sicurezza">
+    <h2>Permessi e sicurezza</h2>
+    <p>Credenziali e dati riservati: devono riconoscersi al volo senza sembrare un allarme. La matrice dei permessi resta com'è.</p>
+    <p class="where">Credenziali (inventari, VPN, WiFi), Sicurezza, Permessi speciali, Ruoli.</p>
+    <div class="vars">
+      <div class="var" data-v="A"><div class="vh"><b>A · Come le altre</b><span>solo il lucchetto nella fascia</span><button class="pick">Scegli A</button></div>
+        <section class="card"><header class="ch"><span class="ic"><svg class="i"><use href="#lock"/></svg></span><h3>Credenziali</h3><span class="n">2</span></header><div class="cb">
+          <div class="creds"><span>Sistema</span><span class="mono">service</span><button>Copia</button><span>Password</span><span class="mono">••••••••••</span><button>Mostra</button><span>VNC</span><span class="mono">••••••</span><button>Mostra</button></div>
+        </div></section>
+      </div>
+      <div class="var" data-v="B"><div class="vh"><b>B · Cassaforte</b><span>fascia scura come la testata</span><button class="pick">Scegli B</button></div>
+        <section class="card vault"><header class="ch"><span class="ic"><svg class="i"><use href="#lock"/></svg></span><h3>Credenziali</h3><span class="n">riservate</span></header><div class="cb">
+          <div class="creds"><span>Sistema</span><span class="mono">service</span><button>Copia</button><span>Password</span><span class="mono">••••••••••</span><button>Mostra</button><span>VNC</span><span class="mono">••••••</span><button>Mostra</button></div>
+          <div class="hint"><svg class="i" style="width:13px;height:13px"><use href="#lock"/></svg>Cifrate · le vede solo chi ha il permesso · ogni apertura va nell'Audit</div>
+        </div></section>
+      </div>
+      <div class="var" data-v="C"><div class="vh"><b>C · Campo sterile</b><span>tutta la card in tinta verde chiaro</span><button class="pick">Scegli C</button></div>
+        <section class="card safe"><header class="ch"><span class="ic"><svg class="i"><use href="#lock"/></svg></span><h3>Credenziali</h3><span class="n">2</span></header><div class="cb">
+          <div class="creds"><span>Sistema</span><span class="mono">service</span><button>Copia</button><span>Password</span><span class="mono">••••••••••</span><button>Mostra</button><span>VNC</span><span class="mono">••••••</span><button>Mostra</button></div>
+          <div class="hint"><svg class="i" style="width:13px;height:13px"><use href="#lock"/></svg>Cifrate · le vede solo chi ha il permesso</div>
+        </div></section>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="picks" role="region" aria-label="Le tue scelte">
+  <span class="sum" id="sum"></span>
+  <button class="btn" id="reset">Azzera</button>
+  <button class="btn pri" id="copyPicks">Copia le scelte</button>
+</div>
+
+<script>
+(() => {
+  const root = document.documentElement
+  const KEY = 'card-tipi-scelte'
+  let picks = {}
+  try { picks = JSON.parse(localStorage.getItem(KEY) || '{}') } catch { picks = {} }
+  const types = [...document.querySelectorAll('.type')]
+  const copyBtn = document.getElementById('copyPicks'), sum = document.getElementById('sum')
+
+  function render() {
+    types.forEach((t) => {
+      const name = t.dataset.type
+      t.querySelectorAll('.var').forEach((v) => {
+        const on = picks[name] === v.dataset.v
+        v.classList.toggle('chosen', on)
+        v.querySelector('.pick').setAttribute('aria-pressed', String(on))
+      })
+    })
+    const done = types.filter((t) => picks[t.dataset.type])
+    sum.innerHTML = done.length
+      ? done.map((t) => `${t.dataset.type}: <b>${picks[t.dataset.type]}</b>`).join(' · ') + (done.length < types.length ? ` · mancano ${types.length - done.length}` : '')
+      : `Nessuna scelta ancora: segna una variante per ognuno degli ${types.length} tipi.`
+    try { localStorage.setItem(KEY, JSON.stringify(picks)) } catch {}
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.pick'); if (!b) return
+    const name = b.closest('.type').dataset.type, v = b.closest('.var').dataset.v
+    picks[name] = picks[name] === v ? undefined : v
+    render()
+  })
+  document.getElementById('reset').addEventListener('click', () => { picks = {}; render() })
+  copyBtn.addEventListener('click', () => {
+    const txt = types.map((t) => `${t.dataset.type}: ${picks[t.dataset.type] ?? '—'}`).join('\n')
+    navigator.clipboard?.writeText(txt).then(() => { copyBtn.textContent = 'Copiate'; setTimeout(() => { copyBtn.textContent = 'Copia le scelte' }, 1500) }).catch(() => {})
+  })
+
+  const press = (val) => tSeg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === val)))
+  const setT = (t) => { root.dataset.theme = t; press(t) }
+  tSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setT(b.dataset.t) })
+  setT(location.hash.includes('dark') ? 'dark' : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  render()
+})()
+</script>
+</body>
+</html>

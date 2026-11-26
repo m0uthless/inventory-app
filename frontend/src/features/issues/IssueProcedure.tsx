@@ -28,6 +28,8 @@ export default function IssueProcedure({ wiki, canEdit }: { wiki: IssueWiki; can
   return (
     <RecordSection
       title="Procedura"
+      icon="book"
+      headed
       end={total ? <Typography component="span" sx={{ fontSize: 11.5, fontWeight: 600, color: done === total ? 'success.main' : 'text.secondary' }}>{done} di {total}</Typography> : undefined}
     >
       <Box sx={{ display: 'grid', gap: 1.25 }}>

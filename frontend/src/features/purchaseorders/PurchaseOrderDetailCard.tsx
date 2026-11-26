@@ -1,10 +1,10 @@
 import * as React from 'react'
-import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, Link, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
+import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
 import { useToast } from '@shared/ui/toast'
 import {
   BandChip, BandEditing, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordModal, RecordNotes, RecordSection, RecordSelect, RecordValue,
-  bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft,
+  bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft, FileTiles,
 } from '../../ui/campo'
 import { parseAmount } from '../contracts/contractModel'
 import { Committente } from './PoBadges'
@@ -195,6 +195,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
 
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Purchase Order ${d.id}`} compact
+      watermark={`#${d.id}`}
       title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>#{d.id}</Box>{v.description.trim() || d.description}</>}
       status={<>
         <BandChip>{STATUS_LABEL[d.status]}</BandChip>
@@ -234,7 +235,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         {/* ── Colonna principale ── */}
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Flusso" end={d.status === 'fatturato' ? <Box component="span" sx={{ fontSize: 11, fontWeight: 600, px: 0.75, py: '1px', borderRadius: '5px', bgcolor: 'success.light', color: 'success.main' }}>Completato il {dIt(d.invoiced_at)}</Box> : undefined}>
+          <RecordSection icon="activity" title="Flusso" end={d.status === 'fatturato' ? <Box component="span" sx={{ fontSize: 11, fontWeight: 600, px: 0.75, py: '1px', borderRadius: '5px', bgcolor: 'success.light', color: 'success.main' }}>Completato il {dIt(d.invoiced_at)}</Box> : undefined}>
             {steps.map((st, j) => {
               const done = j <= idx
               const cur = j === idx + 1
@@ -266,7 +267,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
             })}
           </RecordSection>
 
-          <RecordSection title="Importo" end={lockedMoney ? (
+          <RecordSection icon="euro" title="Importo" end={lockedMoney ? (
             <Tooltip title="Descrizione e importo si modificano solo in stato Inserito: riporta il PO indietro dal ⋯ per cambiarli.">
               <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'archie.neutralBg', borderRadius: '5px', px: 0.875, py: '1px' }}><CampoIcon name="lock" size={11} />Bloccato dopo l'invio</Box>
             </Tooltip>
@@ -308,7 +309,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
           <PoReportPanel detail={d} editable={editable} onChanged={p.onReportChanged} />
 
           <Box id="po-doc" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection title={<>Documenti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{d.documents.length}</Box></>}>
+            <RecordSection icon="folder" title={<>Documenti<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{d.documents.length}</Box></>}>
               <Box sx={{ display: 'grid', gap: 2 }}>
                 {SLOTS.map((slot) => {
                   const docs = docsBy(slot)
@@ -326,25 +327,17 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
                         ) : null}
                       </Box>
                       {docs.length ? (
-                        <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-                          {docs.map((doc) => (
-                            <Box component="li" key={doc.id} sx={{ display: 'grid', gridTemplateColumns: '32px minmax(0,1fr) auto', gap: 1.25, alignItems: 'center', py: 0.75, '& + &': { borderTop: '1px solid', borderColor: 'divider' } }}>
-                              <Box sx={{ width: 32, height: 32, borderRadius: '7px', display: 'grid', placeItems: 'center', fontSize: 9, fontWeight: 650, ...mono, bgcolor: 'error.light', color: 'error.main' }}>PDF</Box>
-                              <Box sx={{ minWidth: 0 }}>
-                                {doc.url ? <Link href={doc.url} target="_blank" rel="noopener noreferrer" underline="hover" sx={{ display: 'block', fontWeight: 550, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.filename || 'documento.pdf'}</Link>
-                                  : <Typography sx={{ fontWeight: 550, fontSize: 13 }}>{doc.filename || 'documento.pdf'}</Typography>}
-                                <Typography sx={{ fontSize: 11.5, color: 'text.secondary' }}>{dIt(doc.uploaded_at)}{doc.uploaded_by_username ? ` · ${doc.uploaded_by_username}` : ''}</Typography>
-                              </Box>
-                              {editable ? (
-                                <Tooltip title="Elimina documento">
-                                  <span><IconButton size="small" aria-label={`Elimina ${doc.filename || 'documento'}`} onClick={() => p.onDeleteDocument(doc.id)} disabled={p.deletingDocId === doc.id}>
-                                    {p.deletingDocId === doc.id ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={15} />}
-                                  </IconButton></span>
-                                </Tooltip>
-                              ) : <span />}
-                            </Box>
-                          ))}
-                        </Box>
+                        <FileTiles ariaLabel={DOCUMENT_SLOT_LABEL[slot]} items={docs.map((doc) => ({
+                          key: doc.id, name: doc.filename || 'documento.pdf', url: doc.url, mime: 'application/pdf',
+                          meta: `${dIt(doc.uploaded_at)}${doc.uploaded_by_username ? ` · ${doc.uploaded_by_username}` : ''}`,
+                          extra: editable ? (
+                            <Tooltip title="Elimina documento">
+                              <span><IconButton size="small" aria-label={`Elimina ${doc.filename || 'documento'}`} onClick={() => p.onDeleteDocument(doc.id)} disabled={p.deletingDocId === doc.id}>
+                                {p.deletingDocId === doc.id ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={15} />}
+                              </IconButton></span>
+                            </Tooltip>
+                          ) : undefined,
+                        }))} />
                       ) : <RecordEmpty>Nessun PDF.</RecordEmpty>}
                     </Box>
                   )
@@ -354,7 +347,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
             </RecordSection>
           </Box>
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.notes} onChange={set('notes')} dirty={isDirty('notes')} placeholder="Note interne sul Purchase Order" />
               : d.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
@@ -362,7 +355,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Purchase Order" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Dettagli">
+          <RecordSection icon="info" title="Dettagli">
             <RecordGrid>
               {editing ? (lockedMoney ? <RecordValue label="Descrizione · bloccata" wide>{d.description}</RecordValue>
                 : <RecordField editing label="Descrizione" value={draft.description} onChange={set('description')} dirty={isDirty('description')} wide />) : null}
@@ -406,7 +399,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
             ) : null}
           </RecordSection>
 
-          <RecordSection title="Tempo">
+          <RecordSection icon="clock" title="Tempo">
             <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 1.5 }}>
               <Box>
                 <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{waitLabel}</Typography>
@@ -421,7 +414,7 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
           </RecordSection>
 
           {p.events ? (
-            <RecordSection title="Attività recente">
+            <RecordSection icon="history" title="Attività recente">
               {events.length === 0 ? <RecordEmpty>Nessuna attività registrata.</RecordEmpty> : (
                 <Box sx={{ display: 'grid', gap: 1.25 }}>
                   {shownEvents.map((e) => (

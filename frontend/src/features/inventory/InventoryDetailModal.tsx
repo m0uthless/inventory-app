@@ -7,7 +7,7 @@ import { apiErrorToFormFeedback } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import {
-  BandChip, BandEditing, BandStat, CampoIcon, RecordLink, RecordValue, RecordEmpty, RecordInput, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows, RecordSection, RecordSelect,
+  BandChip, BandEditing, BandStat, CampoIcon, RecordLink, RecordValue, RecordEmpty, RecordGrid, RecordInput, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows, RecordSection, RecordSelect,
   SectionCount, SoftTag, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, useShownWhenReady,
 } from '../../ui/campo'
 import { AuditFeedPanel } from '../customers/CustomerTabs'
@@ -289,6 +289,7 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
 
   return (
     <RecordModal open={shown_} onClose={p.onClose} ariaLabel={`Inventario ${d.name}`} compact
+      watermark={d.knumber || d.hostname || undefined}
       title={v.name.trim() || d.name}
       status={<>
         {typeLabel ? <BandChip>{typeLabel}</BandChip> : null}
@@ -327,13 +328,13 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         {/* ── Colonna principale ── */}
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><CampoIcon name="lock" size={14} />Accesso</Box>}
+          <RecordSection icon="lock" tone="safe" title="Accesso"
             end={<Box component="span" sx={{ fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'archie.neutralBg', borderRadius: '5px', px: 0.875, py: '1px' }}>credenziali solo qui</Box>}>
             <Box sx={{ display: 'grid', gap: 1.5 }}>
               {net.length ? (
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: `repeat(${net.length}, minmax(0,1fr))` }, gap: 1 }}>
                   {net.map(([f, l]) => (
-                    <Box key={f} sx={{ position: 'relative', display: 'grid', gap: '2px', minWidth: 0, p: editing ? '8px 10px' : '10px 36px 10px 12px', border: '1px solid', borderColor: 'divider', borderRadius: '8px' }}>
+                    <Box key={f} sx={{ position: 'relative', display: 'grid', gap: '2px', minWidth: 0, p: editing ? '8px 10px' : '10px 36px 10px 12px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper' }}>
                       {editing ? <RecordInput label={l} value={draft[f]} onChange={set(f)} dirty={isDirty(f)} mono /> : (
                         <>
                           <Typography component="span" sx={{ fontSize: 11.5, color: 'text.secondary' }}>{l}</Typography>
@@ -348,20 +349,20 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
               {groups.length ? groups.map((g) => (
                 <Box key={g.key} sx={{ display: 'grid', gap: 0.75 }}>
                   <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>{g.title}</Typography>
-                  <Box sx={{ display: 'flex', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden' }}>
+                  <Box sx={{ display: 'flex', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', bgcolor: 'background.paper' }}>
                     <Box sx={{ flex: 1, minWidth: 0 }}>{g.rows}</Box>
                     <LogoSlot name={g.logo} alt={g.title} />
                   </Box>
                 </Box>
               )) : <RecordEmpty>Nessuna credenziale registrata per questo sistema.</RecordEmpty>}
-              <Typography sx={{ display: 'flex', gap: 0.75, alignItems: 'flex-start', fontSize: 11, color: 'text.disabled', lineHeight: 1.45, '& svg': { flex: 'none', mt: '2px' } }}>
+              <Typography sx={{ display: 'flex', gap: 0.75, alignItems: 'flex-start', fontSize: 11.5, color: 'text.secondary', lineHeight: 1.45, '& svg': { flex: 'none', mt: '2px' } }}>
                 <CampoIcon name="lock" size={12} />Le password si vedono solo con il permesso Credenziali e si nascondono da sole dopo 30 secondi.
               </Typography>
             </Box>
           </RecordSection>
 
           <Box id="inv-iss" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection title={<>Issue{open && closed ? <Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{open.length} aperte · {closed.length} chiuse</Box> : null}</>}
+            <RecordSection icon="alert" title={<>Issue{open && closed ? <Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{open.length} aperte · {closed.length} chiuse</Box> : null}</>}
               end={!deleted ? <Button size="small" onClick={p.onNewIssue}>+ Nuova issue</Button> : undefined}>
               {!open ? <RecordLoader /> : open.length ? <RecordRows>{open.map((i) => issueRow(i))}</RecordRows> : <RecordEmpty>Nessuna issue aperta.</RecordEmpty>}
               <Typography component="h4" sx={{ mt: 2, mb: 0.5, fontSize: 12, fontWeight: 600, color: 'text.secondary' }}>
@@ -378,7 +379,7 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
 
           {showMaint ? (
             <Box id="inv-man" sx={{ scrollMarginTop: 16 }}>
-              <RecordSection title="Manutenzione">
+              <RecordSection icon="wrench" title="Manutenzione">
                 <InventoryMaintenancePanel data={maint} canUpload={Boolean(p.canUploadReports)} onChanged={() => setMaintKey((k) => k + 1)} onOpenModule={() => go('/maintenance')} />
               </RecordSection>
             </Box>
@@ -386,7 +387,7 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
 
           {d.monitors && d.monitors.length ? (
             <Box id="inv-mon" sx={{ scrollMarginTop: 16 }}>
-              <RecordSection title={<>Monitor<SectionCount n={d.monitors.length} /></>}>
+              <RecordSection icon="monitor" title={<>Monitor<SectionCount n={d.monitors.length} /></>}>
                 <RecordRows>
                   {d.monitors.map((m) => (
                     <RecordRow key={m.id} lead={<CampoIcon name="monitor" size={18} />} title={[m.produttore, m.modello].filter(Boolean).join(' ') || `Monitor #${m.id}`}
@@ -400,9 +401,9 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Inventario" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Identità">
+          <RecordSection icon="info" title="Identità">
             {v.knumber && /\d/.test(v.knumber) ? <Box sx={{ mb: 1.75 }}><KNumberPlate knumber={v.knumber} maxWidth={284} /></Box> : null}
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' }}>
+            <RecordGrid>
               {field('Nome', 'name', { wide: true })}
               {editing ? <RecordSelect label="Tipo" value={draft.type} onChange={set('type')} dirty={isDirty('type')} options={[{ value: '', label: '—' }, ...p.types.map((t) => ({ value: String(t.id), label: t.label }))]} />
                 : <RecordValue label="Tipo">{typeLabel || null}</RecordValue>}
@@ -413,11 +414,11 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
               {has('manufacturer') ? field('Produttore', 'manufacturer') : null}
               {has('model') ? field('Modello', 'model') : null}
               {has('warranty_end_date') ? field('Fine garanzia', 'warranty_end_date', { type: 'date', show: dIt }) : null}
-            </Box>
+            </RecordGrid>
           </RecordSection>
 
-          <RecordSection title="Dove si trova">
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 16px' }}>
+          <RecordSection icon="pin" title="Dove si trova">
+            <RecordGrid>
               <RecordValue label="Cliente"><RecordLink onClick={openCustomer}>{d.customer_name || 'Cliente'}</RecordLink></RecordValue>
               {editing ? (
                 <RecordSelect label="Sito" value={draft.site} onChange={set('site')} dirty={isDirty('site')}
@@ -425,10 +426,10 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
               ) : <RecordValue label="Sito">{siteId ? <RecordLink onClick={() => openSite(siteId, siteLabel || 'Sito')}>{siteLabel || 'Sito'}</RecordLink> : <Box component="span" sx={{ color: 'warning.main', fontWeight: 550 }}>Nessun sito</Box>}</RecordValue>}
               {has('location') ? field('Posizione', 'location', { wide: true, placeholder: 'es. Sala server, piano 2' }) : null}
               {has('telefono') ? field('Telefono', 'telefono', { monoText: true, placeholder: 'Interno o diretto' }) : null}
-            </Box>
+            </RecordGrid>
           </RecordSection>
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.notes} onChange={set('notes')} dirty={isDirty('notes')} placeholder="Note interne sul sistema" />
               : d.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
             {d.tags && d.tags.length ? (
@@ -438,7 +439,7 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
             ) : null}
           </RecordSection>
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="inventory" model="inventory" objectId={d.id} fields={INVENTORY_FIELDS} noun="l'inventario" limit={5} reloadKey={d} />
           </RecordSection>
         </Box>

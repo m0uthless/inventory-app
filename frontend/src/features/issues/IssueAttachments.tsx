@@ -1,13 +1,11 @@
 import { usePublicSettings } from '../settings/publicSettings'
 import * as React from 'react'
-import { Box, Button, CircularProgress, IconButton, Tooltip, Typography } from '@mui/material'
+import { Box, Button, CircularProgress, Typography } from '@mui/material'
 import { api } from '@shared/api/client'
 import { apiErrorToMessage } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 
-import { CampoDialog, CampoIcon } from '../../ui/campo'
-import { FileIcon } from '../drive/DriveIcons'
-import { kindOf } from '../drive/driveModel'
+import { CampoDialog, CampoIcon, FileTiles, fmtBytes } from '../../ui/campo'
 
 export type IssueAttachment = {
   id: number; name: string; size: number; mime_type: string; from_task: boolean; url: string
@@ -16,13 +14,6 @@ export type IssueAttachment = {
 
 // 25 MB meno un margine per le intestazioni della richiesta multipart (limite di nginx).
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024 - 64 * 1024
-
-/** Dimensione leggibile: «2 KB», «1,4 MB». */
-function fmtBytes(n: number): string {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`
-  return `${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`
-}
 
 /**
  * Allegati della issue (spec 2026-11-20): elenco, «Allega file» o trascinamento, togli con conferma.
@@ -77,25 +68,14 @@ export default function IssueAttachments({ issueId, canEdit, onChanged, onCount 
     } catch (e) { toast.error(apiErrorToMessage(e)) } finally { setBusy(false) }
   }
 
-  const ext = (name: string) => (name.includes('.') ? name.split('.').pop()!.toUpperCase().slice(0, 4) : '')
   return (
     <Box sx={{ display: 'grid', gap: 1 }}>
       {rows === null ? <CircularProgress size={18} /> : rows.length ? (
-        <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid' }}>
-          {rows.map((a) => (
-            <Box component="li" key={a.id} sx={{ display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) auto', gap: 1.25, alignItems: 'center', py: 0.75, '& + &': { borderTop: '1px solid', borderColor: 'divider' } }}>
-              <FileIcon kind={kindOf(a.name, a.mime_type)} ext={ext(a.name)} size={28} />
-              <Box sx={{ minWidth: 0 }}>
-                <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{a.name}</Typography>
-                <Typography noWrap sx={{ fontSize: 11.5, color: 'text.secondary' }}>{fmtBytes(a.size)} · {a.from_task ? 'dal task di area' : a.uploaded_by_name ?? '—'}</Typography>
-              </Box>
-              <Box sx={{ display: 'inline-flex' }}>
-                <Tooltip title="Apri"><IconButton size="small" component="a" href={a.url} target="_blank" rel="noopener" aria-label={`Apri ${a.name}`}><CampoIcon name="eye" size={15} /></IconButton></Tooltip>
-                {canEdit ? <Tooltip title="Togli"><IconButton size="small" aria-label={`Togli ${a.name}`} onClick={() => setToDelete(a)}><CampoIcon name="trash" size={15} /></IconButton></Tooltip> : null}
-              </Box>
-            </Box>
-          ))}
-        </Box>
+        <FileTiles items={rows.map((a) => ({
+          key: a.id, name: a.name, url: a.url, mime: a.mime_type,
+          meta: `${fmtBytes(a.size)} · ${a.from_task ? 'dal task di area' : a.uploaded_by_name ?? '—'}`,
+          onDelete: canEdit ? () => setToDelete(a) : undefined,
+        }))} />
       ) : <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>Nessun allegato.</Typography>}
 
       {canEdit ? (

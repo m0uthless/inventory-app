@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { Box, Button, Dialog, IconButton, Tooltip, Typography, useMediaQuery, type Theme } from '@mui/material'
-import { CampoIcon } from './CampoIcon'
+import { Box, Button, Collapse, Dialog, IconButton, Tooltip, Typography, alpha, useMediaQuery, type Theme } from '@mui/material'
+import { CampoIcon, type CampoIconName } from './CampoIcon'
 import { CampoDialog } from './CampoDialog'
 import { RecordFrameContext, recordBackdropSx, recordPaperSx } from './recordFrame'
 
@@ -25,6 +25,8 @@ export type RecordModalProps = {
   tags?: React.ReactNode
   /** Badge accanto al titolo (es. «Disattivato»). */
   status?: React.ReactNode
+  /** Testo grande in filigrana nella testata (es. «#1041»). */
+  watermark?: string
   /** "3 di 12" con precedente/successivo. */
   position?: string
   onPrev?: () => void
@@ -49,23 +51,61 @@ export function BandTag({ children }: { children: React.ReactNode }) {
 }
 
 /** Riquadro di una sezione del corpo (colonna principale o laterale). */
-export function RecordSection({ title, hint, end, children, sx }: { title?: React.ReactNode; hint?: React.ReactNode; end?: React.ReactNode; children: React.ReactNode; sx?: object }) {
+export function RecordSection({ title, hint, end, children, sx, icon, headed, tone, collapsible, defaultOpen = true, peek, toggleLabel }: {
+  title?: React.ReactNode; hint?: React.ReactNode; end?: React.ReactNode; children: React.ReactNode; sx?: object
+  /** Icona colorata accanto al titolo. */
+  icon?: CampoIconName
+  /** Titolo su una fascia tenue con la linea sotto: di serie quando c'è un titolo (`headed={false}` per toglierla). */
+  headed?: boolean
+  /** Tinta di tutta la sezione: `error` per una scadenza superata, `safe` (verde Campo sterile) per credenziali e permessi. */
+  tone?: 'error' | 'safe'
+  /** Una parte del contenuto si chiude e si riapre dalla freccia nel titolo. */
+  collapsible?: boolean; defaultOpen?: boolean
+  /** Con `collapsible`: contenuto sempre visibile sopra la parte che si apre. */
+  peek?: React.ReactNode
+  /** Nome della parte che si apre, per la freccia («le tappe»). */
+  toggleLabel?: string
+}) {
+  const [open, setOpen] = React.useState(defaultOpen)
+  const contentId = React.useId()
+  const err = tone === 'error'
+  const safe = tone === 'safe'
+  headed = headed ?? Boolean(title)
+  const toggle = collapsible ? (
+    <Tooltip title={open ? `Nascondi ${toggleLabel ?? 'i dettagli'}` : `Mostra ${toggleLabel ?? 'i dettagli'}`}>
+      <IconButton size="small" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls={contentId}
+        aria-label={open ? `Nascondi ${toggleLabel ?? 'i dettagli'}` : `Mostra ${toggleLabel ?? 'i dettagli'}`}
+        sx={{ width: 26, height: 26, ml: end ? 0 : 'auto', color: 'text.secondary', '& svg': { transition: 'transform .2s', transform: open ? 'rotate(180deg)' : 'none' } }}>
+        <CampoIcon name="chevD" size={16} />
+      </IconButton>
+    </Tooltip>
+  ) : null
+  const body = <>{peek}{collapsible ? <Collapse in={open} id={contentId}>{children}</Collapse> : children}</>
   return (
-    <Box component="section" sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '10px', p: '16px 18px 18px', minWidth: 0, ...sx }}>
+    <Box component="section" sx={(t) => ({
+      bgcolor: err ? 'error.light' : safe ? alpha(t.palette.archie.field, 0.55) : 'background.paper', border: '1px solid',
+      borderColor: err ? alpha(t.palette.error.main, 0.3) : safe ? alpha(t.palette.primary.main, 0.22) : 'divider',
+      borderRadius: '10px', p: headed ? 0 : '16px 18px 18px', minWidth: 0, overflow: headed ? 'hidden' : undefined, ...sx,
+    })}>
       {title || end ? (
-        <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 1.5, flexWrap: 'wrap' }}>
-          {title ? <Typography component="h3" sx={{ fontSize: 14, fontWeight: 650 }}>{title}</Typography> : null}
-          {hint ? <Typography sx={{ fontSize: 12, color: 'text.secondary', flex: 1 }}>{hint}</Typography> : null}
-          {end ? <Box sx={{ ml: 'auto' }}>{end}</Box> : null}
+        <Box sx={(t) => ({
+          display: 'flex', alignItems: headed || icon || collapsible ? 'center' : 'baseline', gap: 1, flexWrap: headed ? 'nowrap' : 'wrap',
+          ...(headed ? { minHeight: 44, px: '18px', py: 0.75, borderBottom: '1px solid', borderColor: err ? alpha(t.palette.error.main, 0.22) : safe ? alpha(t.palette.primary.main, 0.18) : 'divider', bgcolor: err ? alpha(t.palette.error.main, 0.07) : safe ? 'archie.field' : 'archie.surface2' } : { mb: 1.5 }),
+        })}>
+          {icon ? <Box component="span" aria-hidden sx={{ display: 'inline-flex', flex: 'none', color: err ? 'error.main' : 'primary.main' }}><CampoIcon name={icon} size={16} /></Box> : null}
+          {title ? <Typography component="h3" sx={{ fontSize: 14, fontWeight: 650, ...(headed ? { flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : {}) }}>{title}</Typography> : null}
+          {hint ? <Typography sx={{ fontSize: 12, color: 'text.secondary', flex: 1, minWidth: 0, lineHeight: 1.35, py: 0.25 }}>{hint}</Typography> : null}
+          {end ? <Box sx={{ ml: 'auto', minWidth: 0, flex: headed ? '0 1 auto' : undefined }}>{end}</Box> : null}
+          {toggle}
         </Box>
       ) : null}
-      {children}
+      {headed ? <Box sx={{ p: '14px 18px 18px' }}>{body}</Box> : body}
     </Box>
   )
 }
 
 export function RecordModal({
-  open, onClose, ariaLabel, avatar, compact, title, subtitle, tags, status, position, onPrev, onNext, actions,
+  open, onClose, ariaLabel, avatar, compact, title, subtitle, tags, status, watermark, position, onPrev, onNext, actions,
   dirtyCount = 0, dirtyNote, saving, editing, onSave, onDiscard, children,
 }: RecordModalProps) {
   const phone = useMediaQuery((t: Theme) => t.breakpoints.down('md'))
@@ -84,7 +124,10 @@ export function RecordModal({
   const frame = (
     <>
       {/* Testata Band */}
-      <Box component="header" sx={{ position: 'relative', borderRadius: '12px', p: compact ? { xs: '14px 14px 16px', md: '14px 20px 15px' } : { xs: '16px 16px 18px', md: '18px 22px 20px' }, color: '#fff', background: (t) => `linear-gradient(160deg, ${t.palette.archie.band2}, ${t.palette.archie.band})` }}>
+      <Box component="header" sx={{ position: 'relative', borderRadius: '12px', p: compact ? { xs: '14px 14px 16px', md: '14px 20px 15px' } : { xs: '16px 16px 18px', md: '18px 22px 20px' }, color: '#fff', background: (t) => `linear-gradient(160deg, ${t.palette.archie.band2}, ${t.palette.archie.band})`, ...(watermark ? { overflow: 'hidden', isolation: 'isolate' } : {}) }}>
+        {watermark ? (
+          <Box component="span" aria-hidden sx={{ position: 'absolute', zIndex: -1, right: 20, bottom: { xs: -24, md: -34 }, fontFamily: '"Geist Mono", ui-monospace, monospace', fontWeight: 600, fontSize: watermark.length > 9 ? { xs: 64, md: 84 } : watermark.length > 6 ? { xs: 76, md: 100 } : { xs: 92, md: 124 }, lineHeight: 1, letterSpacing: '-0.04em', color: 'rgb(255 255 255 / .065)', pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}>{watermark}</Box>
+        ) : null}
         {host?.crumbs.length ? (
           <Box component="nav" aria-label="Percorso" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.75, mb: 1, pr: 5, fontSize: 12, color: 'rgb(255 255 255 / .6)' }}>
             {host.crumbs.map((c, i) => (

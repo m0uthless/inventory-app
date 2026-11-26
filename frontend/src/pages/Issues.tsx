@@ -33,6 +33,7 @@ import { buildDrfListParams, type DrfParams } from '@shared/api/drf'
 import {
   createEmptyIssueForm as createEmptyForm,
   fmtIssueDate as fmtDate,
+  issueInventoryLabel,
   PRIORITY_META,
   STATUS_META,
   type AreaOption,
@@ -1040,14 +1041,14 @@ export default function Issues() {
       },
       {
         key: 'link_inventory',
-        label: 'Collega a inventory',
+        label: row.inventory ? 'Inventory già collegato' : 'Collega a inventory',
         icon: <LinkIcon fontSize="small" />,
         onClick: () => {
           openEdit(row)
           // apriamo il picker dopo che il form è montato
           window.setTimeout(() => openLinkInventoryPicker(), 120)
         },
-        disabled: isClosed,
+        disabled: isClosed || Boolean(row.inventory),
       },
       {
         key: 'delete',
@@ -1139,6 +1140,13 @@ export default function Issues() {
       renderCell: ({ row }) => (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: '100%', minWidth: 0 }}>
           <Typography noWrap sx={{ fontSize: 13, fontWeight: 550 }}>{row.title}</Typography>
+          {row.inventory ? (
+            <Tooltip title={<>Inventario collegato: <b>{issueInventoryLabel(row)}</b></>}>
+              <Box component="span" aria-label={`Inventario collegato: ${issueInventoryLabel(row)}`} sx={{ display: 'inline-flex', flexShrink: 0, color: 'text.secondary' }}>
+                <CampoIcon name="server" size={14} />
+              </Box>
+            </Tooltip>
+          ) : null}
         </Box>
       ),
     },

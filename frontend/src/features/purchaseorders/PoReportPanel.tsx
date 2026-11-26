@@ -40,7 +40,7 @@ export default function PoReportPanel({ detail: d, editable, onChanged }: { deta
 
   const noFollower = !d.followed_by
   return (
-    <RecordSection title="Rapporto d'intervento">
+    <RecordSection icon="file" title="Rapporto d'intervento">
       {signed ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
           <Box sx={{ minWidth: 0, flex: 1 }}>
