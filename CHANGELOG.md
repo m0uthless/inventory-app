@@ -62,6 +62,7 @@ il versionamento segue [Semantic Versioning](https://semver.org/lang/it/).
 
 ### Fixed
 
+- Iniziali negli avatar: solo lettere e cifre, quindi «Archie (root)» mostra «AR» e non «A(» (una sola funzione condivisa al posto di sette copie, anche nel blocco schermo del Portal).
 - Scadenze spostate («Modifica scadenza», override) che restavano tra le scadute anche dopo il rapportino: lo spostamento vale per una sola esecuzione e ora un rapportino fatto (OK, KO o «Non prevista», anche firmato dal telefono) lo chiude e l'asset torna a seguire la scadenza del piano; il parziale lo lascia com'è, un rapportino di un ciclo precedente allo spostamento non lo tocca. Vale per inventari e device. La migrazione `maintenance.0014` sistema gli spostamenti già superati da un rapportino.
 - Finestre dei record sul telefono: le finestre più lunghe dello schermo uscivano dal foglio e fra una card e l'altra si vedeva la pagina sotto.
 - Tabelle: aprendo la ricerca nelle intestazioni (lente) il separatore fra le colonne scendeva nella riga di ricerca; ora resta all'altezza delle etichette.

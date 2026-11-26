@@ -47,6 +47,7 @@ import { createPortal } from 'react-dom'
 import { PageTabTitle, useHeaderSlots } from '../ui/campo/PageHead'
 import { UndoToastProvider } from '../ui/campo'
 import { DrawerAppearanceProvider } from '@shared/ui/DrawerShell'
+import { userInitials } from '@shared/utils/initials'
 
 const ProfileDrawer = React.lazy(() =>
   import('../pages/Profile').then((m) => ({ default: m.ProfileDrawer })),
@@ -210,10 +211,7 @@ export function AppLayout() {
   const [profileOpen, setProfileOpen] = React.useState(false)
   const [changelogOpen, setChangelogOpen] = React.useState(false)
 
-  const initials = React.useMemo(() => {
-    const base = (me?.first_name?.[0] || '') + (me?.last_name?.[0] || '') || me?.username?.[0] || 'U'
-    return base.toUpperCase()
-  }, [me])
+  const initials = React.useMemo(() => userInitials(me, 'U'), [me])
   const displayName = React.useMemo(() => {
     const name = [me?.first_name, me?.last_name].filter(Boolean).join(' ').trim()
     return name || me?.username || 'Utente'

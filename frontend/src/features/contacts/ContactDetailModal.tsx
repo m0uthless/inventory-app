@@ -12,6 +12,7 @@ import { AuditFeedPanel } from '../customers/CustomerTabs'
 import { PeopleList, type LinkedPerson } from '../records/linked'
 import { RecordStackContext } from '../records/recordStack'
 import { useOpenRecord } from '../records/recordStack'
+import { nameInitials } from '@shared/utils/initials'
 
 /*
  * Finestra del contatto (DESIGN.md › Record window, anteprima design-previews/core-base.html, pagina Contatti):
@@ -42,7 +43,7 @@ const toDraft = (d: ContactModalDetail): Draft => ({
   name: d.name ?? '', department: d.department ?? '', phone: d.phone ?? '', email: d.email ?? '', site: d.site ? String(d.site) : '',
   is_primary: d.is_primary ? 'true' : '', notes: d.notes ?? '',
 })
-const initials = (n: string) => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?'
+const initials = (n: string) => nameInitials(n)
 
 export type ContactDetailModalProps = {
   detail: ContactModalDetail | null
