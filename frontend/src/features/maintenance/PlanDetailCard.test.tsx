@@ -40,7 +40,7 @@ describe('PlanDetailCard · piano Device', () => {
     expect(screen.getByText(/SN 108341/)).toBeTruthy()
     expect(screen.getByText(/Device coperti/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Aggiungi device' })).toBeTruthy()
-    expect(screen.getByText('1 device scelti uno per uno')).toBeTruthy()
+    expect(screen.getByText(/1 device scelti uno per uno/)).toBeTruthy()
     await waitFor(() => expect(screen.getByText(/entro/)).toBeTruthy())
   })
 

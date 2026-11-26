@@ -73,6 +73,24 @@ describe('PurchaseOrderDetailCard', () => {
     expect(onPatch).toHaveBeenCalledWith({ followed_by: 7 }, 'Seguito da Anna Ferri')
   })
 
+  it('lo stato nella testata va avanti o indietro di un passo', async () => {
+    const { onAdvance } = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Stato: cambia' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Registra PO ricevuto' }))
+    expect(onAdvance).toHaveBeenCalled()
+  })
+
+  it('in modifica tipo dalla testata, numero PO e data nel flusso', async () => {
+    const { onPatch } = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Altre azioni' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Modifica' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tipo: cambia' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Ordinario' }))
+    fireEvent.change(screen.getByLabelText('Numero fattura'), { target: { value: 'F-12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(onPatch).toHaveBeenCalledWith({ kind: 'ordinario', invoice_number: 'F-12' }, 'Purchase Order aggiornato'))
+  })
+
   it("l'azione principale fa avanzare il flusso", async () => {
     const { onAdvance } = show()
     fireEvent.click(await screen.findByRole('button', { name: 'Registra PO ricevuto' }))
@@ -84,7 +102,7 @@ describe('PurchaseOrderDetailCard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Altre azioni' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Modifica' }))
     expect(screen.queryByLabelText('Descrizione')).not.toBeInTheDocument()
-    expect(screen.getByText('Descrizione · bloccata')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Importo: cambia' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Numero PO'), { target: { value: 'PO-2026-00871' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
     await waitFor(() => expect(onPatch).toHaveBeenCalledWith({ purchase_order: 'PO-2026-00871' }, 'Purchase Order aggiornato'))
@@ -93,17 +111,15 @@ describe('PurchaseOrderDetailCard', () => {
   it("mostra l'area e la modifica invia `area`", async () => {
     const { onPatch } = show({ ...base, area: 3, area_label: 'Radiologia' } as PurchaseOrderDetail, { myArea: 3 })
     expect(await screen.findByText('Radiologia')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Modifica' }))
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Area' }))
-    fireEvent.click(screen.getByRole('option', { name: 'Cardiologia' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
-    await waitFor(() => expect(onPatch).toHaveBeenCalledWith({ area: 4 }, 'Purchase Order aggiornato'))
+    fireEvent.click(screen.getByRole('button', { name: 'Area: cambia' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Cardiologia' }))
+    expect(onPatch).toHaveBeenCalledWith({ area: 4 }, 'Area aggiornata')
   })
 
   it("un PO di un'altra area è in sola lettura", async () => {
     show({ ...base, area: 3, area_label: 'Radiologia' } as PurchaseOrderDetail, { myArea: 4 })
-    expect(await screen.findByRole('button', { name: 'Seguito da: cambia' })).toBeDisabled()
+    await screen.findByText('Sola lettura')
+    expect(screen.queryByRole('button', { name: 'Seguito da: cambia' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Altre azioni' }))
     expect(screen.getByRole('menuitem', { name: 'Modifica' })).toHaveAttribute('aria-disabled', 'true')
   })

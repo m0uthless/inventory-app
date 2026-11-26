@@ -1,13 +1,12 @@
 import * as React from 'react'
-import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
+import { Box, Button, InputBase, CircularProgress, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
 import { useToast } from '@shared/ui/toast'
 import {
-  BandChip, BandEditing, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordModal, RecordNotes, RecordSection, RecordSelect, RecordValue,
+  BandAction, BandChip, BandEditing, BandProp, BandStat, BandTitleInput, CampoIcon, RecordEmpty, RecordField, RecordModal, RecordNotes, RecordSection, TimeBar,
   bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft, FileTiles,
 } from '../../ui/campo'
 import { parseAmount } from '../contracts/contractModel'
-import { Committente } from './PoBadges'
 import PoReportPanel from './PoReportPanel'
 import {
   DOCUMENT_SLOT_LABEL, STATUS_LABEL, STATUS_ORDER, formatEuro, nextStatus, prevStatus,
@@ -16,11 +15,11 @@ import {
 import { fmtNumber } from '@shared/utils/number'
 
 /*
- * Finestra del Purchase Order (DESIGN.md › Record window, anteprima design-previews/pof-base.html): testata con
- * stato, committente → cliente e l'azione principale che fa avanzare il flusso; al centro il flusso a quattro
- * passi con il PDF di ogni passo, l'importo con costi e margine, i documenti per tipo e le note; a lato
- * dettagli (con «Seguito da», che si cambia al volo), tempo e attività. I dati si leggono come testo e
- * «Modifica» nel ⋯ li rende campi; descrizione e importo solo in «Inserito» (regola del server).
+ * Finestra del Purchase Order (DESIGN.md › Record window, anteprima design-previews/pod-base.html): le proprietà
+ * stanno nella testata, niente card «Dettagli». Stato (un passo avanti o indietro), «Seguito da» e area si cambiano
+ * al volo; tipo, importo e descrizione da «Modifica» (descrizione e importo solo in «Inserito», regola del server).
+ * Al centro il flusso a quattro passi (in modifica data dell'offerta, numero PO e fattura diventano campi), l'importo
+ * con costi e margine, i documenti per tipo e le note; a lato il tempo con la soglia del sollecito e l'attività.
  */
 
 export type PoEvent = {
@@ -114,7 +113,6 @@ const SOLLECITO: Record<string, number> = { inserito: 7, inviato: 21, ricevuto: 
 const DAY = 864e5
 const dIt = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '')
 const num = (v?: string | null) => (v == null || v === '' ? null : Number(v))
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
 
 type Draft = { description: string; kind: string; offer_date: string; purchase_order: string; invoice_number: string; amount: string; costs_incurred: string; notes: string; area: string }
 const toDraft = (d: PurchaseOrderDetail): Draft => ({
@@ -155,7 +153,6 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
     try { await p.onPatch(Object.fromEntries(changed.map((k) => [k, value[k]])) as PoPatch, 'Purchase Order aggiornato'); setEditing(false) } finally { setBusy(false) }
   }
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
-  const [whoEl, setWhoEl] = React.useState<HTMLElement | null>(null)
   const [allEvents, setAllEvents] = React.useState(false)
   React.useEffect(() => { setMenu(null); setEditing(false); setAllEvents(false) }, [d.id])
 
@@ -166,7 +163,6 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
   const prev = prevStatus(d.status)
   const stepDate: Record<string, string | null | undefined> = { inserito: d.offer_date, inviato: d.sent_at, ricevuto: d.received_at, fatturato: d.invoiced_at }
   const since = stepDate[d.status] ? Math.max(0, Math.round((now - new Date(stepDate[d.status]!).getTime()) / DAY)) : null
-  const cycle = d.status === 'fatturato' && d.invoiced_at ? Math.max(0, Math.round((new Date(d.invoiced_at).getTime() - new Date(d.offer_date).getTime()) / DAY)) : null
   const waitLabel = { inserito: 'Offerta da inviare da', inviato: 'In attesa del PO da', ricevuto: 'Fattura da emettere da', fatturato: 'Ciclo completato in' }[d.status]
   const late = since != null && SOLLECITO[d.status] != null && since > SOLLECITO[d.status]
   const amount = num(d.amount) ?? 0
@@ -174,31 +170,23 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
   const margin = costs != null ? amount - costs : null
   const cust = d.customer_name || d.customer_placeholder || ''
   const steps = [
-    { s: 'inserito', label: 'Offerta inserita', date: d.offer_date, slot: 'offer' as DocumentSlot, code: '' },
-    { s: 'inviato', label: 'Offerta inviata', date: d.sent_at, slot: null, code: '' },
-    { s: 'ricevuto', label: 'PO ricevuto', date: d.received_at, slot: 'po' as DocumentSlot, code: d.purchase_order },
-    { s: 'fatturato', label: 'Fatturato', date: d.invoiced_at, slot: 'invoice' as DocumentSlot, code: d.invoice_number },
+    { s: 'inserito', label: 'Offerta inserita', date: d.offer_date, slot: 'offer' as DocumentSlot, code: '', field: 'offer_date' as const, fieldLabel: "Data dell'offerta" },
+    { s: 'inviato', label: 'Offerta inviata', date: d.sent_at, slot: null, code: '', field: null, fieldLabel: '' },
+    { s: 'ricevuto', label: 'PO ricevuto', date: d.received_at, slot: 'po' as DocumentSlot, code: d.purchase_order, field: 'purchase_order' as const, fieldLabel: 'Numero PO' },
+    { s: 'fatturato', label: 'Fatturato', date: d.invoiced_at, slot: 'invoice' as DocumentSlot, code: d.invoice_number, field: 'invoice_number' as const, fieldLabel: 'Numero fattura' },
   ]
   const scrollTo = (id: string) => document.getElementById(`po-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const chip = (txt: React.ReactNode, warn?: boolean, onClick?: () => void) => (
-    <Box component={onClick ? 'button' : 'span'} type={onClick ? 'button' : undefined} onClick={onClick} sx={{
-      height: 20, px: 0.9, border: 0, font: 'inherit', borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap', cursor: onClick ? 'pointer' : 'default',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 },
-      '&:hover': onClick ? { bgcolor: 'rgb(255 255 255 / .22)' } : undefined,
-    }}>{txt}</Box>
-  )
-  const follower = d.followed_by_name
-    ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Avatar sx={{ width: 20, height: 20, fontSize: 9, fontWeight: 700, bgcolor: 'archie.field', color: 'primary.main' }}>{initials(d.followed_by_name)}</Avatar>{d.followed_by_name}</Box>
-    : <Box component="span" sx={{ color: d.status === 'fatturato' ? 'text.secondary' : 'warning.main', fontWeight: 550 }}>Nessuno</Box>
   const events = p.events ?? []
   const shownEvents = allEvents ? events : events.slice(0, 5)
 
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Purchase Order ${d.id}`} compact
       watermark={`#${d.id}`}
-      title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>#{d.id}</Box>{v.description.trim() || d.description}</>}
+      title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>#{d.id}</Box>{editing && !lockedMoney
+        ? <BandTitleInput label="Descrizione" value={draft.description} onChange={set('description')} dirty={isDirty('description')} />
+        : v.description.trim() || d.description}</>}
       status={<>
-        <BandChip>{STATUS_LABEL[d.status]}</BandChip>
+        {!editable && !deleted ? <BandChip><CampoIcon name="lock" size={11} />Sola lettura</BandChip> : null}
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {editing ? <BandEditing /> : null}
       </>}
@@ -206,16 +194,53 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
         {d.client_name}{cust && cust !== d.client_name ? <> → {d.customer && p.onOpenCustomer
           ? <Box component="button" type="button" onClick={p.onOpenCustomer} sx={{ border: 0, background: 'none', p: 0, font: 'inherit', color: '#fff', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: 'rgb(255 255 255 / .4)', textUnderlineOffset: '3px' }}>{cust}</Box>
           : cust}</> : null}
-        {' · '}{d.kind_label || d.kind}
-        {d.purchase_order ? <> · PO <Box component="span" sx={{ ...mono, fontSize: 12 }}>{d.purchase_order}</Box></> : null}
-        {d.invoice_number ? <> · fattura <Box component="span" sx={{ ...mono, fontSize: 12 }}>{d.invoice_number}</Box></> : null}
+        {' · '}offerta del {dIt(d.offer_date)}
       </>}
       tags={<>
-        {chip(<b>{formatEuro(amount)}</b>)}
-        {margin != null && amount ? chip(<>margine <b>{Math.round((margin / amount) * 100)}%</b></>) : null}
-        {chip(d.followed_by_name ? <>seguito da <b>{d.followed_by_name}</b></> : 'nessuno lo segue', !d.followed_by && d.status !== 'fatturato')}
-        {late && d.status !== 'fatturato' ? chip(<>da sollecitare · <b>{since}</b> giorni</>, true) : null}
-        {chip(<><b>{d.documents.length}</b> {d.documents.length === 1 ? 'documento' : 'documenti'}</>, false, () => scrollTo('doc'))}
+        {/* Le proprietà del PO stanno qui (niente card «Dettagli»): stato, chi lo segue e area al volo,
+            tipo e importo da «Modifica». Lo stato va solo di un passo, come i pulsanti del flusso. */}
+        <BandProp label="Stato" disabled={!editable || editing || (!next && !prev)} editable={editing}
+          options={[
+            ...(prev ? [{ value: 'prev', label: <>Torna a {STATUS_LABEL[prev]}</> }] : []),
+            { value: d.status, label: <b>{STATUS_LABEL[d.status]}</b>, selected: true },
+            ...(next ? [{ value: 'next', label: NEXT_LABEL[next] }] : []),
+          ]}
+          onPick={(x) => { if (x === 'next') p.onAdvance(); else if (x === 'prev') p.onRevert() }}>
+          <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', border: '1.5px solid currentColor', background: 'linear-gradient(90deg, currentColor 50%, transparent 50%)' }} />
+          <b>{STATUS_LABEL[d.status]}</b>
+        </BandProp>
+        <BandProp label="Seguito da" disabled={!editable} editable={editing} tone={!d.followed_by && d.status !== 'fatturato' ? 'warning' : undefined}
+          options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Nessuno</Box>, selected: !d.followed_by }, ...p.users.map((u) => ({ value: String(u.id), label: u.label, selected: d.followed_by === u.id }))]}
+          onPick={(x) => {
+            const u = p.users.find((w) => String(w.id) === x)
+            void p.onPatch({ followed_by: u ? u.id : null }, u ? `Seguito da ${u.label}` : 'Nessuno lo segue')
+          }}>
+          {d.followed_by_name ? <>seguito da <b>{d.followed_by_name}</b></> : <b>nessuno lo segue</b>}
+        </BandProp>
+        {!d.followed_by && editable && !editing && p.meId != null ? <BandAction onClick={() => void p.onPatch({ followed_by: p.meId! }, 'Lo segui tu')}>Lo seguo io</BandAction> : null}
+        {d.area_label || p.areas?.length ? (
+          <BandProp label="Area" disabled={!editable || !p.areas?.length} editable={editing}
+            options={[{ value: '', label: <Box component="span" sx={{ color: 'text.secondary' }}>Senza area</Box>, selected: d.area == null }, ...(p.areas ?? []).map((a) => ({ value: String(a.id), label: a.label, selected: d.area === a.id }))]}
+            onPick={(x) => void p.onPatch({ area: x ? Number(x) : null }, 'Area aggiornata')}>
+            {d.area_label ? <>area <b>{d.area_label}</b></> : <b>senza area</b>}
+          </BandProp>
+        ) : null}
+        <BandProp label="Tipo" editable={editing} dirty={isDirty('kind')}
+          options={editing ? [{ value: 'ordinario', label: 'Ordinario', selected: draft.kind === 'ordinario' }, { value: 'extra', label: 'Extra', selected: draft.kind === 'extra' }] : undefined}
+          onPick={set('kind')}>
+          tipo <b>{(editing ? (draft.kind === 'extra' ? 'Extra' : 'Ordinario') : d.kind_label || d.kind).toLowerCase()}</b>
+        </BandProp>
+        <BandProp label="Importo" editable={editing && !lockedMoney && d.amount_mode === 'fisso'} dirty={isDirty('amount')}
+          panel={editing && !lockedMoney && d.amount_mode === 'fisso' ? (close) => (
+            <InputBase autoFocus value={draft.amount} placeholder="0,00" onChange={(e) => set('amount')(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': 'Importo' }}
+              sx={{ width: '100%', height: 32, px: 1, fontSize: 13, ...mono, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
+          ) : undefined}>
+          <Box component="b" sx={mono}>{formatEuro(editing ? (parseAmount(draft.amount) || 0).toFixed(2) : amount)}</Box>
+          {editing && lockedMoney ? <CampoIcon name="lock" size={11} /> : null}
+        </BandProp>
+        {margin != null && amount ? <BandProp label="Margine">margine <b>{Math.round((margin / amount) * 100)}%</b></BandProp> : null}
+        {late && d.status !== 'fatturato' ? <BandProp label="Sollecito" tone="warning">da sollecitare · <b>{since}</b> giorni</BandProp> : null}
+        <BandStat n={d.documents.length} one=" documento" many=" documenti" onClick={() => scrollTo('doc')} />
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>
@@ -253,8 +278,15 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
                   <Box sx={{ minWidth: 0 }}>
                     <Typography sx={{ fontSize: 13, fontWeight: done || cur ? 600 : 500, color: done || cur ? 'text.primary' : 'text.secondary', lineHeight: '24px' }}>{st.label}</Typography>
                     <Typography sx={{ fontSize: 11.5, color: cur ? 'primary.main' : 'text.secondary', fontWeight: cur ? 600 : 400 }}>
-                      {done ? <>{dIt(st.date)}{st.code ? <> · <Box component="span" sx={mono}>{st.code}</Box></> : null}</> : cur ? 'prossimo passo' : 'da fare'}
+                      {editing && st.s === 'inserito' ? null : done ? dIt(st.date) : cur ? 'prossimo passo' : 'da fare'}
+                      {!editing && done && st.code ? <> · <Box component="span" sx={mono}>{st.code}</Box></> : null}
                     </Typography>
+                    {editing && st.field ? (
+                      <InputBase type={st.field === 'offer_date' ? 'date' : 'text'} value={draft[st.field]} onChange={(e) => set(st.field!)(e.target.value)} placeholder={st.fieldLabel}
+                        inputProps={{ 'aria-label': st.fieldLabel }}
+                        sx={{ mt: 0.5, width: 180, height: 28, px: 1, fontSize: 12.5, ...(st.field === 'offer_date' ? {} : mono), bgcolor: 'background.paper', borderRadius: '6px',
+                          border: '1px solid', borderStyle: isDirty(st.field) ? 'solid' : 'dashed', borderColor: isDirty(st.field) ? 'warning.main' : 'archie.borderStrong', '&.Mui-focused': { borderStyle: 'solid', borderColor: 'primary.main' } }} />
+                    ) : null}
                   </Box>
                   {st.slot && done ? (
                     <Button size="small" variant="outlined" onClick={() => scrollTo('doc')} startIcon={<CampoIcon name={docs.length ? 'file' : 'upload'} size={13} />}
@@ -304,6 +336,16 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
                 </>
               )
             })()}
+            {editing ? (
+              <Box sx={{ mt: 1.5, maxWidth: 220 }}>
+                <RecordField editing label="Costi sostenuti" value={draft.costs_incurred} onChange={set('costs_incurred')} dirty={isDirty('costs_incurred')} mono placeholder="0,00" />
+              </Box>
+            ) : null}
+            {editing && (lockedMoney || d.amount_mode === 'giornate') ? (
+              <Typography sx={{ mt: 1.25, fontSize: 11.5, color: 'text.secondary' }}>
+                {lockedMoney ? 'Descrizione e importo si modificano solo in «Inserito»: riporta il PO indietro dal ⋯.' : 'Giornate e tariffa si cambiano da «Tutti i campi…»: l\'importo è calcolato.'}
+              </Typography>
+            ) : null}
           </RecordSection>
 
           <PoReportPanel detail={d} editable={editable} onChanged={p.onReportChanged} />
@@ -355,62 +397,16 @@ function PoWindow(p: Props & { detail: PurchaseOrderDetail }) {
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Purchase Order" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection icon="info" title="Dettagli">
-            <RecordGrid>
-              {editing ? (lockedMoney ? <RecordValue label="Descrizione · bloccata" wide>{d.description}</RecordValue>
-                : <RecordField editing label="Descrizione" value={draft.description} onChange={set('description')} dirty={isDirty('description')} wide />) : null}
-              {/* Seguito da: si cambia al volo, in qualunque stato. */}
-              <Box sx={{ display: 'grid', gap: '3px', minWidth: 0, gridColumn: '1 / -1' }}>
-                <Typography component="span" sx={{ fontSize: 11.5, fontWeight: 550, color: 'text.secondary' }}>Seguito da</Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.25, minHeight: 22 }}>
-                  <ButtonBase disabled={!editable} aria-haspopup="menu" aria-label="Seguito da: cambia" onClick={(e) => setWhoEl(e.currentTarget)} sx={{
-                    display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 13, borderRadius: '6px', pr: 0.5, py: '1px',
-                    '&:hover': { bgcolor: 'archie.surface2', boxShadow: (t) => `0 0 0 4px ${t.palette.archie.surface2}` }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing },
-                  }}>
-                    {follower}{editable ? <Box component="span" sx={{ display: 'inline-flex', color: 'text.disabled' }}><CampoIcon name="chevD" size={13} /></Box> : null}
-                  </ButtonBase>
-                  {!d.followed_by && editable && p.meId != null ? <Button size="small" onClick={() => void p.onPatch({ followed_by: p.meId! }, 'Lo segui tu')} sx={{ minWidth: 0, px: 0.5 }}>Lo seguo io</Button> : null}
-                </Box>
-                <Menu anchorEl={whoEl} open={Boolean(whoEl)} onClose={() => setWhoEl(null)}>
-                  <MenuItem selected={!d.followed_by} onClick={() => { setWhoEl(null); void p.onPatch({ followed_by: null }, 'Nessuno lo segue') }} sx={{ fontSize: 13, color: 'text.secondary' }}>Nessuno</MenuItem>
-                  {p.users.map((u) => (
-                    <MenuItem key={u.id} selected={d.followed_by === u.id} onClick={() => { setWhoEl(null); void p.onPatch({ followed_by: u.id }, `Seguito da ${u.label}`) }} sx={{ fontSize: 13 }}>{u.label}</MenuItem>
-                  ))}
-                </Menu>
-              </Box>
-              <RecordValue label="Committente"><Committente name={d.client_name} color={p.committenteColor} wrap /></RecordValue>
-              <RecordValue label="Cliente">{cust || null}</RecordValue>
-              {editing && p.areas?.length ? <RecordSelect label="Area" value={draft.area} onChange={set('area')} dirty={isDirty('area')} options={[{ value: '', label: 'Senza area' }, ...p.areas.map((a) => ({ value: String(a.id), label: a.label }))]} />
-                : <RecordValue label="Area">{d.area_label || null}</RecordValue>}
-              {editing ? <RecordSelect label="Tipo" value={draft.kind} onChange={set('kind')} dirty={isDirty('kind')} options={[{ value: 'ordinario', label: 'Ordinario' }, { value: 'extra', label: 'Extra' }]} />
-                : <RecordValue label="Tipo">{d.kind_label || d.kind}</RecordValue>}
-              <RecordField editing={editing} type="date" label="Data offerta" value={v.offer_date} onChange={set('offer_date')} dirty={isDirty('offer_date')} show={dIt} />
-              <RecordField editing={editing} label="Numero PO" value={v.purchase_order} onChange={set('purchase_order')} dirty={isDirty('purchase_order')} mono />
-              <RecordField editing={editing} label="Numero fattura" value={v.invoice_number} onChange={set('invoice_number')} dirty={isDirty('invoice_number')} mono />
-              {editing && !lockedMoney && d.amount_mode === 'fisso'
-                ? <RecordField editing label="Importo" value={draft.amount} onChange={set('amount')} dirty={isDirty('amount')} mono placeholder="0,00" />
-                : <RecordValue label={editing ? 'Importo · bloccato' : 'Importo'} mono>{formatEuro(amount)}</RecordValue>}
-              <RecordField editing={editing} label="Costi sostenuti" value={v.costs_incurred} onChange={set('costs_incurred')} dirty={isDirty('costs_incurred')} mono placeholder="0,00" show={(x) => formatEuro(x)} />
-            </RecordGrid>
-            {editing && (lockedMoney || d.amount_mode === 'giornate') ? (
-              <Typography sx={{ mt: 1.25, fontSize: 11.5, color: 'text.secondary' }}>
-                {lockedMoney ? 'Descrizione e importo si modificano solo in «Inserito»: riporta il PO indietro dal ⋯.' : 'Giornate e tariffa si cambiano da «Tutti i campi…»: l\'importo è calcolato.'}
-              </Typography>
-            ) : null}
-          </RecordSection>
-
           <RecordSection icon="clock" title="Tempo">
-            <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 1.5 }}>
-              <Box>
-                <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{waitLabel}</Typography>
-                <Typography component="b" sx={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums' }}>
-                  {(() => { const n = d.status === 'fatturato' ? cycle : since; return n == null ? '—' : `${n} ${n === 1 ? 'giorno' : 'giorni'}` })()}
-                </Typography>
-              </Box>
-              <Box component="span" sx={{ fontSize: 11, fontWeight: 600, px: 0.75, py: '1px', borderRadius: '5px', ...(d.status === 'fatturato' ? { bgcolor: 'success.light', color: 'success.main' } : late ? { bgcolor: 'warning.light', color: 'warning.main' } : { bgcolor: 'archie.neutralBg', color: 'text.secondary' }) }}>
-                {d.status === 'fatturato' ? 'Completato' : late ? 'Da sollecitare' : 'Nei tempi'}
-              </Box>
-            </Box>
+            {/* Da quanto è ferma l'ultima tappa e la soglia del sollecito; a PO fatturato, la durata del ciclo. */}
+            <TimeBar ariaLabel="Tempo del flusso" head={waitLabel}
+              badge={d.status === 'fatturato' ? 'Completato' : late ? 'Da sollecitare' : 'Nei tempi'}
+              tone={late && d.status !== 'fatturato' ? 'warning' : null}
+              start={new Date(d.status === 'fatturato' ? d.offer_date : stepDate[d.status] ?? d.offer_date).getTime()}
+              end={d.status === 'fatturato' && d.invoiced_at ? new Date(d.invoiced_at).getTime() : null}
+              due={d.status !== 'fatturato' && stepDate[d.status] && SOLLECITO[d.status] != null ? new Date(stepDate[d.status]!).getTime() + SOLLECITO[d.status] * DAY : null}
+              footStart={d.status === 'fatturato' ? `offerta ${dIt(d.offer_date)}` : `${STATUS_LABEL[d.status].toLowerCase()} ${dIt(stepDate[d.status])}`}
+              footEnd={d.status === 'fatturato' ? `fatturato ${dIt(d.invoiced_at)}` : SOLLECITO[d.status] != null && stepDate[d.status] ? `sollecito ${dIt(new Date(new Date(stepDate[d.status]!).getTime() + SOLLECITO[d.status] * DAY).toISOString())}` : ''} />
           </RecordSection>
 
           {p.events ? (

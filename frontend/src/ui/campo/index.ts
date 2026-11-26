@@ -26,3 +26,8 @@ export { BandChip, BandEditing, BandProp, BandStat, PriorityBars, QuickPick, Rec
 export { bandSolidSx, recordMono, useRecordDraft, useShownWhenReady } from './recordShared'
 export { FileTiles, type FileTileItem } from './FileTiles'
 export { fmtBytes } from './fileSize'
+export { Milestones, TimeBar, type Milestone, type TimeMark } from './RecordTime'
+export { DAY, durText, firstTakeover, pairOf } from './recordTime'
+export { ChatComment, CommentComposer, FeedEvent, FeedFilterTabs } from './RecordActivity'
+export { useFeed, type FeedFilter, type FeedItem } from './useFeed'
+export { BandAction, BandDatePanel, BandTitleInput } from './RecordParts'

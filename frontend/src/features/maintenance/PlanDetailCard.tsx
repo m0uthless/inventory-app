@@ -8,7 +8,7 @@ import PlanDevicePicker from './PlanDevicePicker'
 import CheckIcon from '@mui/icons-material/Check'
 import { buildQuery } from '@shared/utils/nav'
 import {
-  BandChip, CampoIcon, RecordEmpty, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordRow, RecordRows, RecordSection, RecordValue,
+  BandChip, BandProp, CampoIcon, RecordEmpty, RecordLoader, RecordModal, RecordRow, RecordRows, RecordSection,
   bandButtonSx, bandSolidSx, useList,
 } from '../../ui/campo'
 import { AuditFeedPanel } from '../customers/CustomerTabs'
@@ -105,13 +105,13 @@ export default function PlanDetailCard(p: Props) {
   const dueState = pl.next_due_date ? dueStateOf(pl.next_due_date) : 'ok'
   const warn = over > 0 || dueState === 'overdue'
   const scrollTo = (id: string) => document.getElementById(`plan-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const chip = (txt: React.ReactNode, w?: boolean, onClick?: () => void) => (
-    <Box component={onClick ? 'button' : 'span'} type={onClick ? 'button' : undefined} onClick={onClick} sx={{
-      height: 20, px: 0.9, border: 0, font: 'inherit', borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap', cursor: onClick ? 'pointer' : 'default',
-      bgcolor: w ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: w ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 },
-      '&:hover': onClick ? { bgcolor: 'rgb(255 255 255 / .22)' } : undefined,
-    }}>{txt}</Box>
-  )
+  const editable = p.canChange && !deleted && pl.can_edit !== false
+  // «Attivo / Non attivo» al volo dalla testata; il resto della programmazione da «Modifica…».
+  const setActive = async (on: boolean) => {
+    if (on === pl.is_active) return
+    try { await api.patch(`/maintenance-plans/${pl.id}/`, { is_active: on }); toast.success(on ? 'Piano attivato' : 'Piano disattivato'); changed() } catch (e) { toast.error(apiErrorToMessage(e)) }
+  }
+  const openCustomer = () => { p.onClose(); navigate(`/customers${buildQuery({ open: pl.customer })}`) }
   const bar = (n: number, color: string) => (n ? <Box sx={{ flex: n, bgcolor: color, minWidth: 4 }} /> : null)
   const stateLabel = !pl.is_active ? 'Non attivo' : state === 'done' ? 'Ciclo completato' : over ? 'Con scadute' : dueState === 'next30' ? 'In scadenza' : 'Attivo'
 
@@ -123,11 +123,25 @@ export default function PlanDetailCard(p: Props) {
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {!deleted && pl.can_edit === false ? <BandChip><CampoIcon name="lock" size={11} />Sola lettura · area {pl.area_label}</BandChip> : null}
       </>}
-      subtitle={<>{pl.customer_name}{' · '}{scheduleText(pl)}{isDev ? ` · ${covered} device` : ''}{(pl.inventory_type_labels ?? []).length ? ` · ${(pl.inventory_type_labels ?? []).join(', ')}` : ''}</>}
+      subtitle={<>
+        <Box component="button" type="button" onClick={openCustomer} sx={{ border: 0, background: 'none', p: 0, font: 'inherit', color: '#fff', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: 'rgb(255 255 255 / .4)', textUnderlineOffset: '3px' }}>{pl.customer_name}</Box>
+        {' · '}{isDev ? `${covered} device scelti uno per uno` : (pl.inventory_type_labels ?? []).join(', ') || 'nessun tipo'}
+      </>}
       tags={<>
-        {pl.next_due_date ? chip(<>prossima <b>{dIt(pl.next_due_date)}</b></>, warn) : null}
-        {chip(<>ciclo <b>{done}/{covered}</b></>)}
-        {over ? chip(<><b>{over}</b> {over === 1 ? 'scaduta' : 'scadute'}</>, true, () => scrollTo('inv')) : null}
+        {/* Le proprietà del piano stanno qui (niente card «Programmazione»): attivo al volo, il resto si cambia da «Modifica…». */}
+        <BandProp label="Stato" disabled={!editable}
+          options={[{ value: 'on', label: 'Attivo', selected: pl.is_active }, { value: 'off', label: 'Non attivo', selected: !pl.is_active }]}
+          onPick={(x) => void setActive(x === 'on')}>
+          <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', border: '1.5px solid currentColor', background: pl.is_active ? 'currentColor' : 'transparent' }} />
+          <b>{pl.is_active ? 'Attivo' : 'Non attivo'}</b>
+        </BandProp>
+        <BandProp label="Cadenza"><b>{scheduleText(pl)}</b></BandProp>
+        {pl.next_due_date ? <BandProp label="Prossima scadenza" tone={warn && pl.is_active ? (dueState === 'overdue' ? 'error' : 'warning') : undefined}>prossima <b>{dIt(pl.next_due_date)}</b></BandProp> : null}
+        <BandProp label="Avviso">avviso <b>{pl.alert_days_before} giorni</b> prima</BandProp>
+        {pl.last_done_date ? <BandProp label="Ultima esecuzione">ultima <b>{dIt(pl.last_done_date)}</b></BandProp> : null}
+        <BandProp label="Area">{pl.area_label ? <>area <b>{pl.area_label}</b></> : <b>senza area</b>}</BandProp>
+        <BandProp label="Ciclo">ciclo <b>{done}/{covered}</b></BandProp>
+        {over ? <BandProp label="Scadute" tone="error" onClick={() => scrollTo('inv')}><b>{over}</b> {over === 1 ? 'scaduta' : 'scadute'}</BandProp> : null}
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>
@@ -240,20 +254,6 @@ export default function PlanDetailCard(p: Props) {
         </Box>
 
         <Box component="aside" aria-label="Piano" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection icon="calendar" title="Programmazione">
-            <RecordGrid>
-              <RecordValue label="Cliente" wide><RecordLink onClick={() => { p.onClose(); navigate(`/customers${buildQuery({ open: pl.customer })}`) }}>{pl.customer_name}</RecordLink></RecordValue>
-              <RecordValue label="Area">{pl.area_label ?? 'Senza area'}</RecordValue>
-              <RecordValue label="Cadenza" wide>{scheduleText(pl)}</RecordValue>
-              <RecordValue label="Prossima scadenza">{pl.next_due_date ? dIt(pl.next_due_date) : null}</RecordValue>
-              <RecordValue label="Avviso">{pl.alert_days_before} giorni prima</RecordValue>
-              {isDev
-                ? <RecordValue label="Copre" wide>{`${covered} device scelti uno per uno`}</RecordValue>
-                : <RecordValue label="Tipi coperti" wide>{(pl.inventory_type_labels ?? []).join(', ') || null}</RecordValue>}
-              <RecordValue label="Ultima esecuzione">{pl.last_done_date ? dIt(pl.last_done_date) : null}</RecordValue>
-              <RecordValue label="Stato">{pl.is_active ? 'Attivo' : 'Non attivo'}</RecordValue>
-            </RecordGrid>
-          </RecordSection>
           <RecordSection icon="note" title="Note">
             {pl.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{pl.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>

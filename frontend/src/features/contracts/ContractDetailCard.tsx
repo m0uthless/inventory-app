@@ -1,11 +1,11 @@
 import * as React from 'react'
-import { Box, Button, ButtonBase, CircularProgress, IconButton, ListItemIcon, Menu, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, CircularProgress, IconButton, InputBase, ListItemIcon, Menu, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
 import AutorenewIcon from '@mui/icons-material/Autorenew'
 import { alpha } from '@mui/material/styles'
 import { useToast } from '@shared/ui/toast'
 import {
-  BandChip, BandEditing, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLink, RecordModal, RecordNotes, RecordRow, RecordRows,
-  RecordSection, RecordSelect, RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft, FileTiles,
+  BandChip, BandDatePanel, BandEditing, BandProp, BandStat, BandTitleInput, CampoIcon, RecordEmpty, RecordModal, RecordNotes, RecordRow, RecordRows,
+  RecordSection, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft, FileTiles,
 } from '../../ui/campo'
 import { AuditFeedPanel } from '../customers/CustomerTabs'
 import { formatEuro } from '../purchaseorders/types'
@@ -21,10 +21,10 @@ import {
 import { companyOptions } from './contractForm'
 
 /*
- * Finestra del contratto (DESIGN.md › Record window, anteprima design-previews/ctr-base.html): testata con
- * codice, titolo, stato di scadenza, cliente e «Rinnova…»; al centro il periodo con l'avviso di rinnovo e
- * oggi, i promemoria di rinnovo (anteprima ctr2-base), l'importo (al mese, all'anno, per fattura), i device e le note; a lato dettagli, PDF e attività.
- * I dati si leggono come testo e «Modifica» nel ⋯ li trasforma in campi, con un solo salvataggio.
+ * Finestra del contratto (DESIGN.md › Record window, anteprime ctr-base.html e pod-base.html): le proprietà stanno nella
+ * testata, niente card «Dettagli». Stato e venditore si cambiano al volo; tipo, società, fatturazione, periodo, avviso
+ * di rinnovo, valore e codice da «Modifica». Al centro il periodo con l'avviso di rinnovo e oggi, i promemoria, l'importo
+ * (al mese, all'anno, per fattura), i device e le note; a lato il PDF e l'attività.
  * Importo, valore e PDF solo con il permesso sui valori (il PDF riporta il prezzo).
  */
 
@@ -117,19 +117,22 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
   const warnExp = exp === 'expired'
   const needsAction = exp === 'expired' || exp === 'renew'
   const scrollTo = (id: string) => document.getElementById(`ctr-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const chip = (txt: React.ReactNode, warn?: boolean, onClick?: () => void) => (
-    <Box component={onClick ? 'button' : 'span'} type={onClick ? 'button' : undefined} onClick={onClick} sx={{
-      height: 20, px: 0.9, border: 0, font: 'inherit', borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap', cursor: onClick ? 'pointer' : 'default',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 },
-      '&:hover': onClick ? { bgcolor: 'rgb(255 255 255 / .22)' } : undefined,
-    }}>{txt}</Box>
-  )
+  // Stato e venditore al volo; in «Modifica» ogni proprietà entra nella bozza e si salva insieme alle altre.
+  const pick = (k: 'status' | 'seller', val: string, label: string) => {
+    if (editing) { set(k)(val); return }
+    void p.onPatch(k === 'seller' ? { seller: val ? Number(val) : null } : { status: val as ContractDetail['status'] }, label)
+  }
+  const optLabel = (opts: { value: string; label: string }[], val: string) => opts.find((o) => o.value === val)?.label ?? val
+  const companyOpts = d.company ? companyOptions(p.companies, d.company) : [{ value: '', label: '—' }, ...companyOptions(p.companies, '')]
+  const valueNum = editing ? (draft.total_value.trim() ? parseAmount(draft.total_value) : null) : value
   const sellerOptions = [{ value: '', label: 'Nessuno' }, ...p.sellers.filter((s) => s.is_active || s.id === d.seller).map((s) => ({ value: String(s.id), label: s.name }))]
 
   return (
     <RecordModal open onClose={p.onClose} ariaLabel={`Contratto ${d.code}`} compact
       watermark={d.code || undefined}
-      title={<><Box component="span" sx={{ ...mono, fontSize: 14, fontWeight: 500, opacity: 0.75 }}>{v.code || d.code}</Box>{v.title.trim() || d.title}</>}
+      title={<><Box component="span" sx={{ ...mono, fontSize: 14, fontWeight: 500, opacity: 0.75 }}>{v.code || d.code}</Box>{editing
+        ? <BandTitleInput value={draft.title} onChange={set('title')} dirty={isDirty('title')} />
+        : d.title}</>}
       status={<>
         {active ? (exp !== 'none' ? (
           <Box component="span" sx={{ fontSize: 11.5, fontWeight: 650, px: 1, py: '2px', borderRadius: '5px', ...(exp === 'ok' ? { bgcolor: 'rgb(255 255 255 / .16)' } : exp === 'expired' ? { bgcolor: '#f2b8b0', color: '#5a1410' } : { bgcolor: '#e0a43a', color: '#2b1d00' }) }}>{EXPIRY_TONE[exp].label}</Box>
@@ -139,16 +142,68 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
       </>}
       subtitle={<>
         <Box component="button" type="button" onClick={p.onOpenCustomer} sx={{ border: 0, background: 'none', p: 0, font: 'inherit', color: '#fff', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textDecorationColor: 'rgb(255 255 255 / .4)', textUnderlineOffset: '3px', '&:hover': { textDecorationColor: '#fff' } }}>{d.customer_name}</Box>
-        {' · '}{d.contract_type_label}{d.company ? ` · ${d.company}` : ''}{d.seller_name ? ` · venditore ${d.seller_name}` : ''}
       </>}
       tags={<>
-        {active ? <>
-          {chip(exp === 'expired' ? <>scaduto il <b>{dIt(d.end_date)}</b></> : <>finisce il <b>{dIt(d.end_date)}</b></>, warnExp)}
-          {d.reminder_date && exp !== 'expired' ? chip(<>avviso di rinnovo {exp === 'renew' ? 'dal' : 'il'} <b>{dIt(d.reminder_date)}</b></>, exp === 'renew') : null}
-          {nextReminder ? chip(<>prossimo promemoria <b>{dIt(nextReminder)}</b></>, false, () => scrollTo('rem')) : null}
-        </> : chip(<>finito il <b>{dIt(d.end_date)}</b></>)}
-        {p.canViewValue && value != null ? chip(<b>{formatEuro(value)}</b>) : null}
-        {chip(<><b>{d.devices_detail.length}</b> device</>, false, () => scrollTo('dev'))}
+        {/* Le proprietà del contratto stanno qui (niente card «Dettagli»): stato e venditore al volo, il resto da «Modifica». */}
+        <BandProp label="Stato" disabled={!editable} editable={editing} dirty={isDirty('status')}
+          options={CONTRACT_STATUS_OPTIONS.map((o) => ({ value: o.value, label: o.label, selected: v.status === o.value }))}
+          onPick={(x) => pick('status', x, `Stato: ${optLabel(CONTRACT_STATUS_OPTIONS, x)}`)}>
+          <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', border: '1.5px solid currentColor', background: 'linear-gradient(90deg, currentColor 50%, transparent 50%)' }} />
+          <b>{optLabel(CONTRACT_STATUS_OPTIONS, v.status)}</b>
+        </BandProp>
+        <BandProp label="Venditore" disabled={!editable} editable={editing} dirty={isDirty('seller')}
+          options={sellerOptions.map((o) => ({ value: o.value, label: o.value ? o.label : <Box component="span" sx={{ color: 'text.secondary' }}>Nessuno</Box>, selected: v.seller === o.value }))}
+          onPick={(x) => pick('seller', x, x ? `Venditore: ${optLabel(sellerOptions, x)}` : 'Venditore tolto')}>
+          {v.seller ? <>venditore <b>{sellerOptions.find((s) => s.value === v.seller)?.label ?? d.seller_name ?? 'non più in elenco'}</b></> : <b>senza venditore</b>}
+        </BandProp>
+        <BandProp label="Tipo" editable={editing} dirty={isDirty('contract_type')}
+          options={editing ? CONTRACT_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label, selected: draft.contract_type === o.value })) : undefined} onPick={set('contract_type')}>
+          <b>{editing ? optLabel(CONTRACT_TYPE_OPTIONS, draft.contract_type) : d.contract_type_label}</b>
+        </BandProp>
+        {v.company || editing ? (
+          <BandProp label="Società" editable={editing} dirty={isDirty('company')}
+            options={editing ? companyOpts.map((o) => ({ value: o.value, label: o.label, selected: draft.company === o.value })) : undefined} onPick={set('company')}>
+            <b>{v.company || 'nessuna società'}</b>
+          </BandProp>
+        ) : null}
+        {editing ? <>
+          <BandProp label="Inizio" editable dirty={isDirty('start_date')} panel={(close) => <BandDatePanel label="Inizio" value={draft.start_date} onChange={set('start_date')} close={close} clearable={false} />}>
+            dal <b>{dIt(draft.start_date)}</b>
+          </BandProp>
+          <BandProp label="Fine" editable dirty={isDirty('end_date')} panel={(close) => <BandDatePanel label="Fine" value={draft.end_date} onChange={set('end_date')} close={close} clearable={false} />}>
+            al <b>{dIt(draft.end_date)}</b>
+          </BandProp>
+        </> : active ? (
+          <BandProp label="Fine" tone={warnExp ? 'error' : undefined}>{exp === 'expired' ? <>scaduto il <b>{dIt(d.end_date)}</b></> : <>finisce il <b>{dIt(d.end_date)}</b></>}</BandProp>
+        ) : <BandProp label="Fine">finito il <b>{dIt(d.end_date)}</b></BandProp>}
+        <BandProp label="Avviso di rinnovo" editable={editing} dirty={isDirty('reminder_days')} tone={!editing && active && exp === 'renew' ? 'warning' : undefined}
+          panel={editing ? () => <Box sx={{ width: 300 }}><ReminderLeadField value={draft.reminder_days} end={draft.end_date} dirty={isDirty('reminder_days')} onChange={set('reminder_days')} /></Box> : undefined}>
+          {editing || !active || !d.reminder_date || exp === 'expired' ? <>avviso <b>{v.reminder_days} giorni</b> prima</> : <>avviso di rinnovo {exp === 'renew' ? 'dal' : 'il'} <b>{dIt(d.reminder_date)}</b></>}
+        </BandProp>
+        <BandProp label="Fatturazione" editable={editing} dirty={isDirty('billing_freq')}
+          options={editing ? BILLING_FREQ_OPTIONS.map((o) => ({ value: o.value, label: o.label, selected: draft.billing_freq === o.value })) : undefined} onPick={set('billing_freq')}>
+          fatturazione <b>{(editing ? optLabel(BILLING_FREQ_OPTIONS, draft.billing_freq) : d.billing_freq_label).toLowerCase()}</b>
+        </BandProp>
+        {p.canViewValue && (valueNum != null || editing) ? (
+          <BandProp label="Valore" editable={editing} dirty={isDirty('total_value')}
+            panel={editing ? (close) => (
+              <InputBase autoFocus value={draft.total_value} placeholder="0,00" onChange={(e) => set('total_value')(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': 'Valore totale' }}
+                sx={{ width: '100%', height: 32, px: 1, fontSize: 13, ...mono, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
+            ) : undefined}>
+            <Box component="b" sx={mono}>{valueNum != null && Number.isFinite(valueNum) ? formatEuro(valueNum) : '—'}</Box>
+          </BandProp>
+        ) : null}
+        {editing ? (
+          <BandProp label="Codice" editable dirty={isDirty('code')}
+            panel={(close) => (
+              <InputBase autoFocus value={draft.code} onChange={(e) => set('code')(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': 'Codice' }}
+                sx={{ width: '100%', height: 32, px: 1, fontSize: 13, ...mono, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
+            )}>
+            codice <Box component="b" sx={mono}>{draft.code || '—'}</Box>
+          </BandProp>
+        ) : null}
+        {nextReminder && !editing ? <BandProp label="Prossimo promemoria" onClick={() => scrollTo('rem')}>prossimo promemoria <b>{dIt(nextReminder)}</b></BandProp> : null}
+        <BandStat n={d.devices_detail.length} one=" device" many=" device" onClick={() => scrollTo('dev')} />
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>
@@ -247,36 +302,6 @@ function ContractWindow(p: Props & { detail: ContractDetail }) {
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Contratto" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection icon="info" title="Dettagli">
-            <RecordGrid>
-              {editing ? <>
-                <RecordField editing label="Codice" value={draft.code} onChange={set('code')} dirty={isDirty('code')} mono />
-                <RecordField editing label="Titolo" value={draft.title} onChange={set('title')} dirty={isDirty('title')} wide />
-              </> : null}
-              <RecordValue label="Cliente" wide><RecordLink onClick={p.onOpenCustomer}>{d.customer_name}</RecordLink></RecordValue>
-              {editing ? <>
-                <RecordSelect label="Tipo" value={draft.contract_type} onChange={set('contract_type')} dirty={isDirty('contract_type')} options={CONTRACT_TYPE_OPTIONS} />
-                <RecordSelect label="Stato" value={draft.status} onChange={set('status')} dirty={isDirty('status')} options={CONTRACT_STATUS_OPTIONS} />
-                <RecordSelect label="Venditore" value={draft.seller} onChange={set('seller')} dirty={isDirty('seller')} options={sellerOptions} />
-                <RecordSelect label="Società" value={draft.company} onChange={set('company')} dirty={isDirty('company')} options={d.company ? companyOptions(p.companies, d.company) : [{ value: '', label: '—' }, ...companyOptions(p.companies, '')]} />
-              </> : <>
-                <RecordValue label="Tipo">{d.contract_type_label}</RecordValue>
-                <RecordValue label="Stato">{d.status_label}</RecordValue>
-                <RecordValue label="Venditore">{d.seller_name || null}</RecordValue>
-                <RecordValue label="Società">{d.company || null}</RecordValue>
-              </>}
-              <RecordField editing={editing} type="date" label="Inizio" value={v.start_date} onChange={set('start_date')} dirty={isDirty('start_date')} show={dIt} />
-              <RecordField editing={editing} type="date" label="Fine" value={v.end_date} onChange={set('end_date')} dirty={isDirty('end_date')} show={dIt} />
-              {editing ? <ReminderLeadField value={draft.reminder_days} end={draft.end_date} dirty={isDirty('reminder_days')} onChange={set('reminder_days')} />
-                : <RecordValue label="Avviso di rinnovo">{d.reminder_days ? `${d.reminder_days} giorni prima` : null}</RecordValue>}
-              {editing ? <RecordSelect label="Fatturazione" value={draft.billing_freq} onChange={set('billing_freq')} dirty={isDirty('billing_freq')} options={BILLING_FREQ_OPTIONS} />
-                : <RecordValue label="Fatturazione">{d.billing_freq_label}</RecordValue>}
-              {p.canViewValue ? <RecordField editing={editing} label="Valore totale" value={v.total_value} onChange={set('total_value')} dirty={isDirty('total_value')} mono placeholder="0,00"
-                show={(x) => (Number.isFinite(Number(x)) ? formatEuro(Number(x)) : x)} /> : null}
-              {editing ? null : <RecordValue label="Codice" mono>{d.code}</RecordValue>}
-            </RecordGrid>
-          </RecordSection>
-
           {/* Il PDF riporta di norma il prezzo: visibile solo con il permesso sui valori. */}
           {p.canViewValue ? (
             <RecordSection icon="file" title="Documento">

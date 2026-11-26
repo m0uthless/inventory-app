@@ -3,7 +3,7 @@ import { Box, Button, ButtonBase, IconButton, Link, ListItemIcon, Menu, MenuItem
 import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined'
 import LightbulbOutlinedIcon from '@mui/icons-material/LightbulbOutlined'
 import DoneRoundedIcon from '@mui/icons-material/DoneRounded'
-import { CampoDialog, CampoIcon, Pill, QuickForm, RecordGrid, RecordModal, RecordSection, RecordValue, SelectPill, bandButtonSx, bandSolidSx, recordMono } from '../../ui/campo'
+import { BandProp, CampoDialog, CampoIcon, Milestones, Pill, QuickForm, RecordModal, RecordSection, SelectPill, TimeBar, bandButtonSx, bandSolidSx, durText, recordMono } from '../../ui/campo'
 import { agoLabel } from '../../utils/agoLabel'
 import {
   KIND_LABEL, KIND_TONE, REJECT_REASONS, SECTIONS, STATUS_LABEL, appendReason, closedBy, firstLine, firstName, initials, sectionLabel,
@@ -188,15 +188,17 @@ export function RejectDialog({ open, busy, onClose, onSubmit }: { open: boolean;
 const fullDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 
 /*
- * Finestra della segnalazione (anteprima design-previews/bfp-base.html › Bug e feature): «Segna come risolta» /
- * «Rifiuta» in testata per chi può chiuderla, «Riapri» se è chiusa; al centro esito, descrizione e screenshot
- * (o lo spazio per aggiungerlo), a lato i dati e la storia. ‹ › scorrono la colonna della bacheca.
+ * Finestra della segnalazione (anteprime bfp-base.html e pod-base.html): le proprietà stanno nella testata, niente
+ * card «Dati». Lo stato si cambia al volo per chi può chiuderla (risolta, rifiutata col motivo, riaperta); tipo,
+ * sezione e autore si leggono. Al centro esito, descrizione e screenshot; a lato «Tempo» con le tappe.
+ * ‹ › scorrono la colonna della bacheca.
  */
 export function ReportDetail({ r, busy, position, onPrev, onNext, onClose, onResolve, onReject, onReopen, onUpload, onCopyLink }: {
   r: ReportRow; busy: boolean; position?: string; onPrev?: () => void; onNext?: () => void; onClose: () => void
   onResolve: () => void; onReject: () => void; onReopen: () => void; onUpload: (f: File) => void; onCopyLink: () => void
 }) {
   const c = closedBy(r)
+  const [now] = React.useState(() => Date.now())
   const [el, setEl] = React.useState<HTMLElement | null>(null)
   React.useEffect(() => setEl(null), [r.id])
   const callout = (bg: string, fg: string, title: string, body?: string | null) => (
@@ -205,26 +207,24 @@ export function ReportDetail({ r, busy, position, onPrev, onNext, onClose, onRes
       {body ? <Typography sx={{ fontSize: 12.5, mt: 0.25, color: 'text.secondary', whiteSpace: 'pre-wrap' }}>{body}</Typography> : null}
     </Box>
   )
-  const ev = (icon: React.ReactNode, who: React.ReactNode, at?: string | null) => (
-    <Box sx={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1fr) auto', alignItems: 'center', gap: 1, fontSize: 13 }}>
-      <Box component="span" sx={{ width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', bgcolor: 'archie.neutralBg', color: 'text.secondary' }}>{icon}</Box>
-      <Box component="span" sx={{ minWidth: 0 }}>{who}</Box>
-      <Typography component="time" sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>{fullDate(at)}</Typography>
-    </Box>
-  )
-  const chip = (txt: React.ReactNode) => (
-    <Box component="span" sx={{ height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap', bgcolor: 'rgb(255 255 255 / .12)', color: '#e6f2ee' }}>{txt}</Box>
-  )
   const onBand = { ...bandButtonSx, color: '#fff', borderColor: 'rgb(255 255 255 / .4)', '&:hover': { borderColor: '#fff', bgcolor: 'rgb(255 255 255 / .1)' } }
   return (
     <RecordModal open onClose={onClose} ariaLabel={`Segnalazione ${r.id}`} compact
       watermark={`#${r.id}`}
       title={firstLine(r.description)}
-      status={<StatusBadge status={r.status} onDark />}
-      subtitle={<><Box component="span" sx={{ ...recordMono, fontSize: 12 }}>#{r.id}</Box> · {KIND_LABEL[r.kind]} · {sectionLabel(r.section, r.section_label)} · aperta {agoLabel(r.created_at)}{r.created_by_full_name ? ` da ${r.created_by_full_name}` : ''}</>}
+      subtitle={<><Box component="span" sx={{ ...recordMono, fontSize: 12 }}>#{r.id}</Box> · aperta {agoLabel(r.created_at)}{r.created_by_full_name ? ` da ${r.created_by_full_name}` : ''}</>}
       tags={<>
-        {r.screenshot_url ? chip('con screenshot') : null}
-        {r.status === 'open' ? chip(r.kind === 'bug' ? 'da sistemare' : 'da valutare') : null}
+        {/* Le proprietà stanno qui (niente card «Dati»): lo stato al volo per chi può chiuderla, il resto si legge. */}
+        <BandProp label="Stato" disabled={!r.can_resolve || busy}
+          options={(['open', 'resolved', 'rejected'] as ReportStatus[]).map((s) => ({ value: s, label: <StatusBadge status={s} />, selected: r.status === s }))}
+          onPick={(s) => { if (s === r.status) return; if (s === 'resolved') onResolve(); else if (s === 'rejected') onReject(); else onReopen() }}>
+          <Box component="span" aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', border: '1.5px solid currentColor', background: 'linear-gradient(90deg, currentColor 50%, transparent 50%)' }} />
+          <b>{STATUS_LABEL[r.status]}</b>
+        </BandProp>
+        <BandProp label="Tipo"><KindIcon kind={r.kind} size={14} /><b>{KIND_LABEL[r.kind]}</b></BandProp>
+        <BandProp label="Sezione">sezione <b>{sectionLabel(r.section, r.section_label)}</b></BandProp>
+        {r.status === 'open' ? <BandProp label="Esito" tone="warning">{r.kind === 'bug' ? 'da sistemare' : 'da valutare'}</BandProp> : null}
+        {r.screenshot_url ? <BandProp label="Screenshot">con screenshot</BandProp> : null}
       </>}
       position={position} onPrev={onPrev} onNext={onNext}
       actions={<>
@@ -259,20 +259,17 @@ export function ReportDetail({ r, busy, position, onPrev, onNext, onClose, onRes
         </Box>
 
         <Box component="aside" aria-label="Dati della segnalazione" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection icon="info" title="Dati">
-            <RecordGrid>
-              <RecordValue label="Tipo"><KindBadge kind={r.kind} /></RecordValue>
-              <RecordValue label="Stato"><StatusBadge status={r.status} /></RecordValue>
-              <RecordValue label="Sezione">{sectionLabel(r.section, r.section_label)}</RecordValue>
-              <RecordValue label="Numero" mono>{`#${r.id}`}</RecordValue>
-              <RecordValue label="Aperta da" wide>{r.created_by_full_name ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.875 }}><Ava name={r.created_by_full_name} />{r.created_by_full_name}</Box> : null}</RecordValue>
-            </RecordGrid>
-          </RecordSection>
-          <RecordSection icon="history" title="Storia">
-            <Box sx={{ display: 'grid', gap: 1 }}>
-              {ev(<CampoIcon name="plus" size={12} />, <><b style={{ fontWeight: 600 }}>{r.created_by_full_name ?? '—'}</b> l'ha aperta</>, r.created_at)}
-              {c ? ev(r.status === 'resolved' ? <DoneRoundedIcon sx={{ fontSize: 13 }} /> : <CampoIcon name="x" size={12} />, <><b style={{ fontWeight: 600 }}>{c.by ?? '—'}</b> l'ha {r.status === 'resolved' ? 'risolta' : 'rifiutata'}</>, c.at) : null}
-            </Box>
+          <RecordSection icon="clock" title="Tempo" collapsible defaultOpen={false} toggleLabel="le tappe"
+            peek={<TimeBar ariaLabel="Tempo dall'apertura" head={r.status === 'open' ? 'Aperta da' : 'Rimasta aperta'}
+              badge={r.status === 'open' ? (r.kind === 'bug' ? 'Da sistemare' : 'Da valutare') : `${r.status === 'resolved' ? 'Risolta' : 'Rifiutata'} il ${fullDate(c?.at)}`}
+              start={new Date(r.created_at).getTime()} end={r.status !== 'open' && c?.at ? new Date(c.at).getTime() : null}
+              footStart={`Aperta ${fullDate(r.created_at)}`} footEnd={r.status !== 'open' && c?.at ? fullDate(c.at) : ''} />}>
+            <Milestones items={[
+              { at: new Date(r.created_at).getTime(), title: 'Aperta', sub: `${fullDate(r.created_at)}${r.created_by_full_name ? ` · da ${r.created_by_full_name}` : ''}` },
+              r.status !== 'open' && c?.at
+                ? { at: new Date(c.at).getTime(), title: r.status === 'resolved' ? 'Risolta' : 'Rifiutata', tone: r.status === 'resolved' ? 'success' : undefined, sub: `${fullDate(c.at)}${c.by ? ` · da ${c.by}` : ''} · dopo ${durText(new Date(c.at).getTime() - new Date(r.created_at).getTime())}` }
+                : { at: now, title: 'Oggi', tone: 'now', sub: `aperta da ${durText(now - new Date(r.created_at).getTime())}` },
+            ]} />
           </RecordSection>
         </Box>
       </Box>

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Box, ButtonBase, IconButton, InputBase, Menu, MenuItem, Popover, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, IconButton, InputBase, Menu, MenuItem, Popover, TextField, Tooltip, Typography } from '@mui/material'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import { CampoIcon } from './CampoIcon'
 
@@ -185,6 +185,33 @@ export function RecordGrid({ children }: { children: React.ReactNode }) {
 /** Etichetta «In modifica» sulla testata. */
 export function BandEditing() {
   return <Box component="span" sx={{ fontSize: 11.5, fontWeight: 650, px: 1, py: '2px', borderRadius: '5px', bgcolor: '#e0a43a', color: '#2b1d00' }}>In modifica</Box>
+}
+
+/** Titolo modificabile nella testata (in «Modifica»): tratteggiato, pieno quando è cambiato. */
+export function BandTitleInput({ value, onChange, dirty, label = 'Titolo' }: { value: string; onChange: (v: string) => void; dirty?: boolean; label?: string }) {
+  return (
+    <InputBase value={value} onChange={(e) => onChange(e.target.value)} inputProps={{ 'aria-label': label }}
+      sx={{ flex: 1, minWidth: 200, height: 32, px: 1.25, fontSize: 17, fontWeight: 650, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', borderRadius: '6px',
+        border: '1px solid', borderStyle: dirty ? 'solid' : 'dashed', borderColor: dirty ? '#fff' : 'rgb(255 255 255 / .45)', '&.Mui-focused': { borderStyle: 'solid', borderColor: '#fff' } }} />
+  )
+}
+
+/** Piccola azione accanto alle proprietà della testata (es. «Assegna a me»). */
+export function BandAction({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <ButtonBase onClick={onClick} sx={{ height: 26, px: 1.1, borderRadius: '6px', fontSize: 12, fontWeight: 600, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', '&:hover': { bgcolor: 'rgb(255 255 255 / .2)' }, '&.Mui-focusVisible': { boxShadow: '0 0 0 2px rgb(255 255 255 / .6)' } }}>{children}</ButtonBase>
+  )
+}
+
+/** Riquadro di una proprietà-data della testata (`BandProp panel`): campo data e «Togli». */
+export function BandDatePanel({ value, onChange, close, label = 'Scadenza', clearable = true }: { value: string; onChange: (v: string) => void; close: () => void; label?: string; clearable?: boolean }) {
+  return (
+    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+      <InputBase type="date" autoFocus value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': label }}
+        sx={{ height: 32, px: 1, fontSize: 13, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
+      {clearable && value ? <Button size="small" onClick={() => { onChange(''); close() }}>Togli</Button> : null}
+    </Box>
+  )
 }
 
 /**

@@ -1,16 +1,16 @@
 import * as React from 'react'
-import { Avatar, Box, Button, IconButton, Link, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, Link, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import { useToast } from '@shared/ui/toast'
 import {
-  BandChip, CampoIcon, RecordGrid, RecordModal, RecordSection, RecordValue, bandButtonSx, bandSolidSx, recordMono as mono, type DetailMenuItem,
+  BandChip, BandProp, CampoIcon, RecordModal, RecordSection, bandButtonSx, bandSolidSx, recordMono as mono, type DetailMenuItem,
 } from '../../ui/campo'
-import { formatOpenedAt, initialsOf, type ServiceNowCaseRow } from './snModel'
+import { formatOpenedAt, type ServiceNowCaseRow } from './snModel'
 
 /*
  * Finestra del caso ServiceNow (anteprima design-previews/rst-base.html › ServiceNow): è una registrazione, non
- * una gestione (niente stato da cambiare). «Apri in ServiceNow» come azione principale; al centro descrizione e
- * screenshot, a lato i dati. «Modifica» (⋯) apre il dialogo del caso, che conosce i type per categoria, i tecnici
+ * una gestione (niente stato da cambiare). «Apri in ServiceNow» come azione principale; le proprietà si leggono nella
+ * testata (niente card «Dati»), sotto descrizione e screenshot. «Modifica» (⋯) apre il dialogo del caso, che conosce i type per categoria, i tecnici
  * assenti e lo screenshot.
  */
 export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, position, onPrev, onNext, onClose, onEdit, onDelete, onRestore }: {
@@ -22,10 +22,6 @@ export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, po
   const [el, setEl] = React.useState<HTMLElement | null>(null)
   React.useEffect(() => setEl(null), [c.id])
   const opened = formatOpenedAt(c)
-  const chip = (txt: React.ReactNode, warn?: boolean) => (
-    <Box component="span" sx={{ height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 } }}>{txt}</Box>
-  )
   const item = (icon: React.ReactNode, label: string, onClick: () => void, opts: { disabled?: boolean; danger?: boolean } = {}) => (
     <MenuItem key={label} disabled={opts.disabled} onClick={() => { setEl(null); onClick() }} sx={opts.danger ? { color: 'error.main' } : undefined}>
       <ListItemIcon sx={opts.danger ? { color: 'error.main' } : undefined}>{icon}</ListItemIcon>{label}
@@ -37,10 +33,14 @@ export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, po
       watermark={c.number || undefined}
       title={c.account}
       status={deleted ? <BandChip>Nel cestino</BandChip> : undefined}
-      subtitle={<><Box component="span" sx={{ ...mono, fontSize: 12 }}>{c.number}</Box>{[c.case_type_label, c.category_label, opened ? `aperto il ${opened}` : null].filter(Boolean).map((x) => ` · ${x}`).join('')}</>}
+      subtitle={<Box component="span" sx={{ ...mono, fontSize: 12 }}>{c.number}</Box>}
       tags={<>
-        {c.assigned_to_full_name ? chip(<>assegnato a <b>{c.assigned_to_full_name}</b></>) : chip(<b>da assegnare</b>, true)}
-        {c.screenshot_url ? chip('con screenshot') : null}
+        {/* Le proprietà del caso stanno qui (niente card «Dati»): è una registrazione, si leggono; si cambiano da «Modifica…». */}
+        {c.case_type_label ? <BandProp label="Type">type <b>{c.case_type_label}</b></BandProp> : null}
+        <BandProp label="Categoria">categoria <b>{c.category_label}</b></BandProp>
+        <BandProp label="Assegnato a" tone={c.assigned_to_full_name ? undefined : 'warning'}>{c.assigned_to_full_name ? <>assegnato a <b>{c.assigned_to_full_name}</b></> : <b>da assegnare</b>}</BandProp>
+        {opened ? <BandProp label="Aperto il">aperto il <b>{opened}</b></BandProp> : null}
+        {c.screenshot_url ? <BandProp label="Screenshot">con screenshot</BandProp> : null}
       </>}
       position={position} onPrev={onPrev} onNext={onNext}
       actions={<>
@@ -55,7 +55,7 @@ export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, po
         </Menu>
       </>}>
 
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
           <RecordSection icon="file" title="Descrizione">
             <Typography sx={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: c.short_description ? 'text.primary' : 'text.secondary' }}>{c.short_description || 'Nessuna descrizione.'}</Typography>
@@ -69,25 +69,6 @@ export default function CaseDetailCard({ c, busy, canChange, canDelete, menu, po
           ) : null}
         </Box>
 
-        <Box component="aside" aria-label="Dati del caso" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection icon="info" title="Dati">
-            <RecordGrid>
-              <RecordValue label="Numero" mono>{c.number}</RecordValue>
-              <RecordValue label="Type">{c.case_type_label || null}</RecordValue>
-              <RecordValue label="Account" wide>{c.account}</RecordValue>
-              <RecordValue label="Categoria">{c.category_label}</RecordValue>
-              <RecordValue label="Aperto il">{opened}</RecordValue>
-              <RecordValue label="Assegnato a" wide>
-                {c.assigned_to_full_name ? (
-                  <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.875 }}>
-                    <Avatar src={c.assigned_to_avatar ?? undefined} sx={{ width: 20, height: 20, fontSize: 9, fontWeight: 700, bgcolor: (t) => t.palette.archie.tints.mint.bg, color: (t) => t.palette.archie.tints.mint.ink }}>{initialsOf(c.assigned_to_full_name)}</Avatar>
-                    {c.assigned_to_full_name}
-                  </Box>
-                ) : <Box component="span" sx={{ color: 'warning.main', fontWeight: 600 }}>Da assegnare</Box>}
-              </RecordValue>
-            </RecordGrid>
-          </RecordSection>
-        </Box>
       </Box>
     </RecordModal>
   )

@@ -1,18 +1,17 @@
 import { useWaitingReasonMeta, waitingReasonLabel } from '../settings/publicSettings'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Avatar, Box, Button, ButtonBase, CircularProgress, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Popover, Tooltip, Typography } from '@mui/material'
+import { Box, Button, ButtonBase, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Popover, Tooltip, Typography } from '@mui/material'
 import EditIcon from '@mui/icons-material/EditOutlined'
 import CheckIcon from '@mui/icons-material/Check'
-import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline'
-import AddIcon from '@mui/icons-material/Add'
 
 import { api } from '@shared/api/client'
 import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import {
-  BandEditing, BandProp, BandStat, CampoIcon, PriorityBars, RecordEmpty, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows,
+  BandAction, BandDatePanel, BandEditing, BandProp, BandStat, BandTitleInput, ChatComment, CommentComposer, FeedEvent, FeedFilterTabs, Milestones, TimeBar,
+  DAY, durText, firstTakeover, useFeed, type Milestone, CampoIcon, PriorityBars, RecordEmpty, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows,
   RecordSection, RecordSelect, bandButtonSx, bandSolidSx, recordMono as mono, useRecordDraft,
 } from '../../ui/campo'
 import { inventoryDrawerPath } from '../../utils/entityPaths'
@@ -81,7 +80,6 @@ type Props = {
   onOpenServiceNow: (number: string) => void
 }
 
-const DAY = 864e5
 
 const FIELD_LABEL: Record<string, string> = {
   status: 'lo stato', priority: 'la priorità', assigned_to: "l'assegnatario", area: "l'area", due_date: 'la scadenza',
@@ -118,94 +116,35 @@ function describeEvent(e: IssueEvent): React.ReactNode {
     )
   })
 }
-const durText = (ms: number) => {
-  const m = Math.round(Math.abs(ms) / 6e4)
-  if (m < 60) return `${m} ${m === 1 ? 'minuto' : 'minuti'}`
-  const h = Math.round(Math.abs(ms) / 36e5)
-  const g = Math.floor(h / 24)
-  return g >= 1 ? `${g} ${g === 1 ? 'giorno' : 'giorni'}` : `${h} ${h === 1 ? 'ora' : 'ore'}`
-}
-
 /** Da quanto è aperta e quanto manca alla scadenza (DESIGN.md › Detail card). */
 function OpenTimeline({ issue, events }: { issue: IssueRow; events?: IssueEvent[] | null }) {
   const [now] = React.useState(() => Date.now())
   const opened = new Date(issue.opened_at || issue.created_at).getTime()
-  const closedAt = issue.closed_at ? new Date(issue.closed_at).getTime() : null
-  const end = closedAt ?? now
   const due = issue.due_date ? new Date(issue.due_date + 'T18:00:00').getTime() : null
   const isClosed = issue.status === 'resolved' || issue.status === 'closed'
   const over = !isClosed && due != null && now > due
   const left = due != null ? due - now : null
-  const span = Math.max((due && due > end ? due : end + Math.max((end - opened) * 0.25, DAY / 2)) - opened, 1)
-  const pos = (t: number) => Math.max(0, Math.min(100, ((t - opened) / span) * 100))
-  const tone = over ? 'error' : left != null && left < DAY * 1.5 && !isClosed ? 'warning' : null
   return (
-    <Box component="section" aria-label="Tempo dall'apertura">
-      <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 1.5 }}>
-        <Box>
-          <Typography component="span" sx={{ display: 'block', fontSize: 11, color: 'text.secondary' }}>{isClosed ? 'Rimasta aperta' : 'Aperta da'}</Typography>
-          <Typography component="b" sx={{ fontSize: 18, fontWeight: 650, letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums' }}>{durText(end - opened)}</Typography>
-        </Box>
-        <Box component="span" sx={{
-          fontSize: 11, fontWeight: 600, px: 0.75, py: '1px', borderRadius: '5px', whiteSpace: 'nowrap',
-          bgcolor: tone ? `${tone}.light` : 'archie.neutralBg', color: tone ? `${tone}.main` : 'text.secondary',
-        }}>
-          {isClosed ? `Chiusa il ${fmtIssueDate(issue.closed_at)}` : due == null ? 'Senza scadenza' : over ? `Scaduta da ${durText(left!)}` : `Scade tra ${durText(left!)}`}
-        </Box>
-      </Box>
-      <Box sx={{ position: 'relative', height: 22, mt: 2, mx: 0.75 }}>
-        <Box sx={{ position: 'absolute', left: 0, right: 0, top: 10, height: 2, background: (t) => `repeating-linear-gradient(90deg, ${t.palette.archie.borderStrong} 0 4px, transparent 4px 8px)` }} />
-        <Box sx={{ position: 'absolute', left: 0, top: 9, height: 4, borderRadius: 2, width: `${pos(end)}%`, bgcolor: over ? 'error.main' : 'primary.main' }} />
-        <Tooltip title={`Aperta il ${fmtIssueDate(issue.opened_at) || fmtIssueDateTime(issue.created_at)}`}>
-          <Box sx={{ position: 'absolute', top: 5, left: 0, width: 12, height: 12, ml: '-6px', borderRadius: '50%', bgcolor: 'primary.main', border: '2px solid', borderColor: 'background.paper', boxShadow: (t) => `0 0 0 1px ${t.palette.primary.main}` }} />
-        </Tooltip>
-        {visibleEvents(events).filter((e) => e.action !== 'create').map((e) => {
-          const t = new Date(e.created_at).getTime()
-          if (t < opened || t > end) return null
-          return (
-            <Tooltip key={e.id} title={<>{e.actor_username ? <b>{e.actor_username} </b> : null}{describeEvent(e)} · {fmtIssueDateTime(e.created_at)}</>}>
-              <Box sx={{ position: 'absolute', top: 6, left: `${pos(t)}%`, width: 10, height: 10, ml: '-5px', borderRadius: '50%', bgcolor: 'primary.main', border: '2px solid', borderColor: 'background.paper', boxShadow: (th) => `0 0 0 1px ${th.palette.primary.main}`, cursor: 'default' }} />
-            </Tooltip>
-          )
-        })}
-        {!isClosed ? (
-          <Box sx={{ position: 'absolute', top: 0, bottom: 0, width: 2, ml: '-1px', left: `${pos(now)}%`, bgcolor: 'text.primary', borderRadius: 1 }}>
-            <Box component="span" sx={{
-              position: 'absolute', top: -15, fontSize: 10, fontWeight: 650, letterSpacing: '0.06em', color: 'text.primary',
-              ...(pos(now) > 88 ? { right: 4 } : pos(now) < 8 ? { left: 4 } : { left: '50%', transform: 'translateX(-50%)' }),
-            }}>ORA</Box>
-          </Box>
-        ) : null}
-        {due != null ? <Box sx={{ position: 'absolute', top: 3, height: 16, width: 2, ml: '-1px', left: `${pos(due)}%`, bgcolor: 'text.secondary', borderRadius: 1 }} /> : null}
-      </Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
-        <span>{fmtIssueDate(issue.opened_at) || fmtIssueDate(issue.created_at)}</span>
-        <span>{due != null ? `Scadenza ${fmtIssueDate(issue.due_date)}` : ''}</span>
-      </Box>
-    </Box>
+    <TimeBar ariaLabel="Tempo dall'apertura" head={isClosed ? 'Rimasta aperta' : 'Aperta da'} nowLabel="ORA"
+      tone={over ? 'error' : left != null && left < DAY * 1.5 && !isClosed ? 'warning' : null}
+      badge={isClosed ? `Chiusa il ${fmtIssueDate(issue.closed_at)}` : due == null ? 'Senza scadenza' : over ? `Scaduta da ${durText(left!)}` : `Scade tra ${durText(left!)}`}
+      start={opened} end={issue.closed_at ? new Date(issue.closed_at).getTime() : null} due={due}
+      startTip={`Aperta il ${fmtIssueDate(issue.opened_at) || fmtIssueDateTime(issue.created_at)}`}
+      marks={visibleEvents(events).filter((e) => e.action !== 'create').map((e) => ({
+        key: e.id, at: new Date(e.created_at).getTime(),
+        tip: <>{e.actor_username ? <b>{e.actor_username} </b> : null}{describeEvent(e)} · {fmtIssueDateTime(e.created_at)}</>,
+      }))}
+      footStart={fmtIssueDate(issue.opened_at) || fmtIssueDate(issue.created_at)} footEnd={due != null ? `Scadenza ${fmtIssueDate(issue.due_date)}` : ''} />
   )
 }
 
-type Milestone = { at: number; title: string; sub: string; tone?: 'error' | 'success' | 'now' }
-const pairOf = (v: unknown): [unknown, unknown] | null => {
-  if (!v) return null
-  if (Array.isArray(v)) return [v[0], v[1]]
-  const o = v as { from?: unknown; to?: unknown }
-  return [o.from, o.to]
-}
-
 /** Tappe della issue (apertura, presa in carico, scadenza, chiusura o oggi): si aprono dalla freccia di «Tempo». */
-function Milestones({ issue, events }: { issue: IssueRow; events?: IssueEvent[] | null }) {
+function IssueMilestones({ issue, events }: { issue: IssueRow; events?: IssueEvent[] | null }) {
   const [now] = React.useState(() => Date.now())
   const opened = new Date(issue.opened_at || issue.created_at).getTime()
   const author = issue.created_by_full_name || issue.created_by_username
   const items: Milestone[] = [{ at: opened, title: 'Aperta', sub: `${fmtIssueDateTime(issue.opened_at || issue.created_at)}${author ? ` · da ${author}` : ''}` }]
-  // Presa in carico: la prima modifica che la mette in lavorazione o le dà un assegnatario.
-  const take = [...(events ?? [])].filter((e) => e.action === 'update').sort((a, b) => a.created_at.localeCompare(b.created_at)).find((e) => {
-    const st = pairOf(e.changes?.status)
-    const as = pairOf(e.changes?.assigned_to)
-    return (st && st[1] === 'in_progress') || (as && as[1] != null && as[1] !== '')
-  })
+  const take = firstTakeover(events, 'in_progress')
   if (take) {
     const at = new Date(take.created_at).getTime()
     items.push({ at, title: 'Presa in carico', sub: `${fmtIssueDateTime(take.created_at)} · dopo ${durText(at - opened)}${take.actor_username ? ` · ${take.actor_username}` : ''}` })
@@ -220,27 +159,7 @@ function Milestones({ issue, events }: { issue: IssueRow; events?: IssueEvent[] 
   }
   if (isClosed && closedAt != null) items.push({ at: closedAt, title: issue.status === 'closed' ? 'Chiusa' : 'Risolta', tone: 'success', sub: `${fmtIssueDateTime(issue.closed_at)} · dopo ${durText(closedAt - opened)}` })
   else items.push({ at: now, title: 'Oggi', tone: 'now', sub: `aperta da ${durText(now - opened)}` })
-  items.sort((a, b) => a.at - b.at)
-  return (
-    <Box component="ol" aria-label="Tappe" sx={{ listStyle: 'none', m: 0, p: '16px 0 0', display: 'grid' }}>
-      {items.map((it, i) => (
-        <Box component="li" key={`${it.title}-${i}`} sx={{
-          position: 'relative', display: 'grid', gridTemplateColumns: '12px 1fr', gap: 1.25, pb: i < items.length - 1 ? 1.25 : 0,
-          '&::after': i < items.length - 1 ? { content: '""', position: 'absolute', left: 5, top: 16, bottom: 0, width: 2, borderRadius: 1, bgcolor: 'archie.borderStrong' } : undefined,
-        }}>
-          <Box component="span" sx={{
-            width: 12, height: 12, mt: '3px', borderRadius: '50%',
-            bgcolor: it.tone === 'now' ? 'background.paper' : it.tone === 'error' ? 'error.main' : it.tone === 'success' ? 'success.main' : 'primary.main',
-            border: it.tone === 'now' ? '2px solid' : 0, borderColor: 'text.secondary',
-          }} />
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: it.tone === 'error' ? 'error.main' : 'text.primary' }}>{it.title}</Typography>
-            <Typography sx={{ fontSize: 11.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{it.sub}</Typography>
-          </Box>
-        </Box>
-      ))}
-    </Box>
-  )
+  return <Milestones items={items} />
 }
 
 type Draft = { title: string; description: string; due_date: string; category: string; servicenow_id: string; site: string }
@@ -300,6 +219,7 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
   const [attCount, setAttCount] = React.useState(issue.attachments_count ?? 0)
   React.useEffect(() => { setAttCount(issue.attachments_count ?? 0) }, [issue.id, issue.attachments_count])
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
+  const feed = useFeed(p.comments, visibleEvents(p.events), issue.id)
   const [custEl, setCustEl] = React.useState<HTMLElement | null>(null)
   React.useEffect(() => { setMenu(null); setEditing(false) }, [issue.id])
 
@@ -331,9 +251,7 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
     <RecordModal open onClose={p.onClose} ariaLabel={`Issue ${issue.id}`} compact
       watermark={`#${issue.id}`}
       title={<><Box component="span" sx={{ ...mono, fontSize: 15, fontWeight: 500, opacity: 0.75 }}>#{issue.id}</Box>{editing ? (
-        <InputBase value={draft.title} onChange={(e) => set('title')(e.target.value)} inputProps={{ 'aria-label': 'Titolo' }}
-          sx={{ flex: 1, minWidth: 200, height: 32, px: 1.25, fontSize: 17, fontWeight: 650, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', borderRadius: '6px',
-            border: '1px solid', borderStyle: isDirty('title') ? 'solid' : 'dashed', borderColor: isDirty('title') ? '#fff' : 'rgb(255 255 255 / .45)', '&.Mui-focused': { borderStyle: 'solid', borderColor: '#fff' } }} />
+        <BandTitleInput value={draft.title} onChange={set('title')} dirty={isDirty('title')} />
       ) : issue.title}</>}
       status={editing ? <BandEditing /> : null}
       subtitle={<>
@@ -359,17 +277,11 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
           {issue.assigned_to ? <>assegnata a <b>{issue.assigned_to_full_name || issue.assigned_to_username}</b></> : <b>non assegnata</b>}
         </BandProp>
         {!issue.assigned_to && canChange && canSelfAssign(p.users, p.meId, issue.area) ? (
-          <ButtonBase onClick={() => void p.onPatch({ assigned_to: p.meId! }, 'Assegnata a te')} sx={{ height: 26, px: 1.1, borderRadius: '6px', fontSize: 12, fontWeight: 600, color: '#fff', bgcolor: 'rgb(255 255 255 / .1)', '&:hover': { bgcolor: 'rgb(255 255 255 / .2)' }, '&.Mui-focusVisible': { boxShadow: '0 0 0 2px rgb(255 255 255 / .6)' } }}>Assegna a me</ButtonBase>
+          <BandAction onClick={() => void p.onPatch({ assigned_to: p.meId! }, 'Assegnata a te')}>Assegna a me</BandAction>
         ) : null}
         {v.due_date || editing ? (
           <BandProp label="Scadenza" editable={editing} dirty={isDirty('due_date')} tone={!editing && over ? 'error' : !editing && soon ? 'warning' : undefined}
-            panel={editing ? (close) => (
-              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                <InputBase type="date" autoFocus value={draft.due_date} onChange={(e) => set('due_date')(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') close() }} inputProps={{ 'aria-label': 'Scadenza' }}
-                  sx={{ height: 32, px: 1, fontSize: 13, border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '6px' }} />
-                {draft.due_date ? <Button size="small" onClick={() => { set('due_date')(''); close() }}>Togli</Button> : null}
-              </Box>
-            ) : undefined}>
+            panel={editing ? (close) => <BandDatePanel value={draft.due_date} onChange={set('due_date')} close={close} /> : undefined}>
             {!v.due_date ? <b>senza scadenza</b> : !editing && over ? <>scaduta il <b>{fmtIssueDate(v.due_date)}</b> · da {durText(now - due!)}</> : <>scade il <b>{fmtIssueDate(v.due_date)}</b></>}
           </BandProp>
         ) : null}
@@ -431,19 +343,19 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
           </Box>
           <IssueProcedure wiki={wiki} canEdit={canChange} />
           <Box id="iss-att" sx={{ scrollMarginTop: 16 }}>
-            <RecordSection icon="chat" headed title={<>Attività<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{p.comments.length + visibleEvents(p.events).length}</Box></>}>
-              <ActivityFeed comments={p.comments} events={p.events} loading={p.commentsLoading} meId={p.meId} />
-              {closed ? <RecordEmpty>Issue chiusa: non si commenta più.</RecordEmpty> : otherArea ? null : (
-                <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 1, mt: 2, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}>
-                  <InputBase multiline minRows={2} maxRows={6} value={p.newComment} onChange={(e) => p.onNewCommentChange(e.target.value)} disabled={p.sendingComment}
-                    onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) p.onSendComment() }}
-                    placeholder="Scrivi un commento… (Ctrl+Invio per inviare)" inputProps={{ 'aria-label': 'Scrivi un commento' }}
-                    sx={{ flex: 1, px: 1.25, py: 0.75, fontSize: 13, bgcolor: 'background.paper', border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '8px', '&.Mui-focused': { borderColor: 'primary.main', boxShadow: (t) => t.palette.archie.focusRing } }} />
-                  <Button variant="contained" onClick={p.onSendComment} disabled={!p.newComment.trim() || p.sendingComment}>
-                    {p.sendingComment ? <CircularProgress size={16} sx={{ color: 'inherit' }} /> : 'Commenta'}
-                  </Button>
+            <RecordSection icon="chat" headed title={<>Attività<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{feed.counts.all}</Box></>}
+              end={p.events ? <FeedFilterTabs value={feed.filter} onChange={feed.setFilter} counts={feed.counts} /> : undefined}>
+              {p.commentsLoading ? <RecordLoader /> : feed.shown.length ? (
+                <Box sx={{ display: 'grid', gap: 1.5 }}>
+                  {feed.shown.map((it) => it.kind === 'cm' ? (
+                    <ChatComment key={`c${it.c.id}`} mine={p.meId != null && it.c.author === p.meId} initials={issueAuthorInitials(it.c)} name={issueAuthorName(it.c)} at={fmtIssueDateTime(it.c.created_at)} body={it.c.body} />
+                  ) : (
+                    <FeedEvent key={`e${it.e.id}`} actor={it.e.actor_username} at={fmtIssueDateTime(it.e.created_at)}>{describeEvent(it.e)}</FeedEvent>
+                  ))}
                 </Box>
-              )}
+              ) : <RecordEmpty>{feed.filter === 'ev' ? 'Nessuna modifica registrata.' : closed || otherArea ? 'Nessun commento.' : 'Nessun commento. Scrivi il primo qui sotto.'}</RecordEmpty>}
+              {closed ? <RecordEmpty>Issue chiusa: non si commenta più.</RecordEmpty> : otherArea ? null
+                : <CommentComposer value={p.newComment} onChange={p.onNewCommentChange} onSend={p.onSendComment} sending={p.sendingComment} />}
             </RecordSection>
           </Box>
         </Box>
@@ -452,7 +364,7 @@ function IssueWindow(p: Props & { issue: IssueRow }) {
         <Box component="aside" aria-label="Issue" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
           <RecordSection title="Tempo" icon="clock" headed tone={over ? 'error' : undefined} collapsible defaultOpen={false} toggleLabel="le tappe"
             peek={<OpenTimeline issue={issue} events={p.events} />}>
-            <Milestones issue={issue} events={p.events} />
+            <IssueMilestones issue={issue} events={p.events} />
           </RecordSection>
 
           <RecordSection title="Dove intervenire" icon="pin" headed>
@@ -504,64 +416,6 @@ function visibleEvents(events?: IssueEvent[] | null) {
     const keys = Object.keys(e.changes ?? {}).filter((k) => k !== 'updated_at')
     return keys.length > 0 && !keys.every((k) => k === 'comment_added')
   })
-}
-
-type FeedItem = { kind: 'cm'; at: string; c: IssueComment } | { kind: 'ev'; at: string; e: IssueEvent }
-
-/** Cronologia: commenti e modifiche insieme, con filtro (DESIGN.md › Detail card › Attività). */
-function ActivityFeed({ comments, events, loading, meId }: { comments: IssueComment[]; events?: IssueEvent[] | null; loading: boolean; meId?: number }) {
-  const [filter, setFilter] = React.useState<'all' | 'cm' | 'ev'>('all')
-  const items: FeedItem[] = [
-    ...comments.map((c) => ({ kind: 'cm' as const, at: c.created_at, c })),
-    ...visibleEvents(events).map((e) => ({ kind: 'ev' as const, at: e.created_at, e })),
-  ].sort((a, b) => a.at.localeCompare(b.at))
-  const evCount = visibleEvents(events).length
-  const shown = items.filter((i) => filter === 'all' || i.kind === filter)
-  if (loading) return <RecordLoader />
-  return (
-    <Box sx={{ display: 'grid', gap: 1.5 }}>
-      {events ? (
-        <Box role="group" aria-label="Filtra attività" sx={{ display: 'inline-flex', justifySelf: 'start', gap: '2px', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '7px', bgcolor: 'archie.surface2' }}>
-          {([['all', 'Tutto', items.length], ['cm', 'Commenti', comments.length], ['ev', 'Modifiche', evCount]] as const).map(([k, l, n]) => (
-            <Button key={k} size="small" aria-pressed={filter === k} onClick={() => setFilter(k)} sx={{
-              minHeight: 26, px: 1.25, gap: 0.75, color: filter === k ? 'text.primary' : 'text.secondary',
-              bgcolor: filter === k ? 'background.paper' : 'transparent', boxShadow: filter === k ? (t) => `0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px ${t.palette.divider}` : 'none',
-              '&:hover': { bgcolor: filter === k ? 'background.paper' : 'transparent' },
-            }}>{l} <Box component="span" sx={{ fontSize: 11 }}>{n}</Box></Button>
-          ))}
-        </Box>
-      ) : null}
-      {shown.length === 0 ? (
-        <Box sx={{ py: 5, textAlign: 'center', color: 'text.secondary' }}>
-          <ChatBubbleOutlineIcon sx={{ fontSize: 28, color: 'text.disabled', mb: 1 }} />
-          <Typography sx={{ fontSize: 13 }}>{filter === 'ev' ? 'Nessuna modifica registrata.' : 'Nessun commento. Scrivi il primo qui sotto.'}</Typography>
-        </Box>
-      ) : shown.map((it) => it.kind === 'cm' ? (() => {
-        // A chat: i miei commenti a destra su campo sterile, quelli degli altri a sinistra.
-        const mine = meId != null && it.c.author === meId
-        return (
-          <Box key={`c${it.c.id}`} data-mine={mine || undefined} sx={{ display: 'grid', gridTemplateColumns: mine ? '1fr 24px' : '24px 1fr', gap: 1, alignItems: 'start' }}>
-            <Avatar sx={{ order: mine ? 2 : 0, width: 24, height: 24, fontSize: 9, fontWeight: 700, bgcolor: mine ? 'primary.main' : 'archie.field', color: mine ? 'primary.contrastText' : 'primary.main' }}>{issueAuthorInitials(it.c)}</Avatar>
-            <Box sx={{ justifySelf: mine ? 'end' : 'start', maxWidth: { xs: '100%', sm: '85%' }, minWidth: 0, bgcolor: mine ? 'archie.field' : 'archie.surface2', border: '1px solid', borderColor: mine ? 'transparent' : 'divider', borderRadius: mine ? '10px 4px 10px 10px' : '4px 10px 10px 10px', px: 1.25, py: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 0.25 }}>
-                <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{mine ? 'Tu' : issueAuthorName(it.c)}</Typography>
-                <Typography sx={{ ml: 'auto', fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}>{fmtIssueDateTime(it.c.created_at)}</Typography>
-              </Box>
-              <Typography sx={{ fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{it.c.body}</Typography>
-            </Box>
-          </Box>
-        )
-      })() : (
-        <Box key={`e${it.e.id}`} sx={{ display: 'grid', gridTemplateColumns: '24px 1fr auto', gap: 1, alignItems: 'center', fontSize: 12, color: 'text.secondary', '& b': { color: 'text.primary', fontWeight: 600 } }}>
-          <Box sx={{ width: 22, height: 22, ml: '1px', borderRadius: '50%', bgcolor: 'archie.neutralBg', display: 'grid', placeItems: 'center', '& svg': { fontSize: 13 } }}>
-            {it.e.action === 'create' ? <AddIcon /> : <EditIcon />}
-          </Box>
-          <span><b>{it.e.actor_username || 'Sistema'}</b> {describeEvent(it.e)}</span>
-          <Box component="time" sx={{ fontSize: 11, whiteSpace: 'nowrap' }}>{fmtIssueDateTime(it.e.created_at)}</Box>
-        </Box>
-      ))}
-    </Box>
-  )
 }
 
 type Opt = { id: number; label: string }
