@@ -81,7 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
         match: (p) => p === '/wiki' || /^\/wiki\/\d+/.test(p),
         children: [
           { label: 'Query', path: '/wiki/queries', perm: 'wiki.view_wikiquery' },
-          { label: 'Statistiche', path: '/wiki/stats', perm: 'wiki.view_wikipage' },
+          { label: 'Salute della Wiki', path: '/wiki/stats', perm: 'wiki.view_wikipage' },
         ],
       },
       { label: 'Drive', path: '/drive', icon: <CampoIcon name="folder" />, permAny: ['drive.view_drivefolder', 'drive.view_drivefile'] },
@@ -129,7 +129,7 @@ const ROUTE_TITLES: Array<[prefix: string, title: string]> = [
   ['/bug-feature/resolved', 'Segnalazioni chiuse'],
   ['/maintenance/plans', 'Piani di manutenzione'],
   ['/maintenance/rapportini', 'Rapportini'],
-  ['/wiki/stats', 'Statistiche Wiki'],
+  ['/wiki/stats', 'Salute della Wiki'],
   ['/wiki/queries', 'Query'],
   ['/wiki', 'Wiki'],
   ['/site-repository', 'Site Repository'],

@@ -50,7 +50,7 @@ MODULES: tuple[Module, ...] = (
         "wiki",
         "Wiki",
         ("wiki-categories", "wiki-pages", "wiki-attachments", "wiki-links", "wiki-revisions", "wiki-queries",
-         "wiki-query-languages", "wiki-stats"),
+         "wiki-query-languages", "wiki-stats", "wiki-search", "wiki-health"),
         search_kinds=("wiki_page",),
     ),
     Module("drive", "Drive", ("drive-folders", "drive-files"), search_kinds=("drive_folder", "drive_file")),

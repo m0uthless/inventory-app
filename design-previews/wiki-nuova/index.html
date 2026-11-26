@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki nuova · tre proposte</title>
+<link rel="stylesheet" href="wk.css">
+<style>
+body { overflow: auto; background: var(--canvas); }
+.w { max-width: 980px; margin: 0 auto; padding: 72px 24px 60px; }
+h1 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.02em; }
+.lead { margin: 8px 0 26px; font-size: 15px; line-height: 1.6; color: var(--muted); max-width: 68ch; }
+.props { display: grid; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); overflow: hidden; }
+.p { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 20px; align-items: start; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.p:last-child { border-bottom: 0; }
+.p h2 { margin: 0; font-size: 16px; font-weight: 650; }
+.p .roll { display: inline-block; margin-top: 6px; font-size: 11.5px; font-weight: 550; color: var(--primary); }
+.p p { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+.p ul { margin: 8px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.p .risk { margin-top: 8px; font-size: 12.5px; color: var(--warning); }
+.common { margin-top: 22px; padding: 16px 20px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); font-size: 13px; line-height: 1.6; }
+.common h2 { margin: 0 0 6px; font-size: 14px; font-weight: 650; }
+.common ul { margin: 0; padding-left: 18px; color: var(--muted); }
+@media (max-width: 760px) { .p { grid-template-columns: 1fr; gap: 8px; } }
+</style>
+</head>
+<body>
+<div class="pv"><b>Wiki nuova</b><div class="seg" data-theme-seg><button data-theme="light">Chiaro</button><button data-theme="dark">Scuro</button></div><span class="note">Anteprime non ancora nell'indice generale.</span></div>
+<div class="w">
+  <h1>Wiki e Query: proposte</h1>
+  <p class="lead">Tutte tornano dentro Campo sterile: stessa cornice, stessi pannelli, stessa fascia scura delle finestre, niente cartelle colorate né fogli inclinati. Cambia la struttura: da dove si parte, come si legge una pagina, dove stanno le query.</p>
+  <div class="props">
+    <div class="p"><div><h2>A · Banco di lavoro</h2></div>
+      <div><p>Si parte dalla ricerca: un campo grande che trova anche le sezioni dentro le pagine e il testo delle query. Sotto, il banco del tecnico: le pagine da riprendere dal punto dove eri, le query più usate con «Copia», cosa è cambiato.</p>
+        <ul><li>La pagina è una finestra di Archie a tutta pagina: fascia con il codice in filigrana, testo a 15px, passi da spuntare, comandi e query con «Copia».</li><li>Query come elenco di Archie con dettaglio a destra e parametri da compilare prima di copiare.</li><li>«Salute della Wiki» al posto delle statistiche: ricerche senza risultato e pagine da rivedere.</li></ul>
+        <div class="risk">Rischio: il banco funziona se le persone aprono le pagine da Archie; con pochi utenti il «Riprendi» resta corto.</div></div>
+      <a class="btn" href="a-banco.html">Apri</a></div>
+    <div class="p"><div><h2>B · Schede di sistema</h2></div>
+      <div><p>La conoscenza è ordinata per i sistemi che si riparano: IntelliSpace PACS, RIS, modalità, VPN. Si arriva alla pagina con «Cosa succede?»: sistema, sintomo, pagina che risolve. Ogni sistema ha una scheda con errori noti, query, dati da copiare, clienti e issue aperte.</p>
+        <ul><li>La pagina si apre nella finestra di Archie sopra la scheda, con ‹ › tra gli errori noti dello stesso sistema e «Mi ha risolto».</li><li>Pagine nuove a modello: errore noto, procedura, checklist, libera.</li><li>Query raggruppate per sistema, il testo si apre sul posto.</li></ul>
+        <div class="risk">Rischio: serve un campo «sistema» sulle pagine e qualcuno che tenga le schede ordinate.</div></div>
+      <a class="btn" href="b-sistemi.html">Apri</a></div>
+    <div class="p"><div><h2>D · Banco e sistemi</h2><span class="roll">Nuova · unisce A e B</span></div>
+      <div><p>Il banco di A con i sistemi di B, e la ricerca per significato al centro: si scrive come si parla («la TAC di Lugo non manda le immagini») e la Wiki trova la pagina giusta anche con parole diverse. Mentre si apre una issue, a destra compaiono la probabile procedura e le issue simili già risolte.</p>
+        <ul><li>Ricerca con il passaggio che risponde, i passi in breve e le issue risolte vicine.</li><li>Nella nuova issue «Collega come procedura»; nella finestra della issue «Usa questa procedura».</li><li>«Come funziona»: Ollama come per il Generatore SQL, pgvector in Postgres, niente servizi esterni.</li></ul>
+        <div class="risk">Rischio: serve Ollama acceso anche per la Wiki; senza, resta la ricerca per parole.</div></div>
+      <a class="btn btn-primary" href="d-banco-sistemi.html">Apri</a></div>
+</div>
+  </div>
+  <div class="common"><h2>Uguale in tutte</h2><ul><li>Testo a 15px su una colonna di circa 70 caratteri; codice, tabelle e avvisi nelle forme di sempre.</li><li>«Copia» su ogni comando e query; le credenziali restano nell'inventario.</li><li>Dove è usata una pagina: issue che la usano come procedura e clienti collegati.</li><li>Chiaro e scuro, e leggibili dal telefono.</li></ul></div>
+</div>
+<script src="wk.js"></script>
+</body>
+</html>

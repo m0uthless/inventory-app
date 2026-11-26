@@ -57,7 +57,7 @@ from maintenance.api import (
     TechViewSet,
 )
 from core.app_settings_api import AppSettingsView, ContractReminderTestEmailView, PublicAppSettingsView, VendorsView
-from wiki.api import WikiCategoryViewSet, WikiPageViewSet, WikiAttachmentViewSet, WikiLinkViewSet, WikiPageRevisionViewSet, WikiStatsView, WikiQueryViewSet, WikiQueryLanguageViewSet
+from wiki.api import WikiCategoryViewSet, WikiPageViewSet, WikiAttachmentViewSet, WikiLinkViewSet, WikiPageRevisionViewSet, WikiStatsView, WikiQueryViewSet, WikiQueryLanguageViewSet, WikiSearchView, WikiHealthView
 from issues.api import IssueViewSet, IssueCategoryViewSet
 from feedback.api import ReportRequestViewSet
 from device.api import (
@@ -234,6 +234,8 @@ urlpatterns = [
     path("api/search/", SearchAPIView.as_view()),
 
     path("api/wiki-stats/", WikiStatsView.as_view()),
+    path("api/wiki-search/", WikiSearchView.as_view()),
+    path("api/wiki-health/", WikiHealthView.as_view()),
 
     # File upload (multipart)
     path("api/drive-files/upload/", DriveFileUploadView.as_view()),

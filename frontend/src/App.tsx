@@ -21,10 +21,10 @@ const Audit = lazy(() => import('./pages/Audit'))
 const Maintenance = lazy(() => import('./pages/Maintenance'))
 const MaintenancePlans = lazy(() => import('./pages/MaintenancePlans'))
 const Rapportini = lazy(() => import('./pages/Rapportini'))
-const Wiki = lazy(() => import('./pages/Wiki'))
-const WikiPage = lazy(() => import('./pages/WikiPage'))
-const WikiStats = lazy(() => import('./pages/WikiStats'))
-const WikiQueries = lazy(() => import('./pages/WikiQueries'))
+const Wiki = lazy(() => import('./features/wiki/bench/WikiBench'))
+const WikiPageEditor = lazy(() => import('./features/wiki/bench/PageEditor'))
+const WikiStats = lazy(() => import('./features/wiki/bench/HealthPage'))
+const WikiQueries = lazy(() => import('./features/wiki/bench/QueryPage'))
 const Text2Sql = lazy(() => import('./pages/Text2Sql'))
 const Search = lazy(() => import('./pages/Search'))
 const Trash = lazy(() => import('./pages/Trash'))
@@ -193,8 +193,17 @@ const router = createBrowserRouter([
         element: <RequirePerm perm="text2sql.use_text2sql">{lazyEl(<Text2Sql />)}</RequirePerm>,
       },
       {
+        path: 'wiki/new',
+        element: <RequirePerm perm="wiki.add_wikipage">{lazyEl(<WikiPageEditor />)}</RequirePerm>,
+      },
+      {
+        path: 'wiki/:id/modifica',
+        element: <RequirePerm perm="wiki.change_wikipage">{lazyEl(<WikiPageEditor />)}</RequirePerm>,
+      },
+      {
+        // La pagina si apre nella finestra sopra il banco (Pagina V2).
         path: 'wiki/:id',
-        element: <RequirePerm perm="wiki.view_wikipage">{lazyEl(<WikiPage />)}</RequirePerm>,
+        element: <RequirePerm perm="wiki.view_wikipage">{lazyEl(<Wiki />)}</RequirePerm>,
       },
 
       {
