@@ -8,7 +8,7 @@ import { apiErrorToFormFeedback } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import {
-  BandChip, BandEditing, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordModal, RecordNotes, RecordRow, RecordRows, RecordSection, RecordSelect, RecordValue,
+  BandChip, BandEditing, BandProp, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordModal, RecordNotes, RecordRow, RecordRows, RecordSection, RecordSelect, RecordValue,
   SectionCount, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, useShownWhenReady,
 } from '../../ui/campo'
 import { useOpenRecord } from '../records/recordStack'
@@ -92,6 +92,11 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
     } catch (e) { toast.error(apiErrorToFormFeedback(e).message) } finally { setBusy(false) }
   }
   const stopEditing = () => { reset(); setEditing(false) }
+  // Stato al volo dalla testata; tipo e vendor si cambiano da «Modifica» nella card Identità.
+  const quickStatus = async (val: string) => {
+    if (editing) { set('status')(val); return }
+    try { await api.patch(`/devices/${d.id}/`, { status: Number(val) }); toast.success('Stato aggiornato'); p.onSaved() } catch (e) { toast.error(apiErrorToFormFeedback(e).message) }
+  }
 
   const blocked = () => { if (editing && changed.length) { toast.error('Salva o annulla le modifiche prima di aprire un altro record.'); return true } return false }
   const openRec = useOpenRecord(blocked, navigate)
@@ -127,7 +132,6 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
   return (
     <RecordModal open={shown} onClose={p.onClose} ariaLabel={`Device ${title}`} compact title={title}
       status={<>
-        {v.vendor ? <BandChip><VendorSwatch color={vendorColor(v.vendor)} />{v.vendor}</BandChip> : null}
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {editing ? <BandEditing /> : null}
       </>}
@@ -136,6 +140,15 @@ function DeviceWindow(p: DeviceDetailModalProps & { detail: DeviceDetail }) {
         <BandLink onClick={() => openRec({ kind: 'customer', id: d.customer, label: d.customer_name || 'Cliente' })}>{d.customer_name || 'Cliente'}</BandLink>
         {d.site ? <> · <BandLink onClick={() => openRec({ kind: 'site', id: d.site!, label: siteLabel })}>{siteLabel}</BandLink></> : null}
         {d.reparto ? <> · {d.reparto}</> : null}
+      </>}
+      tags={<>
+        <BandProp label="Stato" disabled={!canEdit} editable={editing} dirty={isDirty('status')}
+          options={(statuses ?? []).map((s) => ({ value: String(s.id), label: s.name, selected: v.status === String(s.id) }))}
+          onPick={(x) => void quickStatus(x)}>
+          <b>{(statuses ?? []).find((s) => String(s.id) === v.status)?.name ?? d.status_name ?? 'senza stato'}</b>
+        </BandProp>
+        {d.type_name ? <BandProp label="Tipo">tipo <b>{d.type_name}</b></BandProp> : null}
+        {v.vendor ? <BandProp label="Vendor"><VendorSwatch color={vendorColor(v.vendor)} />vendor <b>{v.vendor}</b></BandProp> : null}
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>

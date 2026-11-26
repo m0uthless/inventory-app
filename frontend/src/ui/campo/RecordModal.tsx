@@ -47,7 +47,8 @@ export type RecordModalProps = {
 
 /** Etichetta nella testata Band. */
 export function BandTag({ children }: { children: React.ReactNode }) {
-  return <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, bgcolor: 'rgb(255 255 255 / .12)', color: '#e6f2ee', whiteSpace: 'nowrap' }}>{children}</Box>
+  // Stesso aspetto di una proprietà della testata in sola lettura (`BandProp` senza scelte).
+  return <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.6, height: 26, px: 1.1, borderRadius: '6px', fontSize: 12, fontWeight: 500, bgcolor: 'rgb(255 255 255 / .1)', color: '#d7e9e3', whiteSpace: 'nowrap', border: '1px solid transparent', '& b': { color: '#fff', fontWeight: 600 } }}>{children}</Box>
 }
 
 /** Riquadro di una sezione del corpo (colonna principale o laterale). */

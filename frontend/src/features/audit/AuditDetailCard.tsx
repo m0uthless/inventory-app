@@ -4,7 +4,7 @@ import { api } from '@shared/api/client'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import { buildQuery } from '@shared/utils/nav'
 import { useToast } from '@shared/ui/toast'
-import { CampoIcon, RecordEmpty, RecordGrid, RecordLoader, RecordModal, RecordSection, RecordValue, bandButtonSx, bandSolidSx, useList } from '../../ui/campo'
+import { BandProp, BandStat, CampoIcon, RecordEmpty, RecordGrid, RecordLoader, RecordModal, RecordSection, RecordValue, bandButtonSx, bandSolidSx, useList } from '../../ui/campo'
 import {
   ENTITY, actorLabel, browserOf, changeEntries, entityKey, entityLabel, fieldLabel, fmtValue, fullDate, isPrivateIp, isSecretField, objectTitle, whenLabel,
   failedUsername, type AuditEvent,
@@ -75,13 +75,6 @@ export default function AuditDetailCard(p: Props) {
   const internal = e.ip_address ? isPrivateIp(e.ip_address) : true
   const openLabel = ENTITY[key]?.open ?? "l'oggetto"
   const scrollTo = (id: string) => document.getElementById(`aud-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  const chip = (txt: React.ReactNode, warn?: boolean, onClick?: () => void) => (
-    <Box component={onClick ? 'button' : 'span'} type={onClick ? 'button' : undefined} onClick={onClick} sx={{
-      height: 20, px: 0.9, border: 0, font: 'inherit', borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap', cursor: onClick ? 'pointer' : 'default',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 },
-      '&:hover': onClick ? { bgcolor: 'rgb(255 255 255 / .22)' } : undefined,
-    }}>{txt}</Box>
-  )
   const primary = deleted ? <Button variant="outlined" startIcon={<CampoIcon name="restore" size={15} />} onClick={() => p.onNavigate('/trash')} sx={{ ...bandButtonSx, ...bandSolidSx }}>Apri il Cestino</Button>
     : e.entity_path ? <Button variant="outlined" startIcon={<CampoIcon name="arrowR" size={15} />} onClick={() => p.onNavigate(e.entity_path!)} sx={{ ...bandButtonSx, ...bandSolidSx }}>Apri {openLabel}</Button> : null
 
@@ -92,10 +85,10 @@ export default function AuditDetailCard(p: Props) {
       status={<AuditActionBadge action={e.action} onDark />}
       subtitle={<>{entityLabel(e)} · {whenLabel(e.created_at)} · {a.kind === 'user' ? <>da <b>{a.name}</b></> : a.kind === 'system' ? 'operazione automatica' : <>nome utente tentato <b>«{failedUsername(e) || '?'}»</b></>}</>}
       tags={<>
-        {changes.length ? chip(<><b>{changes.length}</b> {changes.length === 1 ? 'campo cambiato' : 'campi cambiati'}</>) : null}
-        {e.ip_address ? chip(<>{internal ? 'rete interna' : 'IP esterno'} · <b>{e.ip_address}</b></>, !internal) : null}
-        {failed && failedN != null ? chip(<><b>{failedN}</b> {failedN === 1 ? 'tentativo' : 'tentativi'} in 24 ore</>, true) : null}
-        {hasObject && history ? chip(<><b>{history.length}</b> {history.length === 1 ? "evento sull'oggetto" : "eventi sull'oggetto"}</>, false, () => scrollTo('his')) : null}
+        {changes.length ? <BandProp label="Campi"><b>{changes.length}</b> {changes.length === 1 ? 'campo cambiato' : 'campi cambiati'}</BandProp> : null}
+        {e.ip_address ? <BandProp label="Indirizzo IP" tone={internal ? undefined : 'warning'}>{internal ? 'rete interna' : 'IP esterno'} · <b>{e.ip_address}</b></BandProp> : null}
+        {failed && failedN != null ? <BandProp label="Tentativi" tone="warning"><b>{failedN}</b> {failedN === 1 ? 'tentativo' : 'tentativi'} in 24 ore</BandProp> : null}
+        {hasObject && history ? <BandStat n={history.length} one=" evento sull'oggetto" many=" eventi sull'oggetto" onClick={() => scrollTo('his')} /> : null}
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>

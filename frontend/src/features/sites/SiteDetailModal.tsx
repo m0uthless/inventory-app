@@ -2,11 +2,12 @@ import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, Button, ButtonBase, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import { api } from '@shared/api/client'
+import { apiErrorToMessage } from '@shared/api/error'
 import { apiErrorToFormFeedback } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import {
-  BandChip, BandEditing, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordNotes, RecordSection, RecordSelect, RecordValue,
+  BandChip, BandEditing, BandProp, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordNotes, RecordSection, RecordValue,
   SectionCount, bandButtonSx, bandSolidSx, useList, useRecordDraft, useShownWhenReady,
 } from '../../ui/campo'
 import AddressMap from '../../ui/AddressMap'
@@ -101,6 +102,11 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
   const v = editing ? draft : toDraft(d)
   const stopEditing = () => { reset(); setEditing(false) }
   const [busy, setBusy] = React.useState(false)
+  // Stato al volo dalla testata (in «Modifica» entra nella bozza come gli altri campi).
+  const quickStatus = async (val: string) => {
+    if (editing) { set('status')(val); return }
+    try { await api.patch(`/sites/${d.id}/`, { status: val ? Number(val) : null }); toast.success('Stato aggiornato'); p.onSaved() } catch (e) { toast.error(apiErrorToMessage(e)) }
+  }
   const save = async () => {
     if (!draft.name.trim()) { toast.error('Il nome del sito è obbligatorio.'); return }
     setBusy(true)
@@ -149,7 +155,6 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
     <RecordModal open={shown} onClose={p.onClose} ariaLabel={`Sito ${d.display_name || d.name}`} compact
       title={v.display_name.trim() || v.name.trim() || d.name}
       status={<>
-        {statusLabel && statusKey !== 'active' ? <BandChip><StatusMark k={statusKey} />{statusLabel}</BandChip> : null}
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {editing ? <BandEditing /> : null}
       </>}
@@ -161,6 +166,11 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
         {fullAddress ? ` · ${fullAddress}` : ' · indirizzo mancante'}
       </>}
       tags={<>
+        <BandProp label="Stato" disabled={deleted || !p.canChange} editable={editing} dirty={isDirty('status')}
+          options={p.statuses.map((s) => ({ value: String(s.id), label: <><StatusMark k={s.key} color={markColor(s.key)} />{s.label}</>, selected: v.status === String(s.id) }))}
+          onPick={(x) => void quickStatus(x)}>
+          {statusLabel ? <StatusMark k={statusKey} /> : null}<b>{statusLabel || 'senza stato'}</b>
+        </BandProp>
         <BandStat n={invs?.length ?? null} one=" inventario" many=" inventari" onClick={() => scrollTo('inv')} />
         <BandStat n={issues?.length ?? null} one=" issue aperta" many=" issue aperte" onClick={() => scrollTo('iss')} />
         <BandStat n={contacts?.length ?? null} one=" contatto" many=" contatti" onClick={() => scrollTo('con')} />
@@ -203,10 +213,6 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
               {field('Nome', 'name', { wide: true })}
               {field('Nome breve', 'display_name', { wide: true, placeholder: draft.name })}
               <RecordValue label="Cliente"><RecordLink onClick={d.customer ? openCustomer : undefined}>{customerLabel}</RecordLink></RecordValue>
-              {editing ? (
-                <RecordSelect label="Stato" value={draft.status} onChange={set('status')} dirty={isDirty('status')}
-                  options={p.statuses.map((s) => ({ value: String(s.id), label: s.label, mark: <StatusMark k={s.key} color={markColor(s.key)} /> }))} />
-              ) : <RecordValue label="Stato">{statusLabel ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><StatusMark k={statusKey} color={markColor(statusKey)} />{statusLabel}</Box> : null}</RecordValue>}
               {field('Indirizzo', 'address_line1', { wide: true, placeholder: 'Via e numero civico', missing: true })}
               {field('CAP', 'postal_code', { mono: true, max: 5 })}
               {field('Città', 'city')}

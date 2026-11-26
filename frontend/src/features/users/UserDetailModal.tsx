@@ -6,7 +6,7 @@ import { apiErrorToMessage } from '@shared/api/error'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import { useToast } from '@shared/ui/toast'
 import { isRecord } from '@shared/utils/guards'
-import { BandTag, CampoIcon, RecordModal, RecordSection, bandButtonSx } from '../../ui/campo'
+import { BandChip, BandTag, CampoIcon, RecordModal, RecordSection, bandButtonSx } from '../../ui/campo'
 import { useList } from '../../ui/campo/ListRows'
 import { agoLabel } from '../../utils/agoLabel'
 import { actionMeta, entityIcon, entityLabel, objectTitle, whenLabel, type AuditEvent } from '../audit/auditModel'
@@ -238,7 +238,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     <RecordModal open onClose={onClose} ariaLabel={`Utente ${fullName(user)}`}
       avatar={<Box sx={{ borderRadius: '50%', boxShadow: '0 0 0 2px rgb(255 255 255 / .22)', flex: 'none' }}><UserAvatar u={user} size={52} /></Box>}
       title={fullName(user)}
-      status={user.is_active ? undefined : <Box component="span" sx={{ fontSize: 11.5, fontWeight: 600, px: 1, py: '2px', borderRadius: '5px', bgcolor: 'rgb(255 255 255 / .16)' }}>Disattivato</Box>}
+      status={user.is_active ? undefined : <BandChip>Disattivato</BandChip>}
       subtitle={<><Box component="span" sx={{ fontFamily: '"Geist Mono", ui-monospace, monospace', fontSize: 12 }}>@{user.username}</Box>{user.email ? ` · ${user.email}` : ''} · {user.last_login ? `ultimo accesso ${agoLabel(user.last_login)}` : 'mai entrato'}</>}
       tags={roleTags(user).length ? roleTags(user).map((t) => <BandTag key={t.label}>{t.label}</BandTag>) : undefined}
       position={position} onPrev={onPrev} onNext={onNext}

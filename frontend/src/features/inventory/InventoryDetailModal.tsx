@@ -3,16 +3,17 @@ import { useNavigate } from 'react-router-dom'
 import { keyframes } from '@mui/material/styles'
 import { Box, Button, ButtonBase, IconButton, InputBase, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import { api } from '@shared/api/client'
+import { apiErrorToMessage } from '@shared/api/error'
 import { apiErrorToFormFeedback } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import {
-  BandChip, BandEditing, BandStat, CampoIcon, RecordLink, RecordValue, RecordEmpty, RecordGrid, RecordInput, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows, RecordSection, RecordSelect,
+  BandChip, BandEditing, BandProp, BandStat, CampoIcon, RecordLink, RecordValue, RecordEmpty, RecordGrid, RecordInput, RecordLoader, RecordModal, RecordNotes, RecordRow, RecordRows, RecordSection, RecordSelect,
   SectionCount, SoftTag, bandButtonSx, bandSolidSx, recordMono as mono, useList, useRecordDraft, useShownWhenReady,
 } from '../../ui/campo'
 import { AuditFeedPanel } from '../customers/CustomerTabs'
 import { useOpenRecord } from '../records/recordStack'
-import { disabledFieldsFor, InventoryStatusBadge, isHardwareType, KNumberPlate, type InventoryFieldName } from './inventoryUi'
+import { disabledFieldsFor, isHardwareType, KNumberPlate, type InventoryFieldName } from './inventoryUi'
 import { InventoryMaintenancePanel, maintenanceDue, useInventoryMaintenance } from './InventoryMaintenancePanel'
 
 /*
@@ -144,6 +145,11 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
   const changed = [...allChanged.filter((k) => !(locked && SECRET.includes(k)) && !cleared.includes(k)), ...cleared]
   const [busy, setBusy] = React.useState(false)
   const v = editing ? draft : toDraft(d)
+  // Stato al volo dalla testata (in «Modifica» entra nella bozza come gli altri campi).
+  const quickStatus = async (val: string) => {
+    if (editing) { set('status')(val); return }
+    try { await api.patch(`/inventories/${d.id}/`, { status: val ? Number(val) : null }); toast.success('Stato aggiornato'); p.onSaved() } catch (e) { toast.error(apiErrorToMessage(e)) }
+  }
   const save = async () => {
     if (!draft.name.trim()) { toast.error('Il nome è obbligatorio.'); return }
     if (!draft.status) { toast.error('Scegli lo stato.'); return }
@@ -191,7 +197,6 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
   React.useEffect(() => { setMenu(null); setEditing(false); setShown({}); setRevealed(null); setCleared([]); setAllClosed(false) }, [d.id])
 
   const status = p.statuses.find((s) => String(s.id) === v.status)
-  const statusKey = status?.key ?? d.status_key
   const typeLabel = p.types.find((t) => String(t.id) === v.type)?.label ?? d.type_label ?? ''
   const siteId = v.site ? Number(v.site) : null
   const siteLabel = sites?.find((s) => s.id === siteId)?.display_name || sites?.find((s) => s.id === siteId)?.name || (siteId === d.site ? d.site_display_name || d.site_name : '') || ''
@@ -292,8 +297,6 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
       watermark={d.knumber || d.hostname || undefined}
       title={v.name.trim() || d.name}
       status={<>
-        {typeLabel ? <BandChip>{typeLabel}</BandChip> : null}
-        {status && statusKey !== 'in_use' ? <BandChip>{status.label}</BandChip> : !status && d.status_label && d.status_key !== 'in_use' ? <BandChip>{d.status_label}</BandChip> : null}
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {editing ? <BandEditing /> : null}
       </>}
@@ -304,6 +307,16 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
         {d.knumber ? <> · <Box component="span" sx={{ ...mono, fontSize: 12 }}>{d.knumber}</Box></> : null}
       </>}
       tags={<>
+        <BandProp label="Stato" disabled={deleted || !p.canChange} editable={editing} dirty={isDirty('status')}
+          options={p.statuses.map((s) => ({ value: String(s.id), label: s.label, selected: v.status === String(s.id) }))}
+          onPick={(x) => void quickStatus(x)}>
+          <b>{status?.label ?? d.status_label ?? 'senza stato'}</b>
+        </BandProp>
+        <BandProp label="Tipo" editable={editing} dirty={isDirty('type')}
+          options={editing ? [{ value: '', label: '—', selected: !draft.type }, ...p.types.map((x) => ({ value: String(x.id), label: x.label, selected: draft.type === String(x.id) }))] : undefined}
+          onPick={set('type')}>
+          {typeLabel ? <>tipo <b>{typeLabel}</b></> : <b>senza tipo</b>}
+        </BandProp>
         <BandStat n={open?.length ?? null} one=" issue aperta" many=" issue aperte" warn={open && open.length ? 'Issue aperte su questo sistema' : undefined} onClick={() => scrollTo('iss')} />
         {closed && closed.length ? <BandStat n={closed.length} one=" chiusa" many=" chiuse" onClick={() => scrollTo('iss')} /> : null}
         {maint && maintenanceDue(maint) ? <BandStat n={maint.plans.length} one=" piano in scadenza" many=" piani · manutenzione in scadenza" warn="Manutenzione scaduta o in scadenza" onClick={() => scrollTo('man')} /> : null}
@@ -405,10 +418,6 @@ export function InventoryWindow(p: InventoryDetailModalProps & { detail: Invento
             {v.knumber && /\d/.test(v.knumber) ? <Box sx={{ mb: 1.75 }}><KNumberPlate knumber={v.knumber} maxWidth={284} /></Box> : null}
             <RecordGrid>
               {field('Nome', 'name', { wide: true })}
-              {editing ? <RecordSelect label="Tipo" value={draft.type} onChange={set('type')} dirty={isDirty('type')} options={[{ value: '', label: '—' }, ...p.types.map((t) => ({ value: String(t.id), label: t.label }))]} />
-                : <RecordValue label="Tipo">{typeLabel || null}</RecordValue>}
-              {editing ? <RecordSelect label="Stato" value={draft.status} onChange={set('status')} dirty={isDirty('status')} options={p.statuses.map((s) => ({ value: String(s.id), label: s.label }))} />
-                : <RecordValue label="Stato">{d.status_label ? <InventoryStatusBadge statusKey={d.status_key} label={d.status_label} /> : null}</RecordValue>}
               {field('K-Number', 'knumber', { monoText: true, placeholder: 'K-000000' })}
               {field('Seriale', 'serial_number', { monoText: true })}
               {has('manufacturer') ? field('Produttore', 'manufacturer') : null}
