@@ -9,7 +9,7 @@ import { PERMS } from '../../../auth/perms'
 import { CampoIcon, PageHead, fmtBytes } from '../../../ui/campo'
 import RichEditor from '../../../ui/RichEditor'
 import type { WikiAttachment } from '../WikiAttachmentsTab'
-import { KIND, LANG_LABEL, type CommandBlock, type PageKind, type PageStructure, type WikiCategory, type WikiPageDetail, type WikiQuery } from './model'
+import { KIND, LANG_LABEL, type CommandBlock, type PageKind, type PageStructure, type WikiCategory, type WikiPageDetail, type WikiQuery, type WikiSystem } from './model'
 import { WikiRoot } from './parts'
 
 /*
@@ -22,25 +22,25 @@ type ApiList<T> = { results?: T[] } | T[]
 const listOf = <T,>(d: ApiList<T>): T[] => (Array.isArray(d) ? d : d.results ?? [])
 
 type Form = {
-  kind: PageKind; title: string; summary: string; category: string; tags: string; is_published: boolean; content: string
+  kind: PageKind; title: string; summary: string; category: string; system: string; tags: string; is_published: boolean; content: string
   error_message: string; cause: string; prereq: string; warning: string; notes: string
   steps: string[]; commands: CommandBlock[]; query_ids: number[]
 }
 const EMPTY: Form = {
-  kind: 'errore', title: '', summary: '', category: '', tags: '', is_published: true, content: '<p></p>',
+  kind: 'errore', title: '', summary: '', category: '', system: '', tags: '', is_published: true, content: '<p></p>',
   error_message: '', cause: '', prereq: '', warning: '', notes: '', steps: [''], commands: [], query_ids: [],
 }
 const toForm = (d: WikiPageDetail): Form => {
   const s = d.structure ?? {}
   return {
-    kind: d.kind, title: d.title, summary: d.summary ?? '', category: d.category ? String(d.category) : '', tags: (d.tags ?? []).join(', '),
+    kind: d.kind, title: d.title, summary: d.summary ?? '', category: d.category ? String(d.category) : '', system: d.system ? String(d.system) : '', tags: (d.tags ?? []).join(', '),
     is_published: d.is_published, content: d.content_markdown ?? '',
     error_message: s.error_message ?? '', cause: s.cause ?? '', prereq: s.prereq ?? '', warning: s.warning ?? '', notes: s.notes ?? '',
     steps: s.steps?.length ? [...s.steps] : [''], commands: s.commands ? s.commands.map((c) => ({ ...c })) : [], query_ids: s.query_ids ?? [],
   }
 }
 const FIELD_LABEL: Partial<Record<keyof Form, string>> = {
-  kind: 'modello', title: 'titolo', summary: 'in breve', category: 'cartella', tags: 'tag', is_published: 'pubblicazione', content: 'testo',
+  kind: 'modello', title: 'titolo', summary: 'in breve', category: 'cartella', system: 'sistema', tags: 'tag', is_published: 'pubblicazione', content: 'testo',
   error_message: 'messaggio', cause: 'perché succede', prereq: 'prima di iniziare', warning: 'avviso', notes: 'note', steps: 'passi', commands: 'comandi', query_ids: 'query',
 }
 const slugify = (v: string) => v.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80)
@@ -57,6 +57,7 @@ export default function PageEditor() {
   const [f, setF] = React.useState<Form | null>(orig)
   const [detail, setDetail] = React.useState<WikiPageDetail | null>(null)
   const [cats, setCats] = React.useState<WikiCategory[]>([])
+  const [systems, setSystems] = React.useState<WikiSystem[]>([])
   const [queries, setQueries] = React.useState<WikiQuery[]>([])
   const [files, setFiles] = React.useState<WikiAttachment[]>([])
   const [saving, setSaving] = React.useState(false)
@@ -65,6 +66,7 @@ export default function PageEditor() {
 
   React.useEffect(() => {
     api.get<ApiList<WikiCategory>>('/wiki-categories/', { params: { ordering: 'sort_order,name', page_size: 200 } }).then((r) => setCats(listOf(r.data))).catch(() => {})
+    api.get<ApiList<WikiSystem>>('/wiki-systems/', { params: { page_size: 200 } }).then((r) => setSystems(listOf(r.data))).catch(() => {})
     if (canQueries) api.get<ApiList<WikiQuery>>('/wiki-queries/', { params: { ordering: 'title', page_size: 300 } }).then((r) => setQueries(listOf(r.data))).catch(() => {})
     if (isNew) return
     api.get<WikiPageDetail>(`/wiki-pages/${id}/`).then((r) => { const fm = toForm(r.data); setDetail(r.data); setOrig(fm); setF(fm) }).catch((e) => { toast.error(apiErrorToMessage(e)); navigate('/wiki') })
@@ -93,7 +95,7 @@ export default function PageEditor() {
       }
       const payload: Record<string, unknown> = {
         title: f.title.trim(), summary: f.summary.trim() || null, kind: f.kind, structure,
-        category: f.category ? Number(f.category) : null, is_published: f.is_published,
+        category: f.category ? Number(f.category) : null, system: f.system ? Number(f.system) : null, is_published: f.is_published,
         tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean),
       }
       if (f.kind === 'libera') payload.content_markdown = f.content
@@ -217,6 +219,7 @@ export default function PageEditor() {
                 <header><h3><CampoIcon name="eye" size={16} />Come la troveranno</h3></header>
                 <div className="preview-mini">
                   {f.kind === 'errore' && f.error_message ? <span>Cercando: <b className="mono">{f.error_message.split(/\s+/).slice(0, 3).join(' ').toLowerCase()}</b></span> : null}
+                  {f.system ? <span>Nel sistema <b>{systems.find((s) => String(s.id) === f.system)?.name}</b></span> : null}
                   <span>Nella cartella <b>{catName ?? 'senza cartella'}</b>{f.kind !== 'libera' ? <>, come <b>{k.label.toLowerCase()}</b></> : null}</span>
                   {f.kind !== 'libera' && f.steps.some((s) => s.trim()) ? <span>Tra le procedure da collegare alle issue, con {f.steps.filter((s) => s.trim()).length} passi da spuntare</span> : null}
                   {!f.is_published ? <span>È una bozza: la vede solo chi può modificare la Wiki</span> : null}
@@ -229,6 +232,12 @@ export default function PageEditor() {
                     <select className={cls('category')} value={f.category} onChange={(e) => set('category')(e.target.value)}>
                       <option value="">Senza cartella</option>
                       {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  </label>
+                  <label><span className="lbl">Sistema <em>· la pagina compare nella card «Sistemi»</em></span>
+                    <select className={cls('system')} value={f.system} onChange={(e) => set('system')(e.target.value)}>
+                      <option value="">Nessun sistema</option>
+                      {systems.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                   </label>
                   <label><span className="lbl">Tag <em>· separati da virgola</em></span><input className={cls('tags')} value={f.tags} onChange={(e) => set('tags')(e.target.value)} placeholder="dicom, pacs" /></label>

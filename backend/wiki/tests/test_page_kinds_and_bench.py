@@ -130,3 +130,22 @@ def test_cosa_e_cambiato_e_uso_nelle_issue():
     assert {x["kind"] for x in changes} >= {"create", "update"}
     usage = c.get(f"/api/wiki-pages/{pid}/usage/").data
     assert usage["resolved_count"] == 0 and usage["open"] == []
+
+
+def test_sistemi_si_leggono_con_la_wiki_e_si_gestiscono_come_le_cartelle():
+    from django.contrib.auth.models import Permission
+
+    su = _client(_su())
+    sid = su.post("/api/wiki-systems/", {"name": "IntelliSpace PACS 4.4", "description": "Philips"}, format="json").data["id"]
+    pid = su.post("/api/wiki-pages/", dict(ERR, system=sid), format="json").data["id"]
+    assert su.get(f"/api/wiki-pages/{pid}/").data["system_name"] == "IntelliSpace PACS 4.4"
+
+    reader = make_archie_user(username=f"rd_{uuid.uuid4().hex[:6]}", password="pw")
+    reader.user_permissions.add(Permission.objects.get(codename="view_wikipage"))
+    rc = _client(reader)
+    assert rc.get("/api/wiki-systems/").status_code == 200
+    assert rc.post("/api/wiki-systems/", {"name": "RIS"}, format="json").status_code == 403
+
+    # Eliminando il sistema la pagina resta, senza sistema.
+    assert su.delete(f"/api/wiki-systems/{sid}/").status_code in (200, 204)
+    assert WikiPage.objects.get(pk=pid).system_id is None

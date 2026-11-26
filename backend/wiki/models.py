@@ -27,6 +27,27 @@ class WikiCategory(TimeStampedModel):
         return self.name
 
 
+class WikiSystem(TimeStampedModel):
+    """Sistema a cui si riferisce una pagina (IntelliSpace PACS, RIS, VPN…): card «Sistemi» del banco."""
+    name = models.CharField(max_length=128)
+    description = models.CharField(max_length=255, blank=True, default="")
+    sort_order = models.IntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Sistema"
+        verbose_name_plural = "Sistemi"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="ux_wiki_systems_name_active",
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+
 class WikiPageKind(models.TextChoices):
     """Modello della pagina (anteprima design-previews/wiki-nuova, Modifica V2)."""
     ERRORE = "errore", "Errore noto"
@@ -58,6 +79,9 @@ class WikiPage(TimeStampedModel):
     # PDF, revisioni e procedura nelle issue restano come prima.
     kind = models.CharField(max_length=16, choices=WikiPageKind.choices, default=WikiPageKind.LIBERA)
     structure = models.JSONField(default=dict, blank=True)
+    system = models.ForeignKey(
+        WikiSystem, on_delete=models.SET_NULL, null=True, blank=True, related_name="pages"
+    )
 
     custom_fields = models.JSONField(null=True, blank=True)
 

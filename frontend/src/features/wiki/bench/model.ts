@@ -28,6 +28,8 @@ export type WikiPageDetail = {
   slug: string
   category?: number | null
   category_name?: string | null
+  system?: number | null
+  system_name?: string | null
   summary?: string | null
   tags?: string[] | null
   content_markdown: string
@@ -46,7 +48,8 @@ export type WikiPageDetail = {
   updated_at?: string
 }
 
-export type WikiPageRow = Pick<WikiPageDetail, 'id' | 'kb_code' | 'title' | 'category' | 'category_name' | 'summary' | 'kind' | 'is_published' | 'view_count' | 'updated_at' | 'is_favorite'>
+export type WikiPageRow = Pick<WikiPageDetail, 'id' | 'kb_code' | 'title' | 'category' | 'category_name' | 'system' | 'system_name' | 'summary' | 'kind' | 'is_published' | 'view_count' | 'updated_at' | 'is_favorite'>
+export type WikiSystem = { id: number; name: string; description?: string; sort_order?: number }
 export type WikiCategory = { id: number; name: string; description?: string | null; sort_order?: number }
 export type WikiQuery = {
   id: number; title: string; body: string; description?: string | null; tags?: string[] | null; use_count: number

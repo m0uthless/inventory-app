@@ -57,7 +57,7 @@ from maintenance.api import (
     TechViewSet,
 )
 from core.app_settings_api import AppSettingsView, ContractReminderTestEmailView, PublicAppSettingsView, VendorsView
-from wiki.api import WikiCategoryViewSet, WikiPageViewSet, WikiAttachmentViewSet, WikiLinkViewSet, WikiPageRevisionViewSet, WikiStatsView, WikiQueryViewSet, WikiQueryLanguageViewSet, WikiSearchView, WikiHealthView
+from wiki.api import WikiCategoryViewSet, WikiPageViewSet, WikiAttachmentViewSet, WikiLinkViewSet, WikiPageRevisionViewSet, WikiStatsView, WikiQueryViewSet, WikiQueryLanguageViewSet, WikiSearchView, WikiHealthView, WikiSystemViewSet
 from issues.api import IssueViewSet, IssueCategoryViewSet
 from feedback.api import ReportRequestViewSet
 from device.api import (
@@ -107,6 +107,7 @@ router.register(
 )
 router.register(r"techs", TechViewSet, basename="tech")
 router.register(r"wiki-categories", WikiCategoryViewSet, basename="wiki-category")
+router.register(r"wiki-systems", WikiSystemViewSet, basename="wiki-system")
 router.register(r"wiki-pages", WikiPageViewSet, basename="wiki-page")
 router.register(r"wiki-attachments", WikiAttachmentViewSet, basename="wiki-attachment")
 router.register(r"wiki-links", WikiLinkViewSet, basename="wiki-link")

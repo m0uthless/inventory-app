@@ -29,6 +29,7 @@ from wiki.api.stats import invalidate_wiki_stats_cache
 
 class WikiPageSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
+    system_name = serializers.CharField(source="system.name", read_only=True, default=None)
     average_rating = serializers.SerializerMethodField()
     rating_count = serializers.SerializerMethodField()
     current_user_rating = serializers.SerializerMethodField()
@@ -126,6 +127,8 @@ class WikiPageSerializer(serializers.ModelSerializer):
             "slug",
             "category",
             "category_name",
+            "system",
+            "system_name",
             "summary",
             "tags",
             "content_markdown",
@@ -161,7 +164,7 @@ class WikiPageViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     serializer_class = WikiPageSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
 
-    filterset_fields = ["category", "is_published", "slug", "kind"]
+    filterset_fields = ["category", "is_published", "slug", "kind", "system"]
     search_fields = ["title", "slug", "summary", "content_markdown"]
     ordering_fields = [
         "title",
@@ -178,7 +181,7 @@ class WikiPageViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     def get_queryset(self):
         qs = (
             WikiPage.objects
-            .select_related("category", "created_by", "updated_by")
+            .select_related("category", "system", "created_by", "updated_by")
             .annotate(
                 average_rating=django_models.Avg("ratings__rating"),
                 rating_count=django_models.Count("ratings", distinct=True),

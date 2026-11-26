@@ -29,3 +29,4 @@ from wiki.api.queries import (  # noqa: F401
     WikiQueryViewSet,
 )
 from wiki.api.search import WikiHealthView, WikiSearchView  # noqa: E402,F401
+from wiki.api.systems import WikiSystemSerializer, WikiSystemViewSet  # noqa: E402,F401

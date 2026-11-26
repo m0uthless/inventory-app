@@ -7,6 +7,7 @@ import { THEME_REGISTRY } from '../../../theme/themeRegistry'
 import { fillParams, queryParams } from './model'
 import PageEditor from './PageEditor'
 import PageWindow from './PageWindow'
+import WikiBench from './WikiBench'
 
 const theme = THEME_REGISTRY.default.build('light')
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() }))
@@ -16,6 +17,7 @@ vi.mock('@shared/api/client', () => ({ api }))
 vi.mock('@shared/ui/toast', () => ({ useToast: () => toast }))
 vi.mock('../../../auth/AuthProvider', () => ({ useAuth: () => ({ hasPerm: () => true }) }))
 vi.mock('../../../ui/RichEditor', () => ({ default: () => null }))
+vi.mock('../../../ui/campo/PageHead', async (orig) => ({ ...(await orig<typeof import('../../../ui/campo/PageHead')>()), PageHead: () => null }))
 vi.mock('react-router-dom', async (orig) => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => navigate }))
 
 const PAGE = {
@@ -78,5 +80,15 @@ describe('Wiki nuova', () => {
     render(<ThemeProvider theme={theme}><MemoryRouter initialEntries={['/wiki/103/modifica']}><Routes><Route path="/wiki/:id/modifica" element={<PageEditor />} /></Routes></MemoryRouter></ThemeProvider>)
     fireEvent.click(await screen.findByRole('button', { name: /Procedura/ }))
     expect(screen.getByText('Il testo libero verrà sostituito')).toBeInTheDocument()
+  })
+
+  it('la rotella della ricerca si ferma quando si svuota il campo, anche se la risposta non è arrivata', async () => {
+    api.get.mockImplementation((url: string) => (url === '/wiki-search/' ? new Promise(() => {}) : Promise.resolve({ data: url.endsWith('recent/') || url.endsWith('changes/') ? [] : { results: [] } })))
+    render(<ThemeProvider theme={theme}><MemoryRouter initialEntries={['/wiki']}><Routes><Route path="/wiki" element={<WikiBench />} /></Routes></MemoryRouter></ThemeProvider>)
+    const input = await screen.findByLabelText('Cerca nella Wiki')
+    fireEvent.change(input, { target: { value: 'dicom' } })
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: '' } })
+    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument())
   })
 })

@@ -236,6 +236,7 @@ export default function PageWindow(p: Props) {
             <WikiRoot>
               <dl className="kv" style={{ padding: 0 }}>
                 {page.kind === 'errore' && s.error_message ? <><dt>Messaggio</dt><dd className="mono">{s.error_message.length > 60 ? `${s.error_message.slice(0, 60)}…` : s.error_message}</dd></> : null}
+                {page.system_name ? <><dt>Sistema</dt><dd>{page.system_name}</dd></> : null}
                 <dt>Cartella</dt><dd>{page.category_name ?? 'Senza cartella'}</dd>
                 {customers.length ? <><dt>Clienti</dt><dd>{customers.map((c) => c.entity_label ?? `#${c.entity_id}`).join(', ')}</dd></> : null}
                 <dt>Creata</dt><dd>{dItY(page.created_at)}{page.created_by_username ? ` · ${page.created_by_username}` : ''}</dd>

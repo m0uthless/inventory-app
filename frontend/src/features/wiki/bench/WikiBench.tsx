@@ -9,9 +9,10 @@ import { PERMS } from '../../../auth/perms'
 import { CampoIcon, PageHead } from '../../../ui/campo'
 import WikiCategoryManager from '../../../ui/WikiCategoryManager'
 import { fetchAll } from '../../../api/fetchAll'
-import { KIND, ago, dIt, langTone, type ChangeItem, type RecentVisit, type SearchResult, type WikiCategory, type WikiPageRow, type WikiQuery } from './model'
+import { KIND, ago, dIt, langTone, type ChangeItem, type RecentVisit, type SearchResult, type WikiCategory, type WikiPageRow, type WikiQuery, type WikiSystem } from './model'
 import { CopyButton, WikiRoot } from './parts'
 import PageWindow from './PageWindow'
+import SystemManager from './SystemManager'
 
 /*
  * Wiki · Banco di lavoro (anteprima design-previews/wiki-nuova/a-banco.html). Si parte dalla ricerca, che trova
@@ -46,6 +47,7 @@ export default function WikiBench() {
   const openId = routeId && /^\d+$/.test(routeId) ? Number(routeId) : params.get('open') ? Number(params.get('open')) : null
   const issueId = params.get('issue') ? Number(params.get('issue')) : null
   const folderParam = params.get('cartella')
+  const systemParam = params.get('sistema')
 
   const [reload, setReload] = React.useState(0)
   const [pages, setPages] = React.useState<WikiPageRow[] | null>(null)
@@ -54,6 +56,8 @@ export default function WikiBench() {
   const [changes, setChanges] = React.useState<ChangeItem[] | null>(null)
   const [topQueries, setTopQueries] = React.useState<WikiQuery[] | null>(null)
   const [catMgr, setCatMgr] = React.useState(false)
+  const [systems, setSystems] = React.useState<WikiSystem[]>([])
+  const [sysMgr, setSysMgr] = React.useState(false)
 
   React.useEffect(() => {
     let alive = true
@@ -61,6 +65,7 @@ export default function WikiBench() {
       fetchAll<WikiPageRow>('/wiki-pages/', { ordering: '-updated_at' }),
       api.get<ApiList<WikiCategory>>('/wiki-categories/', { params: { ordering: 'sort_order,name', page_size: 200 } }),
     ]).then(([p, c]) => { if (alive) { setPages(p); setCats(listOf(c.data)) } }).catch((e) => toast.error(apiErrorToMessage(e)))
+    api.get<ApiList<WikiSystem>>('/wiki-systems/', { params: { page_size: 200 } }).then((r) => { if (alive) setSystems(listOf(r.data)) }).catch(() => {})
     api.get<RecentVisit[]>('/wiki-pages/recent/').then((r) => { if (alive) setRecent(r.data) }).catch(() => { if (alive) setRecent([]) })
     api.get<ChangeItem[]>('/wiki-pages/changes/').then((r) => { if (alive) setChanges(r.data) }).catch(() => { if (alive) setChanges([]) })
     if (canQueries) api.get<ApiList<WikiQuery>>('/wiki-queries/', { params: { ordering: '-use_count', page_size: 3 } }).then((r) => { if (alive) setTopQueries(listOf(r.data)) }).catch(() => { if (alive) setTopQueries([]) })
@@ -82,7 +87,7 @@ export default function WikiBench() {
   const inputRef = React.useRef<HTMLInputElement | null>(null)
   const term = q.trim()
   React.useEffect(() => {
-    if (term.length < 2) { setRes(null); return }
+    if (term.length < 2) { setRes(null); setSearching(false); return }
     let alive = true
     setSearching(true)
     const quick = window.setTimeout(() => {
@@ -90,7 +95,8 @@ export default function WikiBench() {
     }, 220)
     // Si registra solo la ricerca su cui ci si ferma (per «Cercate e non trovate»).
     const logged = window.setTimeout(() => { api.get('/wiki-search/', { params: { q: term, log: 1 } }).catch(() => {}) }, 1600)
-    return () => { alive = false; window.clearTimeout(quick); window.clearTimeout(logged) }
+    // Se si scrive ancora o si svuota il campo, la ricerca in corso non conta più: la rotella si ferma qui.
+    return () => { alive = false; setSearching(false); window.clearTimeout(quick); window.clearTimeout(logged) }
   }, [term])
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -103,13 +109,16 @@ export default function WikiBench() {
 
   // ── Apertura della pagina e ‹ › ─────────────────────────
   const folder = React.useMemo(() => (folderParam != null ? cats.find((c) => String(c.id) === folderParam) ?? (folderParam === '0' ? { id: 0, name: 'Senza cartella' } : null) : null), [folderParam, cats])
+  const system = React.useMemo(() => (systemParam != null ? systems.find((s) => String(s.id) === systemParam) ?? null : null), [systemParam, systems])
+  const systemPages = React.useMemo(() => (system && pages ? pages.filter((p) => p.system === system.id).sort((a, b) => a.title.localeCompare(b.title, 'it')) : []), [system, pages])
   const folderPages = React.useMemo(() => (folder && pages ? pages.filter((p) => (p.category ?? 0) === folder.id).sort((a, b) => a.title.localeCompare(b.title, 'it')) : []), [folder, pages])
   const navList: number[] = React.useMemo(() => {
     if (folder) return folderPages.map((p) => p.id)
+    if (system) return systemPages.map((p) => p.id)
     if (res?.pages.length) return res.pages.map((p) => p.id)
     const cur = pages?.find((p) => p.id === openId)
     return (pages ?? []).filter((p) => (p.category ?? 0) === (cur?.category ?? 0)).sort((a, b) => a.title.localeCompare(b.title, 'it')).map((p) => p.id)
-  }, [folder, folderPages, res, pages, openId])
+  }, [folder, folderPages, system, systemPages, res, pages, openId])
   const idx = openId != null ? navList.indexOf(openId) : -1
   const keep = (extra: Record<string, string | null>) => {
     const next = new URLSearchParams(params)
@@ -198,11 +207,26 @@ export default function WikiBench() {
                 {canQueries ? <button type="button" aria-pressed={scope === 'queries'} onClick={() => setScope('queries')}>Query</button> : null}
               </div>
               {folder ? <button type="button" className="btn btn-ghost sm" onClick={() => go('cartella', null)}><CampoIcon name="x" size={13} />Cartella {folder.name}</button> : null}
+              {system ? <button type="button" className="btn btn-ghost sm" onClick={() => go('sistema', null)}><CampoIcon name="x" size={13} />Sistema {system.name}</button> : null}
               <span className="hint">Cerca anche dentro le sezioni{canQueries ? ' e nel testo delle query' : ''}</span>
             </div>
           </div>
 
-          {term.length >= 2 ? results : folder ? (
+          {term.length >= 2 ? results : system ? (
+            <div className="rgroup">
+              <h2><CampoIcon name="server" size={14} />{system.name}{system.description ? ` · ${system.description}` : ''} · {systemPages.length} {systemPages.length === 1 ? 'pagina' : 'pagine'}</h2>
+              <div className="panel">
+                {systemPages.length ? systemPages.map((p) => (
+                  <button key={p.id} type="button" className="hit" onClick={() => openPage(p.id)}>
+                    <CampoIcon name={KIND[p.kind]?.icon ?? 'file'} size={16} />
+                    <span><div className="t">{p.title}</div>{p.summary ? <div className="s">{p.summary}</div> : null}
+                      <div className="m">{p.kb_code ? <span className="kb">{p.kb_code}</span> : null}<span>{KIND[p.kind]?.label}</span>{p.category_name ? <span>{p.category_name}</span> : null}<span>aggiornata {dIt(p.updated_at)}</span></div></span>
+                    <span className="tag">{p.view_count ?? 0} letture</span>
+                  </button>
+                )) : <div className="empty">Nessuna pagina legata a questo sistema: si lega da «Modifica» della pagina.</div>}
+              </div>
+            </div>
+          ) : folder ? (
             <div className="rgroup">
               <h2><CampoIcon name="folder" size={14} />{folder.name} · {folderPages.length} {folderPages.length === 1 ? 'pagina' : 'pagine'}</h2>
               <div className="panel">
@@ -233,20 +257,41 @@ export default function WikiBench() {
                     </div>
                   ) : <div className="empty">Le pagine che apri compaiono qui, con la sezione dove eri arrivato.</div>}
                 </section>
+                <div className="halves">
                 <section className="panel">
-                  <header><h2><CampoIcon name="users" size={16} />Cosa è cambiato</h2></header>
-                  {changes === null ? <div className="empty">…</div> : changes.length ? (
-                    <div className="feed">
-                      {changes.map((c, i) => (
-                        <div key={`${c.page_id}-${c.at}-${i}`} className="fi">
-                          <span className="fav">{c.by ? initials(c.by) : <CampoIcon name="pencil" size={12} />}</span>
-                          <span>{c.by ? <><b>{c.by}</b> {c.kind === 'create' ? 'ha creato' : 'ha aggiornato'}</> : c.kind === 'create' ? 'Creata' : 'Aggiornata'} <button type="button" onClick={() => openPage(c.page_id)}>{c.title}</button></span>
-                          <time>{ago(c.at)}</time>
-                        </div>
-                      ))}
+                  <header><h2><CampoIcon name="folder" size={16} />Cartelle</h2><span className="end">{canManageCats ? <button type="button" className="btn btn-ghost sm" onClick={() => setCatMgr(true)}>Gestisci</button> : null}</span></header>
+                  {pages === null ? <Box sx={{ display: 'grid', placeItems: 'center', py: 3 }}><CircularProgress size={20} /></Box> : (
+                    <div className="folders">
+                      {folderList.map((c) => <button key={c.id} type="button" onClick={() => go('cartella', String(c.id))}><CampoIcon name="folder" size={15} /><span>{c.name}</span><span>{counts[c.id] ?? 0}</span></button>)}
                     </div>
-                  ) : <div className="empty">Nessuna modifica recente.</div>}
+                  )}
                 </section>
+                <section className="panel">
+                  <header><h2><CampoIcon name="server" size={16} />Sistemi</h2><span className="end">{canManageCats ? <button type="button" className="btn btn-ghost sm" onClick={() => setSysMgr(true)}>Gestisci</button> : null}</span></header>
+                  {systems.length ? (
+                    <div className="systems">
+                      {systems.map((s) => {
+                        const ps = (pages ?? []).filter((p) => p.system === s.id)
+                        const n = (k: string) => ps.filter((p) => p.kind === k).length
+                        return (
+                          <button key={s.id} type="button" onClick={() => go('sistema', String(s.id))}>
+                            <span className="ix"><CampoIcon name="server" size={15} /></span>
+                            <span className="nm"><b>{s.name}</b>{s.description ? <small>{s.description}</small> : null}</span>
+                            <span className="ct">
+                              {n('errore') ? <span><b>{n('errore')}</b> {n('errore') === 1 ? 'errore noto' : 'errori noti'}</span> : null}
+                              {n('procedura') ? <span><b>{n('procedura')}</b> {n('procedura') === 1 ? 'procedura' : 'procedure'}</span> : null}
+                              {n('checklist') ? <span><b>{n('checklist')}</b> checklist</span> : null}
+                              {n('libera') ? <span><b>{n('libera')}</b> {n('libera') === 1 ? 'pagina' : 'pagine'}</span> : null}
+                              {!ps.length ? <span>nessuna pagina</span> : null}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  ) : <div className="empty">{canManageCats ? <>Nessun sistema. <button type="button" className="btn btn-ghost sm" onClick={() => setSysMgr(true)}>Aggiungi i sistemi</button></> : 'Nessun sistema ancora.'}</div>}
+                </section>
+                </div>
+                
               </div>
               <div className="col">
                 {canQueries ? (
@@ -275,13 +320,20 @@ export default function WikiBench() {
                   ) : <div className="empty">Metti la stella alle pagine che usi spesso.</div>}
                 </section>
                 <section className="panel">
-                  <header><h2><CampoIcon name="folder" size={16} />Cartelle</h2><span className="end">{canManageCats ? <button type="button" className="btn btn-ghost sm" onClick={() => setCatMgr(true)}>Gestisci</button> : null}</span></header>
-                  {pages === null ? <Box sx={{ display: 'grid', placeItems: 'center', py: 3 }}><CircularProgress size={20} /></Box> : (
-                    <div className="folders">
-                      {folderList.map((c) => <button key={c.id} type="button" onClick={() => go('cartella', String(c.id))}><CampoIcon name="folder" size={15} /><span>{c.name}</span><span>{counts[c.id] ?? 0}</span></button>)}
+                  <header><h2><CampoIcon name="users" size={16} />Cosa è cambiato</h2></header>
+                  {changes === null ? <div className="empty">…</div> : changes.length ? (
+                    <div className="feed compact">
+                      {changes.slice(0, 6).map((c, i) => (
+                        <div key={`${c.page_id}-${c.at}-${i}`} className="fi">
+                          <span className="fav">{c.by ? initials(c.by) : <CampoIcon name="pencil" size={12} />}</span>
+                          <span>{c.by ? <><b>{c.by}</b> {c.kind === 'create' ? 'ha creato' : 'ha aggiornato'}</> : c.kind === 'create' ? 'Creata' : 'Aggiornata'} <button type="button" onClick={() => openPage(c.page_id)}>{c.title}</button></span>
+                          <time>{ago(c.at)}</time>
+                        </div>
+                      ))}
                     </div>
-                  )}
+                  ) : <div className="empty">Nessuna modifica recente.</div>}
                 </section>
+                
               </div>
             </div>
           )}
@@ -295,6 +347,7 @@ export default function WikiBench() {
           onNext={idx >= 0 && idx < navList.length - 1 ? () => openPage(navList[idx + 1]) : undefined}
           onChanged={() => setReload((n) => n + 1)} />
       ) : null}
+      {canManageCats ? <SystemManager open={sysMgr} systems={systems} onClose={() => setSysMgr(false)} onChanged={() => setReload((n) => n + 1)} /> : null}
       {canManageCats ? <WikiCategoryManager open={catMgr} onClose={() => setCatMgr(false)} onChanged={() => setReload((n) => n + 1)} /> : null}
     </>
   )

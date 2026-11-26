@@ -99,14 +99,13 @@ export default function QueryPage() {
               </div>
               {rows === null ? <Box sx={{ display: 'grid', placeItems: 'center', py: 6 }}><CircularProgress size={22} /></Box> : list.length ? (
                 <table className="qt">
-                  <thead><tr><th>Query</th><th className="hide-s">Linguaggio</th><th className="r hide-s">Copiata</th><th className="hide-s">Aggiornata</th></tr></thead>
+                  <thead><tr><th>Query</th><th className="hide-s">Linguaggio</th><th className="r hide-s">Copiata</th></tr></thead>
                   <tbody>
                     {list.map((r) => (
                       <tr key={r.id} className={cur?.id === r.id ? 'sel' : undefined} onClick={() => setSel(r.id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter') setSel(r.id) }}>
                         <td><div className="t">{r.title}</div>{r.description ? <div className="d">{r.description.split('\n')[0]}</div> : null}</td>
                         <td className="hide-s">{r.language_label ? <span className={`tag ${langTone(r.language_key)}`}>{r.language_label}</span> : null}</td>
                         <td className="r hide-s">{r.use_count}</td>
-                        <td className="hide-s">{dIt(r.updated_at)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -143,7 +142,7 @@ export default function QueryPage() {
                   {citedIn.length ? (
                     <div className="usedin">Citata in {citedIn.map((p) => <button key={p.id} type="button" className="tag" style={{ cursor: 'pointer', color: 'var(--ink)', border: 0 }} onClick={() => navigate(`/wiki/${p.id}`)}><CampoIcon name="file" size={12} />{p.title}</button>)}</div>
                   ) : null}
-                  <div className="usedin">{cur.created_by_username ? `Creata da ${cur.created_by_username} · ` : ''}copiata {cur.use_count} {cur.use_count === 1 ? 'volta' : 'volte'}</div>
+                  <div className="usedin">{cur.created_by_username ? `Creata da ${cur.created_by_username} · ` : ''}copiata {cur.use_count} {cur.use_count === 1 ? 'volta' : 'volte'}{cur.updated_at ? ` · aggiornata il ${dIt(cur.updated_at)}` : ''}</div>
                 </div>
               </section>
             ) : null}
