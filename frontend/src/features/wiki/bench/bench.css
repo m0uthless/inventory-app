@@ -241,11 +241,11 @@
 
 /* ── Query ──────────────────────────────────────────── */
 .wb .qpage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
-.wb .views { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.wb .views { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .wb .vt { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-right: 1px solid var(--line); background: none; font-weight: 550; color: var(--muted); cursor: pointer; position: relative; white-space: nowrap; }
 .wb .vt .c { font-size: 11.5px; padding: 0 6px; border-radius: 10px; background: var(--neutral); color: var(--muted); }
 .wb .vt[aria-selected="true"] { color: var(--ink); font-weight: 650; }
-.wb .vt[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--primary); }
+.wb .vt[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--primary); }
 .wb .vt:hover { background: var(--paper-2); }
 .wb .qtools { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .wb .qtools .field { flex: 1; min-width: 200px; max-width: 420px; }
