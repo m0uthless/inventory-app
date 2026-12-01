@@ -7,6 +7,8 @@ il versionamento segue [Semantic Versioning](https://semver.org/lang/it/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-01
+
 ### Added
 
 - MI, viste della pagina: «Non operativi» (stato diverso da «In uso»), «Senza contratto» (nessun contratto attivo) e «Senza piano» (nessun piano di manutenzione attivo), con la ripartizione per vendor a destra; filtri `GET /api/devices/?not_operational|no_contract|no_plan=true` e conteggi `GET /api/devices/summary/` (solo in contesto Archie).

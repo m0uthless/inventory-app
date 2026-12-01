@@ -7,7 +7,7 @@ Piattaforma interna di Biotron S.p.A. per **Clienti**, **Siti**, **Contatti**, *
 - **Runtime**: Docker Compose + Caddy (reverse proxy pubblico, TLS automatico) + nginx interno (static/media)
 
 ## Versione
-- Current: **1.2.0** (aggiornata da `release-push`; `SPECTACULAR_SETTINGS["VERSION"]` in `backend/config/settings.py` e `version` in `frontend/package.json`)
+- Current: **1.2.1** (aggiornata da `release-push`; `SPECTACULAR_SETTINGS["VERSION"]` in `backend/config/settings.py` e `version` in `frontend/package.json`)
 - OpenAPI: `/api/schema/` (e `/api/docs/`)
 - Health: `/api/health/` (backend) e `/healthz` (frontend)
 
