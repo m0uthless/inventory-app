@@ -63,6 +63,8 @@ il versionamento segue [Semantic Versioning](https://semver.org/lang/it/).
 
 **Dopo il deploy (Purchase Order, aree e rapportini)**: lanciare `migrate` (`notifications.0007`/`0008`, `purchaseorders.0009`/`0010`, `maintenance.0015`, `maintenance.0016`); dare `purchaseorders.view_all_areas` («Vede i PO di tutte le aree») ai gruppi che gestiscono i PO; controllare che i gruppi dell'ufficio PO abbiano `purchaseorders.view_purchaseorderentry`, ora richiesto anche dall'API in lettura (senza, l'elenco dei PO risponde 403).
 
+**Dopo il deploy (Wiki e rapportini firmati)**: il `migrate` applica anche `wiki.0016`/`0017` (Wiki nuova; la vecchia resta nel tag `wiki-archivio-pre-restyle`) e `maintenance.0013`/`0014`; in «Impostazioni di Archie › Manutenzione» impostare «Prossimo numero rapportino Biotron» e «Prossimo numero rapportino Medical Imaging» con il numero da cui partire, prima che venga firmato il primo rapportino (per difetto partono da 1).
+
 ### Fixed
 
 - Iniziali negli avatar: solo lettere e cifre, quindi «Archie (root)» mostra «AR» e non «A(» (una sola funzione condivisa al posto di sette copie, anche nel blocco schermo del Portal).
