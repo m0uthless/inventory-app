@@ -62,11 +62,11 @@ def test_superuser_still_logs_in(client):
     assert _login(client, "root", ambito="site-repo").status_code == 200
 
 
-def test_portal_login_is_not_affected(client, customer_status):
+def test_portal_login_is_not_affected(client):
     from portal.models import PortalUserProfile
 
     user = User.objects.create_user(username="cliente", password=PW)
-    customer = Customer.objects.create(name="Cliente", status=customer_status)
+    customer = Customer.objects.create(name="Cliente")
     profile = PortalUserProfile.objects.create(user=user, customer=customer)
     profile.customers.set([customer])
     _on()

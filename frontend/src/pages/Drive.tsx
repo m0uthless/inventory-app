@@ -332,10 +332,10 @@ export default function Drive() {
         await copyToClipboard(`${window.location.origin}/drive?${it.kind === 'file' ? `file=${it.data.id}` : `cartella=${it.data.id}`}`)
         toast.success('Link copiato: chi lo apre deve avere accesso alla cartella')
       } },
-      { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: ic('check'), hidden: !canSelect, dividerBefore: true, onClick: () => toggle(key) },
-      { key: 'rename', label: 'Rinomina…', icon: ic('file'), hidden: !canChange, dividerBefore: true, onClick: () => { setRenameItem(it); setRenameName(it.data.name) } },
+      { key: 'sel', label: on ? 'Togli dalla selezione' : selected.size ? 'Aggiungi alla selezione' : 'Seleziona', icon: ic('check'), hidden: !canSelect, onClick: () => toggle(key) },
+      { key: 'rename', label: 'Rinomina…', icon: ic('file'), hidden: !canChange, onClick: () => { setRenameItem(it); setRenameName(it.data.name) } },
       { key: 'move', label: 'Sposta in…', icon: ic('folder'), hidden: !canChange, onClick: () => openMove(it) },
-      { key: 'delete', label: 'Sposta nel cestino', icon: ic('trash'), hidden: !canDelete, dividerBefore: true, tone: 'danger', onClick: () => setDeleteItem(it) },
+      { key: 'delete', label: 'Sposta nel cestino', icon: ic('trash'), hidden: !canDelete, tone: 'danger', onClick: () => setDeleteItem(it) },
     ]
   })()
   const siblings = detail?.kind === 'file' ? files.filter((f) => f.folder === (detail.data as DriveFile).folder && f.id !== detail.data.id) : []
@@ -345,17 +345,13 @@ export default function Drive() {
       <PageHead
         title="Drive"
         inline={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12, color: 'text.secondary' }}><CampoIcon name="cloud" size={15} />File oltre 25 MB: usa OneDrive</Box>}
-        actions={
-          <>
-            {canAddFolder ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="folder" size={16} />} onClick={() => { setCreateFolderName(''); setCreateFolderOpen(true) }}>Nuova cartella</Button> : null}
-            {canUpload ? (
-              <Button variant="contained" component="label" disabled={Boolean(upload)} startIcon={<CampoIcon name="upload" size={16} />}>
-                {upload ? `Caricamento ${upload.current}/${upload.total}…` : 'Carica file'}
-                <input type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void handleUpload(e.target.files); e.target.value = '' }} />
-              </Button>
-            ) : null}
-          </>
-        }
+        actions={canAddFolder ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="folder" size={16} />} onClick={() => { setCreateFolderName(''); setCreateFolderOpen(true) }}>Nuova cartella</Button> : null}
+        primary={canUpload ? (
+          <Button variant="contained" component="label" disabled={Boolean(upload)} startIcon={<CampoIcon name="upload" size={16} />}>
+            {upload ? `Caricamento ${upload.current}/${upload.total}…` : 'Carica file'}
+            <input type="file" multiple hidden onChange={(e) => { if (e.target.files?.length) void handleUpload(e.target.files); e.target.value = '' }} />
+          </Button>
+        ) : null}
       />
 
       <section className={`d-a${dragging ? ' is-drop' : ''}${showPane ? ' has-pane' : ''}`} aria-label="Drive" onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>

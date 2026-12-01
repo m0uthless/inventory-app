@@ -21,7 +21,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.models import Device, DeviceRispacs, DeviceStatus, DeviceType, Rispacs
 
@@ -62,15 +62,12 @@ def _auth_client(user) -> APIClient:
 
 
 def _make_device(user, *, suffix="a"):
-    customer_status = CustomerStatus.objects.get_or_create(
-        key=f"rispacs_e2e_cs_{suffix}", defaults={"label": "Active"},
-    )[0]
     site_status = SiteStatus.objects.get_or_create(
         key=f"rispacs_e2e_ss_{suffix}", defaults={"label": "Active"},
     )[0]
     device_status = DeviceStatus.objects.get_or_create(name=f"Attivo_rispacs_e2e_{suffix}")[0]
     device_type = DeviceType.objects.get_or_create(name=f"Modalita_rispacs_e2e_{suffix}")[0]
-    customer = Customer.objects.create(name=f"RispacsE2E_{suffix}", status=customer_status)
+    customer = Customer.objects.create(name=f"RispacsE2E_{suffix}")
     site = Site.objects.create(customer=customer, name="HQ", status=site_status)
     return Device.objects.create(
         customer=customer, site=site, type=device_type, status=device_status,
@@ -155,10 +152,7 @@ def test_portal_user_cannot_link_rispacs_to_device_of_another_customer():
     device_b = _make_device(admin, suffix="devrispacswriteb")
     rispacs = Rispacs.objects.create(name="PACS Da Collegare", ip="10.90.0.21", port=104)
 
-    other_customer_status = CustomerStatus.objects.get_or_create(
-        key="rispacs_e2e_cs_othertenant", defaults={"label": "Active"},
-    )[0]
-    other_customer = Customer.objects.create(name="AltroTenant", status=other_customer_status)
+    other_customer = Customer.objects.create(name="AltroTenant")
 
     portal_user = _portal_user(
         other_customer,

@@ -1,7 +1,7 @@
 """Riepilogo della Manutenzione all'ufficio (decisioni di Fede, 2026-11-21).
 
 Agli indirizzi di «Impostazioni di Archie › Manutenzione» parte, con il riepilogo delle
-8:00, un'email con le scadenze scadute e quelle dei prossimi 30 giorni — solo se c'è
+ora del riepilogo giornaliero, un'email con le scadenze scadute e quelle della finestra impostata (Impostazioni di Archie) — solo se c'è
 qualcosa di nuovo rispetto all'ultimo invio (vedi `OfficeDigestMark`). Gli utenti non
 ricevono più queste scadenze per email: resta la notifica in-app.
 """
@@ -11,13 +11,13 @@ from datetime import date, timedelta
 
 from django.utils import timezone
 
+from core.app_settings import int_setting
 from core.app_settings import maintenance_office_emails
 from core.emails import send_templated_email
 from core.modules import is_module_enabled
 from notifications.email_items import group_by_day
 from notifications.models import OfficeDigestMark
 
-WINDOW_DAYS = 30
 
 
 def _todo_rows(today: date, until: date) -> list[dict]:
@@ -29,7 +29,9 @@ def _todo_rows(today: date, until: date) -> list[dict]:
 
 
 def _item(row: dict, state: str, new: bool) -> dict:
-    title = row.get("inventory_name") or row.get("hostname") or f"Inventario #{row.get('inventory_id')}"
+    from maintenance.api.plans import row_title
+
+    title = row_title(row)
     where = " · ".join(p for p in [row.get("customer_name"), row.get("type_label"), row.get("knumber") or row.get("hostname")] if p)
     return {
         "date": date.fromisoformat(row["next_due_date"]),
@@ -50,14 +52,17 @@ def send_maintenance_office_digest(today: date | None = None) -> int:
     if not recipients:
         return 0
 
+    from maintenance.api.plans import row_key
+
     current: dict[str, tuple[str, date, dict]] = {}
-    for row in _todo_rows(today, today + timedelta(days=WINDOW_DAYS)):
+    window = int_setting("maintenance.office_window_days")
+    for row in _todo_rows(today, today + timedelta(days=window)):
         due = row.get("next_due_date")
         if not due:
             continue
         due_d = date.fromisoformat(due)
         state = "overdue" if due_d < today else "due"
-        current[f"{row['plan_id']}:{row['inventory_id']}"] = (state, due_d, row)
+        current[row_key(row)] = (state, due_d, row)
 
     marks = {m.source_key: m for m in OfficeDigestMark.objects.all()}
     # Uscite dall'elenco: via il segno, così se rientrano sono di nuovo una novità.
@@ -76,7 +81,7 @@ def send_maintenance_office_digest(today: date | None = None) -> int:
             "n_scadute": len(overdue),
             "n_in_scadenza": len(due_soon),
             "n_nuove": len(new_keys),
-            "giorni": WINDOW_DAYS,
+            "giorni": window,
         },
         subject=f"ARCHIE — Manutenzione: {len(overdue)} scadut{'a' if len(overdue) == 1 else 'e'}, {len(due_soon)} in scadenza",
         recipient_list=recipients,

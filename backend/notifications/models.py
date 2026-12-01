@@ -9,6 +9,8 @@ class NotificationType(models.TextChoices):
     AREA_TASK_DUE = "area_task_due", "Task di area in scadenza"
     TEXT2SQL_READY = "text2sql_ready", "Query SQL pronta"
     CONTRACT_RENEWAL = "contract_renewal", "Contratto da rinnovare"
+    PO_REPORT_REQUEST = "po_report_request", "Rapporto d'intervento da fare"
+    PO_REPORT_SIGNED = "po_report_signed", "Rapporto d'intervento firmato"
 
 
 class Notification(models.Model):

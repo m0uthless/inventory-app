@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.models import Device, DeviceStatus, DeviceType
 
@@ -46,11 +46,10 @@ def _client(user) -> APIClient:
 
 
 def _setup(suffix):
-    cs = CustomerStatus.objects.get_or_create(key=f"archie_dev_cs_{suffix}", defaults={"label": "Active"})[0]
     ss = SiteStatus.objects.get_or_create(key=f"archie_dev_ss_{suffix}", defaults={"label": "Active"})[0]
     dstatus = DeviceStatus.objects.get_or_create(name=f"Attivo_archie_dev_{suffix}")[0]
     dtype = DeviceType.objects.get_or_create(name=f"Tipo_archie_dev_{suffix}")[0]
-    customer = Customer.objects.create(name=f"ArchieDev_{suffix}", status=cs)
+    customer = Customer.objects.create(name=f"ArchieDev_{suffix}")
     site = Site.objects.create(customer=customer, name="HQ", status=ss)
     return customer, site, dtype, dstatus
 
@@ -60,7 +59,7 @@ def test_internal_user_creates_device_with_base_fields_only():
     user = _internal_user(perms=["view_device", "add_device"])
     resp = _client(user).post("/api/devices/", {
         "customer": customer.id, "site": site.id, "type": dtype.id, "status": dstatus.id,
-        "model": "M1", "serial_number": "SN-1", "inventario": "INV-1", "note": "nota",
+        "model": "M1", "serial_number": "SN-1", "inventario": "INV-1", "note": "nota", "vendor": "Biotron",
     }, format="json")
     assert resp.status_code == 201, resp.data
     dev = Device.objects.get(pk=resp.data["id"])
@@ -68,6 +67,7 @@ def test_internal_user_creates_device_with_base_fields_only():
     assert dev.serial_number == "SN-1"
     assert dev.ip is None
     assert dev.wifi is False
+    assert dev.inventario is None  # campo del Portal: da Archie non si scrive
 
 
 def test_device_created_from_archie_visible_to_portal_of_same_customer():
@@ -76,7 +76,7 @@ def test_device_created_from_archie_visible_to_portal_of_same_customer():
     staff = _internal_user(perms=["view_device", "add_device"])
     resp = _client(staff).post("/api/devices/", {
         "customer": customer.id, "site": site.id, "type": dtype.id, "status": dstatus.id,
-        "serial_number": "SN-1",
+        "serial_number": "SN-1", "vendor": "Biotron",
     }, format="json")
     assert resp.status_code == 201, resp.data
 
@@ -94,7 +94,7 @@ def test_patch_base_fields_preserves_portal_fields():
     user = _internal_user(perms=["view_device", "change_device"])
     dev = Device.objects.create(
         customer=customer, site=site, type=dtype, status=dstatus,
-        model="X1", ip="10.0.0.5", wifi=True, reparto="RX",
+        model="X1", ip="10.0.0.5", wifi=True, reparto="RX", vendor="Biotron",
     )
     resp = _client(user).patch(f"/api/devices/{dev.id}/", {"model": "X2"}, format="json")
     assert resp.status_code == 200, resp.data

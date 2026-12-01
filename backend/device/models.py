@@ -130,6 +130,10 @@ class Device(TimeStampedModel):
     inventario    = models.CharField(max_length=128, null=True, blank=True, verbose_name="Inventario")
     reparto       = models.CharField(max_length=128, null=True, blank=True, verbose_name="Reparto")
     room          = models.CharField(max_length=128, null=True, blank=True, verbose_name="Stanza/Sala")
+    # Vendor che segue il device (voce dell'elenco «Vendor» delle Impostazioni di
+    # Archie): solo i device con un vendor in elenco esistono in Archie. Non lo
+    # vede né lo scrive il Portal (spec 2026-11-21).
+    vendor        = models.CharField(max_length=64, blank=True, default="", verbose_name="Vendor")
 
     ip = models.GenericIPAddressField(
         protocol="IPv4",

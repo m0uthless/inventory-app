@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project identity
 
-**ARCHIE** (`inventory-app`) is an enterprise inventory/asset management platform built for **Biotron S.p.A.**, covering clients, sites, contacts, inventories (with metadata and credentials), Wiki, Maintenance, Drive, and Audit-log modules.
+**ARCHIE** (`inventory-app`) is an enterprise inventory/asset management platform built for **Biotron S.p.A.**, covering customers, sites, contacts, inventories (with metadata and encrypted credentials) and devices, plus Wiki, Maintenance, Issues, Area tasks, Drive, Contracts, Purchase Orders, Audit log, the PACS SQL generator and the other modules listed in `PRODUCT.md`.
 
 - Backend: Django 5 + DRF + PostgreSQL + Redis. Frontend: React 19 + TypeScript (Vite) + MUI v7.
 - Runtime: Docker Compose + Caddy (public reverse proxy, auto-TLS) + nginx (internal static/media serving).
 - Repo: `m0uthless/inventory-app`. Dev machine: `poseidon`. Production: `archie` server, live at `archie.biotron.it` (main app) / `portal.biotron.it` (Portal), app deployed at `/opt/inventory-app`.
-- **Sole developer / release manager:** Fede (Federico Mutuale). All work happens on the `dev` branch — **never commit directly to `main`**; releases go through the dedicated release toolchain (see below).
+- **Sole developer / release manager:** Fede (Federico Mutuale). All work happens on the `develop` branch — **never commit directly to `main`**; releases go through the dedicated release toolchain (see below).
 
 There are **two separate frontends** sharing the same backend: `frontend/` (main Archie app, internal staff) and `frontend-portal/` (customer-facing Portal, e.g. Biotron's AUSL BO tenant), plus a shared component library in `shared/src/`.
 
@@ -34,7 +34,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml run --entrypoint 
 
 The container is always named **`backend`** — never `web`.
 
-Common `make` targets (see `Makefile` for the full list — verify they already wrap the dual-file invocation above): `make up`, `make down`, `make rebuild`, `make logs-backend`, `make shell` (Django shell), `make bash-backend`, `make migrate`, `make makemigrations-<app>`, `make health`.
+Common `make` targets (see `Makefile` for the full list): `make logs-backend`, `make shell` (Django shell), `make bash-backend`, `make migrate`, `make makemigrations-<app>`, `make smoke`. **The Makefile does NOT wrap the dual-file invocation** (`COMPOSE ?= docker compose`): targets that `exec` into an already-running stack work, but `make up` / `make rebuild` start the base file alone (no `env_file`, no Caddyfile) and `make health` still curls the old ports 6382/6383 — use the explicit dual-file commands for those (or `make COMPOSE="docker compose -f docker-compose.yml -f docker-compose.dev.yml" up`). In dev only Caddy is published: Archie on `http://localhost/`, Portal on `http://localhost:8081/`.
 
 **Gotcha — the dev `backend` image bakes the code in (no bind mount):** `exec backend …` runs the code of the last build, so new/changed files are invisible to it. For tests/checks on the working tree mount it explicitly, and rebuild the stack (`up -d --build backend cron frontend`) to publish changes in dev:
 ```bash
@@ -70,7 +70,7 @@ Smoke tests: `make smoke` (`./scripts/smoke.sh full`) / `make smoke-quick`.
 
 Before considering any change complete, run the full chain and compare against baseline — **any new problem beyond baseline is a blocker**:
 
-- Frontend: `tsc -b --force` → `npm run build` → `npm run lint` (baseline: 27 problems) → `npx vitest run` (baseline: 62/62 passing as of v0.9.5)
+- Frontend: `tsc -b --force` → `npm run build` → `npm run lint` (baseline: `frontend/` 4 warnings, `frontend-portal/` 7 warnings, 0 errors) → `npx vitest run` (baseline: `frontend/` 438/438 in 90 files, as of v1.2.0, 2026-11-21)
 - Backend: `python manage.py check` → `makemigrations --check --dry-run`
 - Any new migration: apply and verify it before considering the change done.
 
@@ -93,7 +93,7 @@ All API routes are registered in `backend/config/urls.py` via a single DRF `Defa
 
 ### Security barrier: Portal / Archie access separation — READ BEFORE ADDING ANY VIEWSET
 
-`IsInternalOrPortalDedicatedApp` in `DEFAULT_PERMISSION_CLASSES` is the core gate separating internal-staff access (Archie) from customer access (Portal) — this closed audit finding WP-03. **Any new ViewSet must explicitly extend this permission class**, or it risks silently bypassing the Portal/Archie boundary. Check this proactively whenever adding a ViewSet, the same way it was caught for `NotificationViewSet` during the 0.9.5 delivery.
+`IsInternalOrPortalDedicatedApp` in `DEFAULT_PERMISSION_CLASSES` is the core gate separating internal-staff access (Archie) from customer access (Portal) — this closed audit finding WP-03. It lives in `portal/permissions.py` and applies only while a view keeps the default: **any ViewSet, `@action` or APIView that sets its own `permission_classes` must include it explicitly**, or it silently bypasses the Portal/Archie boundary. Check this proactively whenever adding an endpoint — it was caught for `NotificationViewSet` (0.9.x) and again in 1.2.0 for Wiki, Drive, PO, Dashboard and «Novità» actions.
 
 Since the 2026-11-15 QA fix (H-01) a non-Portal session passes the barrier **only with `core.access_archie`** (or superuser), and login refuses users with neither Archie access nor a Portal profile even when no `ambito` is sent. Test users hitting barrier-protected endpoints must have `access_archie`: use `core.testing.make_archie_user()`.
 
@@ -111,7 +111,7 @@ Session-based (cookie) auth, not tokens. Frontend uses axios `withCredentials` +
 
 ### Soft delete / restore / purge convention
 
-`deleted_at` field, `?include_deleted=1` / `?only_deleted=1` list filters, `POST /api/<resource>/<id>/restore/`, bulk `POST /api/<resource>/bulk_restore/` with `{"ids":[...]}`. Restore blocked with `409` if a required parent is still trashed. Legacy alias paths (`/api/inventory/...`, `/api/custom-fields/...`) exist purely for backward compatibility — canonical routes are the router-registered plural ones (`/api/inventories/...`, `/api/custom-field-definitions/...`).
+`deleted_at` field, `?include_deleted=1` / `?only_deleted=1` list filters, `POST /api/<resource>/<id>/restore/`, bulk `POST /api/<resource>/bulk_restore/` with `{"ids":[...]}`. Restore blocked with `409` and `{"detail": "<reason>"}` if a required parent is still trashed (`core/restore_policy.py`); bulk restore restores the rest and answers `{restored, count, blocked: [{id, reason}], blocked_count}`. Legacy alias paths (`/api/inventory/...`, `/api/custom-fields/...`) exist purely for backward compatibility — canonical routes are the router-registered plural ones (`/api/inventories/...`, `/api/custom-field-definitions/...`).
 
 ### Migration discipline
 
@@ -119,13 +119,13 @@ Session-based (cookie) auth, not tokens. Frontend uses axios `withCredentials` +
 
 ### Drive module
 
-File/folder storage with API-side ACLs (`backend/drive/`). Nginx deliberately blocks direct access to `/api/media/drive/` — files must be served through the API so ACL checks aren't bypassable. Don't add a static/nginx passthrough for drive files.
+File/folder storage with API-side ACLs (`backend/drive/`). Nginx (`nginx/backend.conf`) deliberately answers 404 on `/api/media/drive/` and on every other private media prefix (Wiki and issue attachments, contracts, purchase orders, expense receipts, device WiFi, ServiceNow cases, maintenance events, report screenshots) — files must be served through the API so ACL checks aren't bypassable. A new FileField with private content needs its own `location ^~ … { return 404; }` pair; never add a static/nginx passthrough.
 
 ### Portal (multi-tenant scoping)
 
 `backend/portal/` + `frontend-portal/` implement the customer-facing portal. Tenant scoping is enforced entirely server-side from `request.user` — never trust a client-supplied header/param as a tenant boundary in portal code.
 
-**Device/VLAN exclusivity:** `Device` records are manageable from the main Archie frontend too, limited to the base fields (`customer` on create, `site`, `type`, `status`, `manufacturer`, `model`, `serial_number`, `inventario`, `note`); Archie never sends `ip`, `aetitle`, `reparto`, `room`, `location`, `vlan`, `dose`, `wifi`, `rispacs`, which stay Portal-managed and are preserved on PATCH. Devices created from Archie are inherited by the customer's Portal through the existing `customer` scoping in `DeviceViewSet` (no Archie-specific code there). `VLAN`, `DeviceWifi` (Fernet-encrypted password, `.p12` upload), `Rispacs` M2M, `DeviceType` (with `dose_sr`) and `DeviceManufacturer` (logo) editing remain **exclusive to `frontend-portal`**.
+**Device/VLAN exclusivity (since 2026-11-21, «Device in Archie»):** a `Device` exists in Archie **only if its `vendor` is one of the current entries of the «Vendor» list** (`general.vendors`, `core.app_settings.vendor_list()`); empty or unlisted vendor → invisible to Archie (404), also on `/api/device-wifi/` and `/api/device-rispacs/`. «Archie context» = `portal.permissions.is_archie_context(request)` (Archie access and session `ambito != "portal"`; a superuser working from the Portal is Portal context). From Archie the writable fields are `customer` (create only), `site`, `type`, `status`, `manufacturer`, `model`, `serial_number`, `note`, `vendor` (required, from the list), `reparto`, `room`, `location`; the server silently drops the Portal-only ones (`inventario`, `ip`, `aetitle`, `vlan`, `wifi`, `rispacs`, `dose`). The Portal never sees nor writes `vendor`. Following an existing Portal device = assigning its vendor from the Django admin (`DeviceAdmin`: editable Vendor column, filters, «Imposta vendor…» / «Togli il vendor», every change logged to Archie's Audit). New contract links accept only followed devices; already linked ones stay. `VLAN`, `DeviceWifi` (Fernet-encrypted password, `.p12` upload), `Rispacs` M2M, `DeviceType` (with `dose_sr`) and `DeviceManufacturer` (logo) editing remain **exclusive to `frontend-portal`**. Maintenance plans on devices: phase 2, not built yet.
 
 ### Impostazioni di Archie (app settings)
 
@@ -137,15 +137,15 @@ Application-level settings live in `core.AppSetting` (key/value) behind the type
 
 ### Frontend structure
 
-**Known bug pattern — static theme import:** `import { theme } from '../theme'` at module level always resolves to the default theme regardless of the active theme (navy/temp). Always use the `useTheme()` hook inside components instead.
+**Known bug pattern — static theme import:** `import { theme } from '../theme'` at module level always resolves to the default light theme (`createArchieTheme('default', 'light')`) regardless of the user's palette (`default`/`blu`/`indaco` in `theme/themeRegistry.ts`) and light/dark mode. Always use the `useTheme()` hook inside components instead.
 
 **Explicit exception:** hardcoded hex color values in `pianoFerieShared.ts` are intentional and must **not** be changed as part of any color/theme refactor.
 
 ### Runtime topology (docker-compose.yml)
 
-`caddy` (edge proxy, ports 80/443/8081) → `frontend` / `frontend-portal` (static builds, internal 8080) and `backend_nginx` (static/media + proxy to `backend`). `backend` is Django/Gunicorn behind nginx, healthcheck on `/api/health/`. `db` is Postgres 16, `redis` is cache/broker. `cron` runs the same backend image with an empty entrypoint, looping management commands directly in shell (`refresh_notifications` every 15 min, `send_deadline_digest` and `send_contract_reminders` checked every 15 min but acting only at 8:00 local, `close_resolved_issues` every hour) — there is no Celery beat or real scheduler. `RUN_MIGRATIONS` / `RUN_COLLECTSTATIC` are env-controlled and disabled in the prod compose override, where they run as explicit deploy steps instead.
+`caddy` (edge proxy, ports 80/443/8081) → `frontend` / `frontend-portal` (static builds, internal 8080) and `backend_nginx` (static/media + proxy to `backend`). `backend` is Django/Gunicorn behind nginx, healthcheck on `/api/health/`. `db` is Postgres 16, `redis` is cache/broker. `text2sql-worker` (same image, `manage.py text2sql_worker`) processes the PACS SQL generator queue against an external Ollama (`OLLAMA_URL`). `cron` runs the same backend image with an empty entrypoint, looping management commands directly in shell (`refresh_notifications` every 15 min, `send_deadline_digest` (in-app maintenance digest + office maintenance email) and `send_contract_reminders` checked every 15 min but acting only at 8:00 local, `close_resolved_issues` every hour) — there is no Celery beat or real scheduler. Migrations never run at container start (`RUN_MIGRATIONS=0` on every service in the base compose file): `migrate` is always an explicit step, in dev too. `RUN_COLLECTSTATIC` defaults to `1` for `backend` (0 for `cron`/`text2sql-worker`). The prod override adds `FAIL_ON_PENDING_MIGRATIONS=1` (backend and cron refuse to start with pending migrations) and `DJANGO_RUN_DEPLOY_CHECK=1`.
 
-Dev override: `docker-compose.dev.yml`. Production override: `docker-compose.prod.yml` + `.env.prod`.
+Dev override: `docker-compose.dev.yml` (only `env_file: .env.dev`, `deploy/Caddyfile.dev` and the dev build args — no host ports besides Caddy's). Production override: `docker-compose.prod.yml` + `.env.prod`.
 
 **Known Caddy/Docker issue (prod):** when git replaces the Caddyfile (new inode), a running Caddy container's bind mount can retain the old inode, and `caddy reload` reports "config is unchanged" even though the file changed. Fix: `docker compose $COMPOSE_FILES up -d --force-recreate caddy`. Treat `force-recreate caddy` as the standard post-deploy step whenever the Caddyfile changes, not just a fallback when reload fails.
 
@@ -155,7 +155,7 @@ For releases, changelog edits or packaging use the `archie-release` skill. Alway
 
 ## Roadmap guardrails
 
-- The PACS text-to-SQL generator (formerly `pacs_sql`, on hold) was **unblocked by Fede on 2026-11-20** and is being built as the `text2sql` app under Conoscenza — see `docs/superpowers/specs/2026-11-20-text2sql-design.md`. It only generates queries; Archie never connects to or executes anything on the PACS.
+- The PACS text-to-SQL generator (formerly `pacs_sql`, on hold) was **unblocked by Fede on 2026-11-20** and shipped in v1.1.0 as the `text2sql` app under Conoscenza (module switched off in prod until an Ollama host with `qwen2.5-coder:7b` exists) — see `docs/superpowers/specs/2026-11-20-text2sql-design.md`. It only generates queries; Archie never connects to or executes anything on the PACS.
 - `pacs_log_report.py` (if encountered) is a standalone local tool and will **not** be integrated into Archie — it belongs to a separate future project.
 
 ## Security notes worth carrying into any change
@@ -164,4 +164,4 @@ For releases, changelog edits or packaging use the `archie-release` skill. Alway
 - Never treat a client-supplied value as a tenant/permission boundary in `portal/` — scoping must be re-derived server-side from `request.user`.
 - Any new ViewSet must extend `IsInternalOrPortalDedicatedApp` (or an equivalent explicit check) — don't let a new endpoint silently bypass the Portal/Archie barrier.
 - `SESSION_COOKIE_DOMAIN` must stay unset in production — flag it if you ever see it set.
-- Postgres port exposure (`5432:5432`) and `CSRF_ALLOW_ALL_ORIGINS=1` are dev/LAN conveniences only — flag them if seen enabled outside `docker-compose.dev.yml`/`.env.dev`.
+- No compose file publishes Postgres (`5432`) any more, and `CSRF_ALLOW_ALL_ORIGINS=1` is a dev/LAN convenience only — flag either if seen enabled outside `.env.dev`.

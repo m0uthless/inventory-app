@@ -11,18 +11,10 @@ import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 
 User = get_user_model()
-
-
-@pytest.fixture
-def customer_status(db):
-    obj, _ = CustomerStatus.objects.get_or_create(
-        key="active_vlan_tests", defaults={"label": "Active"},
-    )
-    return obj
 
 
 @pytest.fixture
@@ -33,10 +25,10 @@ def site_status(db):
     return obj
 
 
-def make_customer(user, customer_status, suffix: str = None) -> Customer:
+def make_customer(user, suffix: str = None) -> Customer:
     suffix = suffix or uuid.uuid4().hex[:6]
     return Customer.objects.create(
-        name=f"Customer_{suffix}", status=customer_status,
+        name=f"Customer_{suffix}",
         created_by=user, updated_by=user,
     )
 

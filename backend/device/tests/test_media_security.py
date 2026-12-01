@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.models import Device, DeviceStatus, DeviceType, DeviceWifi
 
@@ -33,14 +33,14 @@ def test_device_wifi_certificato_uses_protected_api_url_and_x_accel_redirect():
     user = _superuser()
     client = _auth_client(user)
 
-    customer_status = CustomerStatus.objects.get_or_create(key='device_media_cs', defaults={'label': 'Active'})[0]
     site_status = SiteStatus.objects.get_or_create(key='device_media_ss', defaults={'label': 'Active'})[0]
     device_status = DeviceStatus.objects.get_or_create(name='Attivo')[0]
     device_type = DeviceType.objects.get_or_create(name='Modalita')[0]
 
-    customer = Customer.objects.create(name='DeviceMedia', status=customer_status)
+    customer = Customer.objects.create(name='DeviceMedia')
     site = Site.objects.create(customer=customer, name='HQ', status=site_status)
     device = Device.objects.create(
+        vendor="Biotron",  # seguito: visibile anche in contesto Archie (spec 2026-11-21)
         customer=customer,
         site=site,
         type=device_type,

@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testata compatta · ARCHIE</title>
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-400_600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c; --primary-hover: #18584c; --primary-ink: #fff;
+  --canvas: #eef2f1; --paper: #fff; --paper-2: #f5f8f7; --frame: #e3eae8;
+  --line: #d5dedb; --line-strong: #b9c7c3;
+  --ink: #15201e; --muted: #5b6b67; --faint: #66766f;
+  --field: #e2f0eb; --neutral: #edf1f0;
+  --success: #2e7d4f; --success-bg: #e3f3e9;
+  --warning: #9a5b00; --warning-bg: #fbefd9;
+  --error: #c2362b; --error-bg: #fbe5e2;
+  --info: #2f5f9e; --info-bg: #e5edf8;
+  --seq-1: #b5d4cb; --seq-2: #6aa898; --seq-3: #2f7f6d; --seq-4: #164d42;
+  --map-0: #e6edeb;
+  --float: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+  --focus: 0 0 0 3px rgb(31 107 92 / .28);
+  --r-tab: 14px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --primary-hover: #7ccab7; --primary-ink: #0b1513;
+  --canvas: #0f1615; --paper: #151e1c; --paper-2: #1a2523; --frame: #121a19;
+  --line: #2a3734; --line-strong: #3b4b47;
+  --ink: #e4ecea; --muted: #93a4a0; --faint: #8a9b97;
+  --field: #183a33; --neutral: #1d2826;
+  --success: #6cc493; --success-bg: #173226;
+  --warning: #e0a54a; --warning-bg: #33280f;
+  --error: #f08a80; --error-bg: #3a1a17;
+  --info: #8db3e6; --info-bg: #19263a;
+  --seq-1: #164d42; --seq-2: #2f7f6d; --seq-3: #6aa898; --seq-4: #b5d4cb;
+  --map-0: #1d2826;
+  --float: 0 16px 40px -12px rgb(0 0 0 / .6);
+  --focus: 0 0 0 3px rgb(95 184 163 / .32);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { font: 400 13px/1.5 Geist, system-ui, sans-serif; color: var(--ink); background: var(--frame); overflow: hidden; }
+::selection { background: var(--field); color: var(--ink); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 0; box-shadow: var(--focus); border-radius: 6px; }
+.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; font-weight: 500; }
+
+/* ── Shell ─────────────────────────────────────────────── */
+.shell { display: grid; grid-template-columns: 232px 1fr; height: calc(100vh - 30px); }
+.side { background: var(--frame); padding: 10px 10px 16px; overflow: hidden; }
+.brand { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 6px 0 8px; margin-bottom: 8px; }
+.brand img { height: 30px; }
+:root[data-theme="dark"] .brand img { filter: brightness(1.7) saturate(.8); }
+.nav-g { font-size: 11px; font-weight: 550; color: var(--muted); padding: 10px 8px 4px; }
+.nav a { display: flex; align-items: center; gap: 11px; height: 32px; padding: 0 8px; border-radius: 6px; color: var(--ink); text-decoration: none; font-weight: 500; border: 1px solid transparent; }
+.nav a .i { color: var(--muted); }
+.nav a.on { background: var(--paper); border-color: var(--primary); font-weight: 600; }
+.nav a.on .i { color: var(--primary); }
+.nav a.child { height: 30px; padding-left: 38px; font-weight: 500; color: var(--muted); }
+.nav a .ct { margin-left: auto; font-size: 11px; font-weight: 600; background: var(--neutral); color: var(--muted); border-radius: 5px; padding: 0 6px; }
+.nav a.on .ct { background: var(--field); color: var(--primary); }
+
+.main { display: grid; grid-template-rows: 52px 1fr; min-width: 0; }
+.top { position: relative; display: flex; align-items: center; gap: 8px; padding: 0 16px 0 8px; background: var(--frame); }
+.search { position: absolute; left: 50%; transform: translateX(-50%); width: min(520px, 40vw); height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; color: var(--faint); cursor: text; }
+.search span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+kbd { font: 550 11px Geist, sans-serif; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; background: var(--paper-2); }
+.top-end { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.top-act { display: flex; gap: 8px; margin-right: 6px; }
+.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; position: relative; }
+.icon-btn:hover { background: var(--paper-2); border-color: var(--line); color: var(--ink); }
+.dot { position: absolute; top: 6px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--error); border: 1.5px solid var(--frame); }
+.me { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-weight: 600; font-size: 12px; }
+.av { width: 28px; height: 28px; border-radius: 50%; background: var(--seq-3); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 650; }
+
+.sheet { position: relative; background: var(--canvas); border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-top-left-radius: 14px; overflow: hidden; min-height: 0; }
+.scroll { height: 100%; overflow: auto; padding: 20px 24px 24px; }
+.foot { height: 30px; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 248px; background: var(--frame); border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.foot b { font-weight: 600; }
+
+/* ── Controlli ─────────────────────────────────────────── */
+.btn { height: 32px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); font-weight: 550; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--paper-2); border-color: var(--line-strong); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.ghost:hover { background: var(--paper-2); color: var(--ink); border-color: transparent; }
+.seg { display: inline-flex; align-items: center; padding: 3px; gap: 2px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; flex: none; }
+.seg button { height: 26px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--muted); font-weight: 550; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.seg button .i { width: 15px; height: 15px; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--paper); border-color: var(--line); color: var(--ink); font-weight: 650; }
+.seg .seg-l { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px 0 6px; color: var(--muted); font-size: 12px; font-weight: 550; }
+.seg .seg-l .i { width: 14px; height: 14px; }
+.area-pick { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-2); color: var(--muted); font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; flex: none; }
+.area-pick b { color: var(--ink); font-weight: 650; }
+.area-pick:hover { border-color: var(--line-strong); color: var(--ink); }
+.area-pick .i { width: 14px; height: 14px; }
+.lsearch { height: 38px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px; background: var(--paper); border: 1px solid var(--line-strong); border-radius: 8px; color: var(--faint); flex: 1; min-width: 220px; max-width: 560px; }
+.lsearch span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── Testata nella pagina ──────────────────────────────── */
+.head { display: flex; align-items: center; gap: 12px; min-height: 32px; margin-bottom: 16px; }
+.head h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -.015em; line-height: 1.2; white-space: nowrap; }
+.head .tblock { display: grid; gap: 2px; margin-right: 8px; }
+.meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.meta b { color: var(--ink); font-weight: 650; }
+.meta b.err { color: var(--error); }
+.head .act, .ctl .act { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.ctl { display: flex; align-items: center; gap: 12px; min-height: 32px; margin-bottom: 12px; }
+.area-row { margin: -4px 0 12px; }
+
+/* ── KPI ───────────────────────────────────────────────── */
+.kpis { display: grid; gap: 10px; margin-bottom: 12px; }
+.kpi { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 115px; display: flex; flex-direction: column; text-align: left; cursor: pointer; min-width: 0; }
+.kpi.on { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.kpi.static { cursor: default; }
+.kpi .l { font-size: 12px; font-weight: 550; color: var(--muted); }
+.kpi .row { display: flex; align-items: center; gap: 8px; }
+.kpi .v { font-size: 24px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.kpi .v small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.kpi .c { margin-top: auto; font-size: 12px; color: var(--muted); }
+.kpi .c b { color: var(--ink); }
+.kpi svg.spark { margin-left: auto; width: 84px; height: 30px; }
+.flag { font-size: 11px; font-weight: 600; color: var(--error); background: var(--error-bg); border-radius: 4px; padding: 1px 6px; }
+.meter { height: 6px; border-radius: 3px; background: var(--neutral); overflow: hidden; margin: 8px 0; }
+.meter span { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+.ulist { display: grid; gap: 3px; margin-top: 6px; font-size: 12px; }
+.ulist div { display: flex; gap: 8px; min-width: 0; }
+.ulist span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.ulist span b { color: var(--ink); font-weight: 650; }
+.ulist em { font-style: normal; font-weight: 650; white-space: nowrap; }
+.ulist em.late { color: var(--error); }
+.distr { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin: 8px 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+.legend b { color: var(--ink); margin-left: 4px; }
+
+/* ── Pannello lista ────────────────────────────────────── */
+.panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.views { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); padding: 0 8px; min-height: 44px; }
+.vt { display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font-weight: 550; font-size: 12.5px; cursor: pointer; position: relative; white-space: nowrap; }
+.vt:hover { color: var(--ink); }
+.vt[aria-selected="true"] { color: var(--ink); font-weight: 650; }
+.vt[aria-selected="true"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--primary); border-radius: 2px 2px 0 0; }
+.chip { font-size: 11px; font-weight: 600; border-radius: 5px; padding: 0 6px; background: var(--neutral); color: var(--muted); font-variant-numeric: tabular-nums; }
+.vt[aria-selected="true"] .chip { background: var(--field); color: var(--primary); }
+.chip.alert { background: var(--error-bg); color: var(--error); }
+.views .sp { flex: 1; }
+.v-end { display: flex; align-items: center; gap: 2px; }
+.v-end .sep { width: 1px; height: 20px; background: var(--line); margin: 0 6px; }
+.toolbar { display: flex; align-items: center; gap: 4px; padding: 0 12px; height: 48px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.toolbar .sp { flex: 1; }
+.tools-in-views { display: none; align-items: center; gap: 2px; }
+
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th { height: 36px; background: var(--paper-2); color: var(--muted); font-size: 12px; font-weight: 550; text-align: left; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th.r, td.r { text-align: right; }
+td { height: 40px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+tr:hover td { background: var(--paper-2); }
+td.t { font-weight: 600; }
+td .sub { display: block; font-size: 12px; color: var(--muted); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; }
+td .sub.late { color: var(--error); font-weight: 600; }
+td .sub.soon { color: var(--warning); font-weight: 600; }
+td.two { line-height: 1.3; }
+td .mono.sub { font-size: 11.5px; }
+.muted { color: var(--muted); }
+.late { color: var(--error); font-weight: 600; }
+.soon { color: var(--warning); font-weight: 600; }
+.prio { display: inline-flex; align-items: center; gap: 6px; }
+.bars { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 11px; }
+.bars span { width: 3px; background: var(--line-strong); border-radius: 1px; }
+.bars span:nth-child(1) { height: 4px; } .bars span:nth-child(2) { height: 6px; } .bars span:nth-child(3) { height: 9px; } .bars span:nth-child(4) { height: 11px; }
+.bars[data-l="1"] span:nth-child(-n+1), .bars[data-l="2"] span:nth-child(-n+2), .bars[data-l="3"] span:nth-child(-n+3) { background: var(--ink); }
+.bars[data-l="4"] span { background: var(--error); }
+.prio.crit { color: var(--error); font-weight: 600; }
+.st { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 5px; font-size: 12px; font-weight: 550; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; box-sizing: border-box; }
+.st.open { background: var(--info-bg); color: var(--info); } .st.open::before { background: currentColor; }
+.st.prog { background: var(--warning-bg); color: var(--warning); } .st.prog::before { border: 1.5px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.st.wait { background: var(--neutral); color: var(--muted); } .st.wait::before { border: 1.5px solid currentColor; }
+.st.ok { background: var(--success-bg); color: var(--success); } .st.ok::before { background: currentColor; }
+.st.ko { background: var(--error-bg); color: var(--error); } .st.ko::before { border-radius: 0; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-bottom: 7px solid currentColor; }
+.st.none { background: var(--neutral); color: var(--muted); } .st.none::before { height: 2px; border-radius: 1px; background: currentColor; }
+.typ { display: inline-block; font-size: 11.5px; font-weight: 550; color: var(--muted); background: var(--neutral); border-radius: 4px; padding: 1px 6px; }
+.tag { font-size: 11px; color: var(--faint); margin-left: 6px; }
+.cmt { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--primary); background: var(--field); border-radius: 4px; padding: 0 5px; vertical-align: 1px; }
+.cmt .i { width: 11px; height: 11px; }
+.when { color: var(--muted); margin-left: 8px; font-size: 12px; }
+
+/* ── Site Repository ───────────────────────────────────── */
+.repo { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; align-items: start; }
+.mapcard { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.mapcard .h { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.mapcard .h b { color: var(--ink); font-weight: 650; margin-right: 6px; }
+.mapbox { background: var(--paper-2); border-radius: 6px; padding: 8px; }
+.mapbox svg { display: block; width: 100%; height: auto; max-height: 330px; }
+.mapbox path { stroke: var(--paper); stroke-width: 1; }
+.scale { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin: 8px 2px 12px; }
+.scale span { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--seq-1), var(--seq-3)); }
+.syslist .h2 { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 4px; }
+.sys { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; padding: 6px 2px; }
+.sys .i { color: var(--muted); }
+.sys b { font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.sys small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sys em { font-style: normal; font-size: 11px; font-weight: 650; color: var(--muted); }
+.rhead { display: flex; align-items: flex-end; gap: 12px; margin: 2px 0 10px; }
+.rhead h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.rhead p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.rhead .seg { margin-left: auto; }
+/* Ricerca del Repository nella colonna dei risultati: HCIS/MI fa da prefisso del campo. */
+/* Ricerca del Repository nel verde della selezione: nessun bordo a riposo, il ramo scelto è una pastiglia piena. */
+.csearch { display: flex; align-items: center; height: 42px; margin-bottom: 10px; padding: 0 12px 0 5px; background: var(--field); border: 1px solid transparent; border-radius: 10px; cursor: text; transition: border-color .15s, box-shadow .15s, background .15s; }
+.csearch:hover { border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+.csearch:focus-within { background: var(--paper); border-color: var(--primary); box-shadow: var(--focus); }
+.csearch .seg, .scope .seg { background: transparent; border: 0; padding: 0; gap: 0; height: 32px; }
+.csearch .seg button, .scope .seg button { height: 32px; padding: 0 12px; border: 0; border-radius: 7px; color: var(--primary); font-weight: 600; }
+.csearch .seg button:hover, .scope .seg button:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
+.csearch .seg button[aria-pressed="true"], .scope .seg button[aria-pressed="true"] { background: var(--primary); color: var(--primary-ink); font-weight: 650; }
+.csearch .seg button[aria-pressed="true"] .i, .scope .seg button[aria-pressed="true"] .i { color: var(--primary-ink); }
+.csearch > .i { color: var(--primary); margin-left: 12px; }
+.csearch input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font: inherit; color: var(--ink); padding: 0 10px; }
+.csearch input::placeholder { color: var(--muted); }
+.csearch input:focus-visible { box-shadow: none; }
+.csearch kbd { border: 0; background: transparent; color: var(--primary); font-weight: 650; padding: 0 2px; }
+/* Lo stesso selettore senza ricerca (Manutenzione): fascia verde chiaro, pastiglia piena sul ramo scelto. */
+.scope { display: inline-flex; align-items: center; height: 38px; padding: 0 3px; background: var(--field); border-radius: 10px; flex: none; }
+.scope .seg { height: 32px; }
+.rcap { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
+.rcap p { margin: 0; font-size: 12px; color: var(--muted); }
+.rcap p b { color: var(--ink); font-weight: 650; }
+.rcap .seg { margin-left: auto; }
+.mapcard .h .meta { display: block; margin-top: 2px; }
+.mapcard .h .meta b { margin-right: 0; }
+.prov td { height: 53px; }
+.prov td .sig { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+.prov td.iss { color: var(--info); font-weight: 650; }
+.prov .chev { color: var(--faint); }
+
+/* ══ Linguetta ══════════════════════════════════════════
+   Il foglio sale nella barra e avvolge il titolo; la curva lo raccorda alla cornice. */
+.tab-title, .bar-title { display: none; }
+[data-title="tab"] .tab-title {
+  display: flex; align-items: center; gap: 12px; position: absolute; left: 0; bottom: -1px; z-index: 2;
+  height: 44px; padding: 0 16px 0 24px; max-width: calc(50% - min(260px, 20vw) - 26px);
+  background: var(--canvas); border: 1px solid var(--line); border-bottom: 0; border-radius: var(--r-tab) var(--r-tab) 0 0;
+}
+.tab-title h1, .bar-title h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -.015em; white-space: nowrap; }
+[data-title="tab"] .tab-title::after {
+  content: ""; position: absolute; right: calc(-1 * var(--r-tab)); bottom: 0; width: var(--r-tab); height: var(--r-tab);
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--r-tab) - 1px), var(--line) calc(var(--r-tab) - 1px), var(--line) var(--r-tab), var(--canvas) calc(var(--r-tab) + .5px));
+}
+[data-title="tab"] .sheet { border-top-left-radius: 0; }
+[data-title="tab"] .top { padding-left: 0; }
+[data-title="tab"] .scroll { padding-top: 14px; }
+
+/* ══ Barra di pagina ════════════════════════════════════ */
+[data-title="bar"] .bar-title { display: flex; align-items: center; gap: 12px; padding-left: 16px; min-width: 0; }
+[data-title="bar"] .search { position: static; transform: none; width: min(380px, 26vw); margin-left: auto; }
+[data-title="bar"] .top-end { margin-left: 12px; }
+[data-title="tab"] .me span.nm, [data-title="bar"] .me span.nm { display: none; }
+
+/* ══ Strumenti nella riga delle viste ═══════════════════ */
+[data-tools="views"] .toolbar { display: none; }
+[data-tools="views"] .tools-in-views { display: flex; }
+
+/* ══ Indicatori dentro le viste ═════════════════════════ */
+.vtiles { display: none; }
+[data-kpi="tiles"] .kpis { display: none; }
+[data-kpi="tiles"] .views.plain { display: none; }
+[data-kpi="tiles"] .vtiles { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); min-height: 72px; }
+.vtile { display: grid; grid-template-rows: auto auto; align-content: center; gap: 1px; min-width: 0; padding: 10px 18px 12px 16px; border: 0; border-right: 1px solid var(--line); background: transparent; text-align: left; cursor: pointer; position: relative; color: var(--ink); }
+.vtile:hover { background: var(--paper-2); }
+.vtile .l { font-size: 12px; font-weight: 550; color: var(--muted); white-space: nowrap; }
+.vtile .n { display: flex; align-items: baseline; gap: 8px; }
+.vtile .n b { font-size: 22px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.vtile .n small { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.vtile .n small strong { color: var(--ink); font-weight: 650; }
+.vtile[aria-selected="true"] .l { color: var(--ink); font-weight: 650; }
+.vtile[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--primary); }
+.vtile.alert .n b { color: var(--error); }
+.vtile.warn .n b { color: var(--warning); }
+.chip.warn { background: var(--warning-bg); color: var(--warning); }
+.vtile.nonum { align-content: center; }
+.vtile.nonum .l { font-size: 12.5px; }
+.nav a.child.on { background: var(--paper); border-color: var(--primary); color: var(--ink); font-weight: 600; }
+.cb { width: 16px; height: 16px; border: 1.5px solid var(--line-strong); border-radius: 4px; display: inline-block; vertical-align: middle; background: var(--paper); }
+.pdf-ok { color: var(--success); font-weight: 600; font-size: 12px; }
+.pdf-up { color: var(--error); font-weight: 650; font-size: 12px; }
+.pdf-no { color: var(--muted); font-size: 12px; }
+.techs { display: grid; gap: 6px; margin-top: 6px; font-size: 12px; }
+.techs div { display: grid; grid-template-columns: 1fr 90px 16px; align-items: center; gap: 10px; color: var(--muted); }
+.techs i { display: block; height: 5px; border-radius: 3px; background: var(--neutral); overflow: hidden; }
+.techs i span { display: block; height: 100%; background: var(--primary); border-radius: 3px; }
+.techs b { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+/* Nelle viste il riepilogo per tecnico va in orizzontale, per non alzare la riga. */
+.vtiles .widget:has(.techs) { flex: none; min-width: 0; padding-right: 8px; }
+.vtiles .widget .techs { display: flex; gap: 12px; margin-top: 6px; font-size: 11.5px; }
+.vtiles .widget .techs div { grid-template-columns: auto auto; gap: 4px 8px; min-width: 0; white-space: nowrap; }
+.vtiles .widget .techs i { grid-column: 1 / -1; grid-row: 2; }
+.vtile svg.spark { width: 56px; height: 20px; align-self: center; }
+.vtiles .widget { margin-left: auto; padding: 12px 16px; min-width: 250px; display: grid; align-content: center; }
+.vtiles .widget .l { font-size: 12px; font-weight: 550; color: var(--muted); }
+.vtiles .widget .distr { margin: 6px 0; height: 6px; }
+.vtiles .widget .meter { margin: 6px 0; }
+.vtiles .widget .legend, .vtiles .widget .c { font-size: 11.5px; color: var(--muted); }
+.vtiles .widget .c b { color: var(--ink); }
+.vt-tools { display: none; align-items: center; gap: 2px; padding: 0 8px 0 4px; }
+[data-tools="views"] .vt-tools { display: flex; }
+
+/* ── Telefono ──────────────────────────────────────────── */
+@media (max-width: 860px) {
+  body { overflow: auto; }
+  .shell { grid-template-columns: 1fr; height: auto; }
+  .side { display: none; }
+  .search { position: static; transform: none; flex: 1; width: auto; }
+  .search kbd, .me span.nm { display: none; }
+  .scroll { padding: 16px; height: auto; }
+  .head, .ctl { flex-wrap: wrap; }
+  .head .act, .ctl .act { margin-left: 0; flex-wrap: wrap; }
+  .kpis { grid-template-columns: repeat(5, 72%) !important; overflow-x: auto; scroll-snap-type: x mandatory; }
+  .kpi { scroll-snap-align: start; }
+  [data-kpi="tiles"] .vtiles { overflow-x: auto; min-height: 64px; }
+  .vtile { flex: none; padding: 8px 14px 10px 12px; }
+  .vtiles .widget, [data-tools="views"] .vt-tools { display: none; }
+  [data-tools="views"] .toolbar { display: flex; height: 44px; }
+  .panel.list { overflow-x: auto; }
+  table { table-layout: auto; }
+  .repo { grid-template-columns: 1fr; }
+  .foot { padding-left: 16px; }
+}
+
+/* ── Barra dell'anteprima ──────────────────────────────── */
+.pv { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--float); max-width: calc(100vw - 32px); overflow-x: auto; }
+.pv button { height: 30px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-weight: 550; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.pv button:hover { background: var(--paper-2); color: var(--ink); }
+.pv button[aria-pressed="true"] { background: var(--field); color: var(--ink); font-weight: 650; }
+.pv .lbl { font-size: 11px; font-weight: 600; color: var(--muted); padding: 0 6px 0 8px; white-space: nowrap; }
+.pv .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; flex: none; }
+.pv .mtr { display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.pv .mtr b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.pv .mtr .gain { color: var(--success); font-weight: 650; }
+.note { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 49; width: min(780px, calc(100vw - 32px)); background: var(--ink); color: var(--paper); border-radius: 8px; padding: 8px 14px; font-size: 12.5px; line-height: 1.45; box-shadow: var(--float); }
+.note b { font-weight: 650; }
+.note[hidden] { display: none; }
+.ruler { position: fixed; left: 233px; right: 0; height: 0; border-top: 1px dashed var(--primary); z-index: 40; pointer-events: none; opacity: .7; }
+@media (max-width: 860px) { .ruler { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="chevD" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="chevR" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></symbol>
+  <symbol id="columns" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18"/></symbol>
+  <symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></symbol>
+  <symbol id="issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="task" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+  <symbol id="building" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M8 10h.01M16 10h.01M12 14h.01M8 14h.01M16 14h.01"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="server" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="side" aria-label="Navigazione principale">
+    <div class="brand"><img src="shared/img/archie-logo.svg" alt="archie"><button class="icon-btn" aria-label="Comprimi la barra laterale"><svg class="i"><use href="#panel"/></svg></button></div>
+    <nav class="nav" data-nav></nav>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <div class="tab-title" data-tab></div>
+      <div class="bar-title" data-bar></div>
+      <div class="search" role="search"><svg class="i"><use href="#search"/></svg><span>Cerca clienti, siti, inventari, issue…</span><kbd>Ctrl K</kbd></div>
+      <div class="top-end">
+        <span class="top-act" data-top-act></span>
+        <button class="icon-btn" aria-label="Notifiche, 2 non lette"><svg class="i"><use href="#bell"/></svg><span class="dot"></span></button>
+        <span class="me"><span class="av">AR</span><span class="nm">Archie (root)</span><svg class="i" style="width:14px;color:var(--muted)"><use href="#chevD"/></svg></span>
+      </div>
+    </header>
+    <div class="sheet"><div class="scroll" data-scroll></div></div>
+  </div>
+</div>
+<footer class="foot"><b>SVILUPPO</b><span>© 2026 · Biotron S.p.A.</span><span style="margin-left:auto">v1.2.0</span></footer>
+
+<div class="ruler" data-ruler></div>
+<div class="note" data-note role="status" aria-live="polite"></div>
+
+<div class="pv" role="toolbar" aria-label="Controlli anteprima">
+  <span class="lbl">Proposta</span>
+  <button data-preset="oggi">Oggi</button>
+  <button data-preset="a">A · Linguetta</button>
+  <button data-preset="b">B · Barra</button>
+  <button data-preset="c">C · Numeri nelle viste</button>
+  <button data-preset="d">D · Tutto insieme</button>
+  <span class="sep"></span>
+  <button data-page="issue">Issue</button>
+  <button data-page="task">Task</button>
+  <button data-page="repo">Site Repository</button>
+  <button data-page="maint">Manutenzione</button>
+  <button data-page="rap">Rapportini</button>
+  <span data-rs-group style="display:inline-flex;align-items:center;gap:2px"><span class="sep"></span><span class="lbl">Ricerca</span>
+    <button data-rs="row" title="La ricerca del Repository nella riga sotto il titolo">Nella riga</button>
+    <button data-rs="col" title="La ricerca del Repository sopra la colonna dei risultati">Nella colonna</button></span>
+  <span data-ms-group style="display:inline-flex;align-items:center;gap:2px"><span class="sep"></span><span class="lbl">HCIS/MI</span>
+    <button data-ms="old" title="Lo switch come gli altri gruppi di pulsanti">Come oggi</button>
+    <button data-ms="scope" title="Lo switch verde, come nel Site Repository">Verde</button></span>
+  <span class="sep"></span>
+  <span class="mtr" data-meter></span>
+  <span class="sep"></span>
+  <button data-theme-toggle aria-label="Cambia tema chiaro/scuro" title="Tema"><svg class="i" style="vertical-align:-3px"><use href="#moon"/></svg></button>
+</div>
+
+<script src="shared/italy-geo.js"></script>
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const ico = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
+  const html = document.documentElement;
+  const narrowMq = matchMedia('(max-width: 860px)');
+
+  const NAV = [
+    ['Operatività', [['Dashboard', 'dash'], ['Issue', 'issue', 19], ['Task di area', 'task'], ['Manutenzione', 'wrench', 0, ['Piani', 'Rapportini']], ['ServiceNow', 'cloud']]],
+    ['Anagrafiche', [['Site Repository', 'layers', 0, ['HCIS', 'MI']], ['Clienti', 'building'], ['Siti', 'pin'], ['Contatti', 'users'], ['Monitor', 'monitor']]],
+    ['Conoscenza', [['Wiki', 'book'], ['Drive', 'folder'], ['Generatore SQL', 'msg']]],
+    ['Amministrazione', [['Contratti', 'file'], ['Purchase Order', 'file'], ['Rimborso spese', 'file'], ['Piano ferie', 'file']]],
+  ];
+
+  const spark = (pts, w = 84, h = 30) => {
+    const max = Math.max(...pts), step = w / (pts.length - 1);
+    const p = pts.map((v, i) => `${(i * step).toFixed(1)},${(h - 3 - (v / max) * (h - 6)).toFixed(1)}`);
+    const last = p[p.length - 1].split(',');
+    return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline points="${p.join(' ')}" fill="none" stroke="var(--primary)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="2.2" fill="var(--primary)"/></svg>`;
+  };
+  const distr = (parts) => `<div class="distr">${parts.map(([, n, c]) => `<span style="flex:${n};background:${c}"></span>`).join('')}</div>
+    <div class="legend">${parts.map(([l, n, c]) => `<span><i style="background:${c}"></i>${l}<b>${n}</b></span>`).join('')}</div>`;
+  const seg = (items, label) => `<span class="seg" role="group" aria-label="${label || 'Scelta'}">${items.map(([t, on, ic]) => t === '§' ? `<span class="seg-l">${ic ? ico(ic) : ''}${on}</span>` : `<button aria-pressed="${!!on}">${ic ? ico(ic) : ''}${t}</button>`).join('')}</span>`;
+  const btn = (b) => `<button class="btn${b.primary ? ' btn-primary' : ''}"${b.disabled ? ` disabled title="${b.disabled}"` : ''}>${b.icon ? ico(b.icon) : ''}${b.label}</button>`;
+  const cell = (v) => Array.isArray(v) ? `<span class="${v[0]}">${v[1]}</span>` : (v === '—' || /^(Non assegnata|Da assegnare)$/.test(v) ? `<span class="muted">${v}</span>` : v);
+  const prio = (l) => `<span class="prio${l === 4 ? ' crit' : ''}"><span class="bars" data-l="${l}"><span></span><span></span><span></span><span></span></span>${['', 'Bassa', 'Media', 'Alta', 'Critica'][l]}</span>`;
+  const stat = ([c, l, t]) => `<span class="st ${c}">${l}</span>${t ? `<span class="tag">${t}</span>` : ''}`;
+
+  /* ── Pagine ──────────────────────────────────────────── */
+  const P = {
+    issue: {
+      nav: 'Issue', title: 'Issue', type: 'list', areas: ['AVEC', 'Romagna', 'Senza area', 'Tutte'], areaIn: 'head',
+      primary: { label: 'Nuova issue', icon: 'plus', primary: true },
+      kpis: [
+        { l: 'Attive', v: '19', c: '<b>1</b> aperte negli ultimi 7 giorni', spark: [3, 5, 2, 6, 4, 7, 5, 8, 4, 6, 3, 5], on: true },
+        { l: 'Scadute', v: '10', flag: 'Oltre la scadenza', c: '<b>1</b> oggi · <b>1</b> entro 7 giorni' },
+        { l: 'Tempo medio di chiusura', v: '6,4 <small>giorni</small>', c: "dall'apertura alla risoluzione" },
+        { l: 'Risolte negli ultimi 30 giorni', v: '3', c: '<b>10</b> risolte o chiuse in tutto', spark: [0, 0, 1, 0, 0, 0, 2, 0, 0, 1, 0, 0] },
+        { l: 'Attive per priorità', static: true, body: distr([['Critica', 2, 'var(--seq-4)'], ['Alta', 8, 'var(--seq-3)'], ['Media', 6, 'var(--seq-2)'], ['Bassa', 3, 'var(--seq-1)']]) },
+      ],
+      widget: `<span class="l">Attive per priorità</span>${distr([['Critica', 2, 'var(--seq-4)'], ['Alta', 8, 'var(--seq-3)'], ['Media', 6, 'var(--seq-2)'], ['Bassa', 3, 'var(--seq-1)']])}`,
+      views: [
+        { k: 'Attive', n: 19, ctx: '<strong>1</strong> nuova in 7 gg', spark: [3, 5, 2, 6, 4, 7, 5, 8, 4, 6, 3, 5], on: true },
+        { k: 'Le mie', n: 1, ctx: 'assegnata a te' },
+        { k: 'Scadute', n: 10, ctx: '<strong>1</strong> oggi · <strong>1</strong> entro 7 gg', alert: true },
+        { k: 'Risolte e chiuse', n: 10, ctx: '<strong>3</strong> in 30 gg · media 6,4 gg' },
+        { k: 'Tutte', n: 29, ctx: '' },
+      ],
+      cols: [['ID', 56], ['Priorità', 92], ['Stato', 160], ['Titolo', null], ['Cliente · sito', 190], ['ServiceNow', 112], ['Assegnata a', 120], ['Scadenza', 118], ['Area', 92]],
+      rows: [
+        ['#34', 2, ['open', 'Aperta'], 'Test Issue Area', ['Azienda Ospedaliera Es…', ''], '—', 'Non assegnata', '—', 'Romagna'],
+        ['#11', 3, ['open', 'Aperta'], 'Masterizzatore CD paziente bloccato', ['Clinica Villa Serena', 'Villa Serena Forlì'], '—', 'Archie (root)', ['soon', '24/11 · oggi'], '—'],
+        ['#2', 3, ['open', 'Aperta'], 'Worklist vuota sulla TC del pronto soccorso', ['AUSL Romagna Adriatica', 'Ospedale Marecchia'], '—', 'Non assegnata', '29/11', '—'],
+        ['#8', 3, ['open', 'Aperta'], 'Monitor diagnostico con dominanza verde', ['Casa di Cura Villa Arcoveggio', 'Villa Arcoveggio'], '—', 'Non assegnata', '—', '—'],
+        ['#28', 3, ['wait', 'In attesa', 'Elco'], 'Load balancer in failover continuo', ['Azienda Sanitaria Felsinea', 'Ospedale di Budrio Nord'], 'CS0717457', 'Non assegnata', ['late', '22/11 · scaduta'], '—'],
+        ['#22', 2, ['prog', 'In lavorazione'], 'Richiesta export studi per ricerca', ['Istituto Ortopedico Colli', 'Sede di San Michele'], 'CS0717010', 'Non assegnata', ['late', '14/11 · scaduta'], '—'],
+        ['#9', 3, ['wait', 'In attesa', 'Philips'], 'VPN del cliente non si collega', ['Azienda Ospedaliera Estense', 'Ospedale di Cona Sud'], 'CS0715539', 'Non assegnata', '—', '—'],
+        ['#21', 1, ['open', 'Aperta'], 'Stampa pellicole lenta', ['Azienda Sanitaria Felsinea', 'Presidio Ospedaliero San Luca'], '—', 'Non assegnata', ['late', '08/11 · scaduta'], '—'],
+        ['#26', 4, ['prog', 'In lavorazione'], 'Aggiornamento client PACS 4.2', ['Azienda Sanitaria Friuli', 'Ospedale Tagliamento'], '—', 'Non assegnata', ['late', '09/11 · scaduta'], '—'],
+        ['#19', 3, ['wait', 'In attesa', 'Exprivia'], 'Switch di sala TC senza link', ['Azienda Sanitaria Friuli', 'Ospedale Tagliamento'], '—', 'Non assegnata', ['late', '02/11 · scaduta'], '—'],
+        ['#25', 2, ['prog', 'In lavorazione'], 'Ritardo invio studi da ecografo', ['Casa di Cura Villa Arcoveggio', 'Villa Arcoveggio'], 'CS0718003', 'Non assegnata', ['late', '24/10 · scaduta'], '—'],
+        ['#5', 4, ['open', 'Aperta'], 'Studi non visibili nella lista del reparto', ['Azienda Ospedaliera Scaligera', 'Polo Borgo Adige'], '—', 'Non assegnata', '—', '—'],
+        ['#31', 2, ['open', 'Aperta'], 'Licenza refertazione in scadenza', ['AUSL Romagna Adriatica', 'Ospedale Marecchia'], '—', 'Non assegnata', '03/12', 'AVEC'],
+        ['#17', 3, ['prog', 'In lavorazione'], 'Backup notturno PACS incompleto', ['Azienda Sanitaria Felsinea', 'Ospedale di Budrio Nord'], 'CS0716102', 'Archie (root)', ['late', '20/11 · scaduta'], 'AVEC'],
+        ['#14', 1, ['open', 'Aperta'], 'Etichette DICOM con accenti errati', ['Clinica Villa Serena', 'Villa Serena Forlì'], '—', 'Non assegnata', '—', '—'],
+        ['#12', 2, ['wait', 'In attesa', 'Elco'], 'Tempi di apertura viewer elevati', ['Istituto Ortopedico Colli', 'Sede di San Michele'], 'CS0714877', 'Non assegnata', '10/12', '—'],
+        ['#7', 3, ['open', 'Aperta'], 'Modalità RM non riceve la worklist', ['Azienda Ospedaliera Estense', 'Ospedale di Cona Sud'], '—', 'Non assegnata', ['late', '18/11 · scaduta'], '—'],
+        ['#4', 2, ['open', 'Aperta'], 'Utente radiologo bloccato', ['AUSL Romagna Adriatica', 'Ospedale Marecchia'], '—', 'Non assegnata', '—', 'Romagna'],
+      ],
+      row: ([id, pr, s, t, cs, sn, as, due, ar]) => `<td class="mono">${id}</td><td>${prio(pr)}</td><td>${stat(s)}</td><td class="t">${t}</td>
+        <td class="two">${cs[0]}${cs[1] ? `<span class="sub">${cs[1]}</span>` : ''}</td><td class="${sn === '—' ? '' : 'mono'}">${cell(sn)}</td><td>${cell(as)}</td><td class="num">${cell(due)}</td><td>${cell(ar)}</td>`,
+    },
+    task: {
+      nav: 'Task di area', title: 'Task di area', type: 'list', areas: ['AVEC', 'Romagna', 'Tutte'], areaIn: 'head',
+      meta: '<b>12</b> aperti · <b class="err">7</b> scaduti · <b>0</b> assegnati a te', metaRedundant: true,
+      primary: { label: 'Nuovo task', icon: 'plus', primary: true, disabled: "Serve un'area di cui fai parte" },
+      kpis: [
+        { l: 'Aperti', v: '12', c: '<b>0</b> creati negli ultimi 7 giorni', on: true },
+        { l: 'Scaduti', v: '7', flag: 'Oltre la scadenza', c: '<b>2</b> entro 7 giorni' },
+        { l: 'Assegnati a te', v: '0', c: '<b>0</b> in corso · <b>0</b> in attesa' },
+        { l: 'Da assegnare', v: '12', c: '<b>0</b> completati negli ultimi 3 giorni' },
+        { l: 'Aperti per stato', static: true, body: distr([['Da fare', 6, 'var(--seq-1)'], ['In corso', 4, 'var(--seq-3)'], ['In attesa', 2, 'var(--seq-4)']]) },
+      ],
+      widget: `<span class="l">Aperti per stato</span>${distr([['Da fare', 6, 'var(--seq-1)'], ['In corso', 4, 'var(--seq-3)'], ['In attesa', 2, 'var(--seq-4)']])}`,
+      views: [
+        { k: 'Aperti', n: 12, ctx: '<strong>0</strong> nuovi in 7 gg', on: true },
+        { k: 'I miei', n: 0, ctx: '<strong>0</strong> in corso' },
+        { k: 'Scaduti', n: 7, ctx: '<strong>2</strong> entro 7 gg', alert: true },
+        { k: 'Da assegnare', n: 12, ctx: 'nessuno li segue' },
+        { k: 'Completati', n: 0, ctx: '<strong>0</strong> in 3 gg' },
+        { k: 'Tutti', n: 12, ctx: '' },
+      ],
+      cols: [['ID', 56], ['Priorità', 92], ['Stato', 130], ['Titolo', null], ['Area', 110], ['Assegnato a', 130], ['Scadenza', 120], ['Creato', 104]],
+      rows: [
+        ['#7', 1, ['prog', 'In corso'], ['Pulizia utenze PACS disattivate', 3], 'AVEC', 'Da assegnare', ['late', '11/11 · scaduto'], '25/10/2026'],
+        ['#11', 3, ['wait', 'In attesa'], ['Aggiornamento client PACS Ospedale Bidente', 3], 'Romagna', 'Da assegnare', ['late', '12/11 · scaduto'], '30/10/2026'],
+        ['#8', 4, ['open', 'Da fare'], ['Controllo licenze riconoscimento vocale', 2], 'AVEC', 'Da assegnare', ['late', '14/11 · scaduto'], '26/10/2026'],
+        ['#14', 3, ['prog', 'In corso'], ['Raccogliere i log del load balancer', 3], 'Romagna', 'Da assegnare', ['late', '15/11 · scaduto'], '02/11/2026'],
+        ['#4', 3, ['wait', 'In attesa'], ['Verifica backup trimestrale storage', 1], 'AVEC', 'Da assegnare', ['late', '16/11 · scaduto'], '04/10/2026'],
+        ['#1', 3, ['prog', 'In corso'], ['Rinnovo certificati HTTPS dei nodi PACS', 3], 'AVEC', 'Da assegnare', ['late', '19/11 · scaduto'], '07/11/2026'],
+        ['#9', 4, ['prog', 'In corso'], ['Migrazione VNA area vasta: piano dei test', 0], 'Romagna', 'Da assegnare', ['late', '22/11 · scaduto'], '14/10/2026'],
+        ['#10', 2, ['open', 'Da fare'], ['Sopralluogo sala server Ospedale Marecchia', 3], 'Romagna', 'Da assegnare', '25/11', '12/10/2026'],
+        ['#6', 2, ['open', 'Da fare'], ['Formazione nuovi TSRM su Vue Motion', 1], 'AVEC', 'Da assegnare', '28/11', '14/10/2026'],
+        ['#2', 2, ['open', 'Da fare'], ['Inventario monitor diagnostici Felsinea', 1], 'AVEC', 'Da assegnare', '03/12', '31/10/2026'],
+        ['#13', 2, ['open', 'Da fare'], ['Rivedere la procedura VPN con il cliente', 3], 'Romagna', 'Da assegnare', '08/12', '23/10/2026'],
+        ['#3', 1, ['open', 'Da fare'], ['Aggiornare le schede cliente sulla Wiki', 3], 'AVEC', 'Da assegnare', '23/12', '31/10/2026'],
+      ],
+      row: ([id, pr, s, [t, c], ar, as, due, cr]) => `<td class="mono">${id}</td><td>${prio(pr)}</td><td>${stat(s)}</td><td class="t">${t}${c ? `<span class="cmt">${ico('msg')}${c}</span>` : ''}</td><td>${ar}</td><td>${cell(as)}</td><td class="num">${cell(due)}</td><td class="num muted">${cr}</td>`,
+    },
+    maint: {
+      nav: 'Manutenzione', title: 'Manutenzione', type: 'list', areas: ['AVEC', 'Romagna', 'Senza area', 'Tutte'], areaIn: 'row', areaLabel: true,
+      controls: seg([['Scadenze', true], ['Piani'], ['Rapportini']], 'Sezione') + seg([['HCIS', true, 'server'], ['MI', false, 'pulse']], 'Tipo di sistema'),
+      scopeControls: seg([['Scadenze', true], ['Piani'], ['Rapportini']], 'Sezione') + `<span class="scope">${seg([['HCIS', true, 'server'], ['MI', false, 'pulse']], 'Tipo di sistema')}</span>`,
+      right: seg([['Elenco', true, 'list'], ['Calendario', false, 'cal']], 'Vista'),
+      secondary: [{ label: 'Compila e firma', icon: 'phone' }],
+      primary: { label: 'Registra rapportino', icon: 'plus', primary: true },
+      kpiCols: 'repeat(4, minmax(0, 1fr))',
+      kpis: [
+        { l: 'Scadute', v: '1 <small>da recuperare</small>', c: 'Azienda Sanitaria Felsinea', on: false, alert: true },
+        { l: 'Prossimi 30 giorni', v: '2', c: 'la prima <b>25 nov</b> · 1 cliente' },
+        { l: 'Copertura dei piani attivi', static: true, body: `<span class="row"><span class="v">72%</span><span class="meta">60 di 83</span></span><div class="meter"><span style="width:72%"></span></div><span class="c"><b>9</b> rapportini a novembre · <b>1</b> KO o parziali</span>` },
+        { l: 'Prossime uscite', static: true, body: `<div class="ulist">
+          <div><span><b>Azienda Sanitaria Felsinea</b> · Presidio Ospedaliero San Petronio</span><em class="late">17 nov</em></div>
+          <div><span><b>Azienda Sanitaria Felsinea</b> · Ospedale di Budrio Nord</span><em class="late">25 nov</em></div>
+          <div><span><b>Clinica Villa Serena</b> · Villa Serena Forlì · 1 intervento</span><em>13 gen</em></div>
+          <div><span><b>AUSL Romagna Adriatica</b> · Ospedale di Lugo Est</span><em>1 feb</em></div></div>` },
+      ],
+      widget: `<span class="l">Copertura dei piani attivi · <b style="color:var(--ink)">72%</b></span><div class="meter"><span style="width:72%"></span></div><span class="c"><b>60</b> di 83 · <b>9</b> rapportini a novembre · <b>1</b> KO o parziali</span>`,
+      views: [
+        { k: 'Tutte', n: 23, ctx: '', on: true },
+        { k: 'Scadute', n: 1, ctx: 'da recuperare', alert: true },
+        { k: 'Prossimi 30 giorni', n: 2, ctx: 'la prima <strong>25 nov</strong>' },
+        { k: 'Più avanti', n: 20, ctx: 'prossima <strong>13 gen</strong>' },
+        { k: 'Scadenza modificata', n: 4, ctx: 'a mano sul piano' },
+      ],
+      cols: [['Scadenza ↑', 130], ['Cliente · sito', 220], ['HCIS', 200], ['Tipo', 112], ['Piano', null], ['Ultima esecuzione', 200]],
+      rows: [
+        ['17 nov 2026', ['late', '7 giorni fa'], 'Azienda Sanitaria Felsinea', 'Presidio Ospedaliero San Petronio', 'Storage immagini', '103000076 · asf01stor', 'Storage', 'Verifica storage e backup', ['ok', 'OK'], '16 mag 2026'],
+        ['25 nov 2026', ['soon', 'domani'], 'Azienda Sanitaria Felsinea', 'Ospedale di Budrio Nord', 'Refertazione 2', '103000132 · asf02wkr02', 'Workstation', 'Manutenzione preventiva workstation', ['prog', 'Parziale'], '25 nov 2025'],
+        ['21 dic 2026', ['soon', 'tra 27 giorni'], 'Azienda Sanitaria Felsinea', 'Ospedale di Budrio Nord', 'Storage immagini', '103000122 · asf02stor', 'Storage', 'Verifica storage e backup', ['prog', 'Parziale'], '25 mag 2026'],
+        ['13 gen 2027', ['', 'tra 50 giorni'], 'Clinica Villa Serena', 'Villa Serena Forlì', 'Refertazione 1', '103000487 · cvs01wkr01', 'Workstation', 'Manutenzione preventiva workstation', ['prog', 'Parziale'], '7 gen 2026'],
+        ['1 feb 2027', ['', 'tra 2 mesi'], 'AUSL Romagna Adriatica', 'Ospedale di Lugo Est', 'Storage immagini', '103000367 · ara02stor', 'Storage', 'Verifica storage e backup', ['prog', 'Parziale'], '7 ago 2026'],
+        ['1 feb 2027', ['', 'tra 2 mesi'], 'AUSL Romagna Adriatica', 'Ospedale Santa Teresa', 'Storage immagini', '103000328 · ara01stor', 'Storage', 'Verifica storage e backup', ['ko', 'KO'], '30 lug 2026'],
+        ['8 mar 2027', ['', 'tra 3 mesi'], 'AUSL Romagna Adriatica', 'Ospedale Marecchia', 'Storage immagini', '103000409 · ara03stor', 'Storage', 'Verifica storage e backup', ['prog', 'Parziale'], '8 ago 2026'],
+        ['2 mag 2027', ['', 'tra 5 mesi'], 'AUSL Romagna Adriatica', 'Ospedale Santa Teresa', 'Refertazione 1', '103000348 · ara01wkr01', 'Workstation', 'Manutenzione preventiva workstation', ['prog', 'Parziale'], '10 mag 2026'],
+        ['2 mag 2027', ['', 'tra 5 mesi'], 'AUSL Romagna Adriatica', 'Ospedale di Lugo Est', 'Refertazione 1', '103000384 · ara02wkr01', 'Workstation', 'Manutenzione preventiva workstation', ['prog', 'Parziale'], '11 mag 2026'],
+        ['22 mag 2027', ['', 'tra 6 mesi'], 'AUSL Romagna Adriatica', 'Ospedale Santa Teresa', 'Refertazione 2', '103000351 · ara01wkr02', 'Workstation', 'Manutenzione preventiva workstation', ['prog', 'Parziale'], '11 mag 2026'],
+        ['30 giu 2027', ['', 'tra 7 mesi'], 'Azienda Ospedaliera Estense', 'Ospedale di Cona Sud', 'Storage immagini', '103000339 · aoe01stor', 'Storage', 'Verifica storage e backup', ['none', 'Non prevista'], '20 mag 2026'],
+        ['14 lug 2027', ['', 'tra 8 mesi'], 'Istituto Ortopedico Colli', 'Sede di San Michele', 'Refertazione 1', '103000512 · ioc01wkr01', 'Workstation', 'Manutenzione preventiva workstation', ['ok', 'OK'], '14 lug 2026'],
+        ['2 ago 2027', ['', 'tra 8 mesi'], 'Azienda Sanitaria Friuli', 'Ospedale Tagliamento', 'Storage immagini', '103000530 · asf03stor', 'Storage', 'Verifica storage e backup', ['ok', 'OK'], '2 ago 2026'],
+        ['9 set 2027', ['', 'tra 9 mesi'], 'Casa di Cura Villa Arcoveggio', 'Villa Arcoveggio', 'Refertazione 1', '103000544 · cva01wkr01', 'Workstation', 'Manutenzione preventiva workstation', ['ok', 'OK'], '9 set 2026'],
+        ['30 set 2027', ['', 'tra 10 mesi'], 'Azienda Ospedaliera Scaligera', 'Polo Borgo Adige', 'Storage immagini', '103000551 · aos01stor', 'Storage', 'Verifica storage e backup', ['ok', 'OK'], '30 set 2026'],
+      ],
+      row: ([d, rel, cu, si, hn, code, ty, pl, ex, exd]) => `<td class="two num">${d}<span class="sub ${rel[0]}">${rel[1]}</span></td>
+        <td class="two"><b style="font-weight:600">${cu}</b><span class="sub">${si}</span></td>
+        <td class="two"><b style="font-weight:600">${hn}</b><span class="sub mono">${code}</span></td>
+        <td><span class="typ">${ty}</span></td><td>${pl}</td><td><span class="st ${ex[0]}">${ex[1]}</span><span class="when">${exd}</span></td>`,
+    },
+    rap: {
+      nav: 'Manutenzione', navChild: 'Rapportini', title: 'Manutenzione', type: 'list',
+      controls: seg([['Scadenze'], ['Piani'], ['Rapportini', true]], 'Sezione') + seg([['HCIS', true, 'server'], ['MI', false, 'pulse']], 'Tipo di sistema'),
+      scopeControls: seg([['Scadenze'], ['Piani'], ['Rapportini', true]], 'Sezione') + `<span class="scope">${seg([['HCIS', true, 'server'], ['MI', false, 'pulse']], 'Tipo di sistema')}</span>`,
+      secondary: [{ label: 'Compila e firma', icon: 'phone' }],
+      primary: { label: 'Registra rapportino', icon: 'plus', primary: true },
+      kpiCols: 'repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr)',
+      kpis: [
+        { l: 'Rapportini a novembre', v: '9', c: '<b>8</b> OK · <b>1</b> con esito diverso' },
+        { l: 'KO e parziali', v: '37', c: 'interventi da completare o ripassare' },
+        { l: 'Senza PDF', v: '26', c: 'rapportino firmato da allegare' },
+        { l: 'Per tecnico · ultimi 90 giorni', static: true, body: `<div class="techs"><div>Michele Casadei<i><span style="width:100%"></span></i><b>4</b></div><div>Valentina Orsi<i><span style="width:75%"></span></i><b>3</b></div><div>Alessio Pirani<i><span style="width:50%"></span></i><b>2</b></div></div>` },
+      ],
+      widget: `<span class="l">Per tecnico · ultimi 90 giorni</span>${`<div class="techs"><div>Michele Casadei<i><span style="width:100%"></span></i><b>4</b></div><div>Valentina Orsi<i><span style="width:75%"></span></i><b>3</b></div><div>Alessio Pirani<i><span style="width:50%"></span></i><b>2</b></div></div>`}`,
+      views: [
+        { k: 'Tutti', n: 185, ctx: '<strong>9</strong> a novembre', on: true },
+        { k: 'KO e parziali', n: 37, ctx: 'da ripassare', warn: true },
+        { k: 'Senza PDF', n: 26, ctx: 'da allegare' },
+        { k: 'Firmati', n: null },
+        { k: 'Non previste', n: 15, ctx: 'fuori piano' },
+        { k: 'Nel Cestino', n: null },
+      ],
+      cols: [['<span class="cb"></span>', 44], ['Data ↓', 118], ['Esito', 112], ['Cliente · sito', 210], ['HCIS', 190], ['Piano', null], ['Tecnico', 150], ['PDF', 78]],
+      rows: [
+        ['24 nov 2026', 'oggi', ['ok', 'OK'], 'Azienda Ospedaliera Estense', 'Presidio del Delta', 'Storage immagini', '103000287', 'Verifica storage e backup', 'Valentina Orsi', 'no'],
+        ['24 nov 2026', 'oggi', ['ok', 'OK'], 'Azienda Ospedaliera Estense', 'Presidio del Delta', 'Storage immagini', '103000287', 'Verifica storage e backup', 'Valentina Orsi', 'no'],
+        ['24 nov 2026', 'oggi', ['ok', 'OK'], 'Azienda Ospedaliera Scaligera', 'Polo Borgo Adige', 'Storage immagini', '103000711', 'Verifica storage e backup', 'Michele Casadei', 'ok'],
+        ['24 nov 2026', 'oggi', ['ok', 'OK'], 'Azienda Sanitaria Felsinea', 'Presidio Ospedaliero San Petronio', 'Storage immagini', '103000076', 'Controllo annuale server PACS', 'Michele Casadei', 'ok'],
+        ['24 nov 2026', 'oggi', ['ok', 'OK'], 'Azienda Sanitaria Felsinea', 'Ospedale di Vergato', 'Storage immagini', '103000177', 'Controllo annuale server PACS', 'Michele Casadei', 'ok'],
+        ['23 nov 2026', 'ieri', ['prog', 'Parziale'], 'AUSL Romagna Adriatica', 'Ospedale di Lugo Est', 'Storage immagini', '103000367', 'Controllo annuale server PACS', 'Valentina Orsi', 'ok'],
+        ['23 nov 2026', 'ieri', ['ok', 'OK'], 'Azienda Sanitaria Friuli Centrale', 'Ospedale di Palmanova Stellata', 'Storage immagini', '103000627', 'Verifica storage e backup', 'Michele Casadei', 'ok'],
+        ['23 nov 2026', 'ieri', ['ok', 'OK'], 'Centro Medico Noncello', 'Noncello Pordenone', 'Refertazione 1', '103000686', 'Manutenzione preventiva workstation', 'Alessio Pirani', 'ok'],
+        ['23 nov 2026', 'ieri', ['ok', 'OK'], 'Centro Medico Noncello', 'Noncello Pordenone', 'Refertazione 1', '103000686', 'Manutenzione preventiva workstation', 'Alessio Pirani', 'ok'],
+        ['8 ago 2026', '4 mesi fa', ['prog', 'Parziale'], 'AUSL Romagna Adriatica', 'Ospedale Marecchia', 'Storage immagini', '103000409', 'Verifica storage e backup', 'Federico Zanetti', 'no'],
+        ['7 ago 2026', '4 mesi fa', ['prog', 'Parziale'], 'AUSL Romagna Adriatica', 'Ospedale di Lugo Est', 'Storage immagini', '103000367', 'Verifica storage e backup', 'Valentina Orsi', 'up'],
+        ['2 ago 2026', '4 mesi fa', ['ok', 'OK'], 'AUSL Romagna Adriatica', 'Ospedale Bidente', 'Storage immagini', '103000445', 'Verifica storage e backup', 'Valentina Orsi', 'no'],
+        ['30 lug 2026', '4 mesi fa', ['ko', 'KO'], 'AUSL Romagna Adriatica', 'Ospedale Santa Teresa', 'Storage immagini', '103000328', 'Verifica storage e backup', 'Federico Zanetti', 'ok'],
+        ['21 lug 2026', '4 mesi fa', ['ok', 'OK'], 'Istituto Ortopedico Colli', 'Sede di San Michele', 'Refertazione 1', '103000512', 'Manutenzione preventiva workstation', 'Alessio Pirani', 'ok'],
+        ['14 lug 2026', '4 mesi fa', ['none', 'Non prevista'], 'Clinica Villa Serena', 'Villa Serena Forlì', 'Refertazione 3', '103000491', 'Intervento fuori piano', 'Michele Casadei', 'ok'],
+        ['2 lug 2026', '5 mesi fa', ['ok', 'OK'], 'Casa di Cura Villa Arcoveggio', 'Villa Arcoveggio', 'Refertazione 2', '103000544', 'Manutenzione preventiva workstation', 'Valentina Orsi', 'ok'],
+        ['30 giu 2026', '5 mesi fa', ['ok', 'OK'], 'Azienda Ospedaliera Estense', 'Ospedale di Cona Sud', 'Storage immagini', '103000339', 'Verifica storage e backup', 'Michele Casadei', 'ok'],
+        ['18 giu 2026', '5 mesi fa', ['prog', 'Parziale'], 'Azienda Sanitaria Friuli', 'Ospedale Tagliamento', 'Storage immagini', '103000530', 'Verifica storage e backup', 'Alessio Pirani', 'no'],
+      ],
+      row: ([d, rel, ex, cu, si, hn, code, pl, tec, pdf]) => `<td><span class="cb"></span></td><td class="two num">${d}<span class="sub">${rel}</span></td><td><span class="st ${ex[0]}">${ex[1]}</span></td>
+        <td class="two"><b style="font-weight:600">${cu}</b><span class="sub">${si}</span></td>
+        <td class="two"><b style="font-weight:600">${hn}</b><span class="sub mono">${code}</span></td>
+        <td>${pl}</td><td>${tec}</td><td>${pdf === 'ok' ? '<span class="pdf-ok">Firmato</span>' : pdf === 'up' ? '<span class="pdf-up">PDF</span>' : '<span class="pdf-no">manca</span>'}</td>`,
+    },
+    repo: {
+      nav: 'Site Repository', title: 'Site Repository', type: 'repo',
+      meta: '<b>15</b> clienti · <b>23</b> siti · <b>164</b> asset in <b>11</b> province', metaBelow: true,
+      controls: seg([['HCIS', true, 'server'], ['MI', false, 'pulse']], 'Tipo di sistema'),
+      lsearch: `<div class="lsearch" role="search">${ico('search')}<span>Cerca hostname, IP, K-Number, seriale, cliente o sito</span><kbd>/</kbd></div>`,
+    },
+  };
+
+  const PRESETS = {
+    oggi: { title: 'page', tools: 'row', kpi: 'cards', note: '' },
+    a: { title: 'tab', tools: 'views', kpi: 'cards', note: "<b>A · Linguetta.</b> Il foglio sale nella barra e avvolge il titolo; l'area diventa un menu nella linguetta, l'azione principale va accanto alla campana. Gli altri controlli della pagina restano in una sola riga. La riga «Nessun filtro» sparisce: gli strumenti vanno nella riga delle viste." },
+    b: { title: 'bar', tools: 'views', kpi: 'cards', note: "<b>B · Barra di pagina.</b> Titolo e area si posano sulla cornice, senza forma: la barra in alto diventa la testata. La ricerca globale si stringe e si sposta a destra. Il resto come in A." },
+    c: { title: 'page', tools: 'views', kpi: 'tiles', note: "<b>C · Numeri nelle viste.</b> I riquadri ripetevano i numeri delle viste: ora ogni vista porta il suo numero e una riga di contesto, a destra resta un solo indicatore. Il titolo resta nella pagina." },
+    d: { title: 'tab', tools: 'views', kpi: 'tiles', note: "<b>D · Tutto insieme.</b> Linguetta + numeri nelle viste + strumenti nella stessa riga." },
+  };
+  const PAGE_NOTES = {
+    repo: {
+      c: "<b>C · Numeri nelle viste.</b> Site Repository non ha indicatori né viste: C qui non cambia nulla. È la prova che C serve solo alle pagine a elenco.",
+      a: "<b>A · Linguetta.</b> Il titolo va nella linguetta; HCIS/MI, il riepilogo numerico e la ricerca nel Repository stanno in una sola riga. Mappa e province salgono di circa 20 px: qui lo spazio vuoto era poco.",
+      d: "<b>D · Tutto insieme.</b> Qui equivale ad A: niente indicatori né viste da compattare.",
+    },
+    rap: {
+      a: "<b>A · Linguetta.</b> Rapportini non ha il selettore dell'area: la linguetta porta solo «Manutenzione». Scadenze/Piani/Rapportini, HCIS/MI e «Compila e firma» in una riga; «Registra rapportino» accanto alla campana.",
+      c: "<b>C · Numeri nelle viste.</b> Rapportini a novembre, KO e parziali e Senza PDF entrano nelle viste (KO e parziali in arancio, come lo stato Parziale). «Firmati» e «Nel Cestino» non hanno un conteggio oggi: restano viste con solo il nome. A destra il riepilogo per tecnico.",
+      d: "<b>D · Tutto insieme.</b> Una riga di controlli con HCIS/MI in verde, le viste con i numeri e il riepilogo per tecnico, poi la tabella con le caselle per la selezione multipla.",
+    },
+    repoCol: {
+      a: "<b>A · Linguetta, ricerca nella colonna.</b> La ricerca del Repository sta sopra le province, dove compaiono i suoi risultati, con HCIS/MI come prefisso: «Cerca in HCIS…». Fondo della pagina invece del bianco, larga quanto la colonna: non si confonde con la ricerca globale. Il riepilogo numerico passa sotto «Italia».",
+      b: "<b>B · Barra, ricerca nella colonna.</b> Come A, ma il titolo sta sulla cornice e la ricerca globale si sposta a destra.",
+      c: "<b>C · Ricerca nella colonna.</b> Il titolo resta nella pagina; la ricerca del Repository sta sopra le province con HCIS/MI come prefisso.",
+      d: "<b>D · Tutto insieme, ricerca nella colonna.</b> Una sola ricerca larga in alto (globale, Ctrl K), una sola dentro la pagina (Repository, tasto /) sopra i risultati, con il ramo scritto nel campo: «Cerca in HCIS…». La riga sotto la linguetta sparisce.",
+    },
+    maint: {
+      a:"<b>A · Linguetta.</b> La pagina più carica: «Area» sale nella linguetta (menu), «Registra rapportino» accanto alla campana; Scadenze/Piani/Rapportini, HCIS/MI, Elenco/Calendario e «Compila e firma» restano in una sola riga. La riga dell'area sparisce.",
+      c: "<b>C · Numeri nelle viste.</b> Scadute, Prossimi 30 giorni e gli altri numeri entrano nelle viste; a destra resta la copertura dei piani. «Prossime uscite» non c'è più: è la stessa cosa della vista «Prossimi 30 giorni».",
+      d: "<b>D · Tutto insieme.</b> Dalla barra alla tabella: una riga di controlli, le viste con i numeri, le colonne. HCIS/MI è lo stesso selettore verde del Site Repository: l'unico controllo colorato della riga, perché cambia tutto quello che vedi.",
+    },
+  };
+
+  const st = { page: 'issue', preset: 'd', area: null, theme: null, rs: 'col', ms: 'scope' };
+  P.maint.controlsOld = P.maint.controls;
+  P.rap.controlsOld = P.rap.controls;
+  try { Object.assign(st, JSON.parse(localStorage.getItem('th-base') || '{}')); } catch {}
+  const save = () => { try { localStorage.setItem('th-base', JSON.stringify(st)); } catch {} };
+
+  function navHtml(p) {
+    return NAV.map(([g, items]) => `<div class="nav-g">${g}</div>` + items.map(([l, i, c, kids]) => {
+      const on = l === p.nav; const onSelf = on && !p.navChild;
+      return `<a href="#" class="${onSelf ? 'on' : ''}" ${onSelf ? 'aria-current="page"' : ''}>${ico(i)}${l}${c ? `<span class="ct">${c}</span>` : ''}</a>`
+        + (on && kids ? kids.map((k) => `<a href="#" class="child${k === p.navChild ? ' on' : ''}"${k === p.navChild ? ' aria-current="page"' : ''}>${k}</a>`).join('') : '');
+    }).join('')).join('');
+  }
+
+  function render() {
+    const pr = PRESETS[st.preset];
+    // Site Repository, ricerca «nella colonna» (solo nelle proposte): via dalla testata, riepilogo nella mappa.
+    const repoCol = st.page === 'repo' && st.rs === 'col' && st.preset !== 'oggi';
+    const p = repoCol ? { ...P.repo, controls: '', lsearch: '', meta: '', metaBelow: false } : { ...P[st.page] };
+    if (p.scopeControls) p.controls = st.preset !== 'oggi' && st.ms === 'scope' ? p.scopeControls : p.controlsOld;
+    const mode = narrowMq.matches ? 'page' : pr.title;
+    html.dataset.title = mode; html.dataset.tools = pr.tools; html.dataset.kpi = p.type === 'list' ? pr.kpi : 'cards';
+    const area = p.areas ? (st.area && p.areas.includes(st.area) ? st.area : p.areas[p.areas.length - 1]) : null;
+    const areaSeg = p.areas ? seg([...(p.areaLabel ? [['§', 'Area', 'pin']] : []), ...p.areas.map((a) => [a, a === area])], 'Area') : '';
+    const areaPick = p.areas ? `<button class="area-pick" aria-haspopup="menu">Area <b>${area === 'Tutte' ? 'tutte' : area}</b>${ico('chevD')}</button>` : '';
+    const buttons = [...(p.secondary || []), p.primary].filter(Boolean);
+
+    $('[data-nav]').innerHTML = navHtml(p);
+    $('[data-tab]').innerHTML = `<h1>${p.title}</h1>${areaPick}`;
+    $('[data-bar]').innerHTML = `<h1>${p.title}</h1>${areaPick}`;
+    $('[data-top-act]').innerHTML = mode === 'page' ? '' : (p.primary ? btn(p.primary) : '');
+
+    let head = '';
+    if (mode === 'page') {
+      const t = p.metaBelow ? `<div class="tblock"><h1>${p.title}</h1><span class="meta">${p.meta}</span></div>` : `<h1>${p.title}</h1>`;
+      head = `<div class="head">${t}${p.controls || ''}${p.areaIn === 'head' ? areaSeg : ''}${p.lsearch || ''}${p.meta && !p.metaBelow ? `<span class="meta">${p.meta}</span>` : ''}
+        <div class="act">${p.right || ''}${buttons.map(btn).join('')}</div></div>${p.areaIn === 'row' ? `<div class="area-row">${areaSeg}</div>` : ''}`;
+    } else {
+      const meta = p.meta && !p.metaRedundant ? `<span class="meta">${p.meta}</span>` : '';
+      const sec = (p.secondary || []).map(btn).join('');
+      if (p.controls || p.right || sec || meta || p.lsearch) head = `<div class="ctl">${p.controls || ''}${meta}${p.lsearch || ''}<div class="act">${p.right || ''}${sec}</div></div>`;
+    }
+
+    $('[data-scroll]').innerHTML = head + (p.type === 'list' ? listBody(p) : repoBody(repoCol));
+    $$('[data-preset]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.preset === st.preset)));
+    $('[data-rs-group]').hidden = st.page !== 'repo' || st.preset === 'oggi';
+    $('[data-rs-group]').style.display = $('[data-rs-group]').hidden ? 'none' : 'inline-flex';
+    $$('[data-rs]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rs === st.rs)));
+    const msg = $('[data-ms-group]'); msg.style.display = (st.page === 'maint' || st.page === 'rap') && st.preset !== 'oggi' ? 'inline-flex' : 'none';
+    $$('[data-ms]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ms === st.ms)));
+    $$('[data-page]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.page === st.page)));
+    const note = $('[data-note]'); const txt = (repoCol && PAGE_NOTES.repoCol[st.preset]) || (PAGE_NOTES[st.page] || {})[st.preset] || pr.note;
+    note.innerHTML = txt; note.hidden = !txt;
+    requestAnimationFrame(measure);
+  }
+
+  const tools = `<button class="icon-btn" aria-label="Esporta le righe visibili" title="Esporta">${ico('download')}</button><button class="icon-btn" aria-label="Cerca nelle colonne" title="Cerca">${ico('search')}</button><button class="icon-btn" aria-label="Colonne" title="Colonne">${ico('columns')}</button>`;
+  function listBody(p) {
+    const kpis = `<div class="kpis" style="grid-template-columns:${p.kpiCols || 'repeat(4, minmax(0, 1fr)) minmax(0, 1.25fr)'}">${p.kpis.map((k) => k.static
+      ? `<div class="kpi static"><span class="l">${k.l}</span>${k.body}</div>`
+      : `<button class="kpi${k.on ? ' on' : ''}"><span class="l">${k.l}</span><span class="row"><span class="v"${k.alert ? ' style="color:var(--error)"' : ''}>${k.v}</span>${k.flag ? `<span class="flag">▲ ${k.flag}</span>` : ''}${k.spark ? spark(k.spark) : ''}</span><span class="c">${k.c}</span></button>`).join('')}</div>`;
+    const plain = `<div class="views plain" role="tablist" aria-label="Viste">${p.views.map((v) => `<button class="vt" role="tab" aria-selected="${!!v.on}">${v.k}${v.n == null ? '' : `<span class="chip${v.alert && v.n ? ' alert' : v.warn && v.n ? ' warn' : ''}">${v.n}</span>`}</button>`).join('')}
+      <span class="sp"></span><div class="v-end"><button class="btn ghost">${ico('plus')}Salva vista</button><span class="tools-in-views"><span class="sep"></span>${tools}</span></div></div>`;
+    const tiles = `<div class="vtiles" role="tablist" aria-label="Viste">${p.views.map((v) => (v.n == null ? `<button class="vtile nonum" role="tab" aria-selected="${!!v.on}"><span class="l">${v.k}</span></button>` : `<button class="vtile${v.alert && v.n ? ' alert' : v.warn && v.n ? ' warn' : ''}" role="tab" aria-selected="${!!v.on}"><span class="l">${v.k}</span><span class="n"><b>${v.n}</b>${v.ctx ? `<small>${v.ctx}</small>` : ''}${v.spark ? spark(v.spark, 56, 20) : ''}</span></button>`)).join('')}
+      <div class="widget">${p.widget}</div><div class="vt-tools"><button class="icon-btn" aria-label="Salva vista" title="Salva vista">${ico('plus')}</button>${tools}</div></div>`;
+    const tb = `<div class="toolbar"><span>Nessun filtro. Usa l'imbuto accanto al nome di una colonna.</span><span class="sp"></span>${tools}</div>`;
+    const table = `<table><thead><tr>${p.cols.map(([c, w]) => `<th${w ? ` style="width:${w}px"` : ''}>${c}</th>`).join('')}</tr></thead><tbody>${p.rows.map((r, i) => `<tr${i === 0 ? ' data-first' : ''}>${p.row(r)}</tr>`).join('')}</tbody></table>`;
+    return `${kpis}<section class="panel list" aria-label="Elenco">${plain}${tiles}${tb}${table}</section>`;
+  }
+
+  function repoBody(col) {
+    const G = window.ITALY;
+    const heat = { EMR: 'var(--seq-3)', VEN: 'var(--seq-1)', FVG: 'var(--seq-2)' };
+    const map = G ? `<svg viewBox="${G.viewBox}" role="img" aria-label="Mappa delle regioni">${G.regions.map((r) => `<path d="${r.path}" fill="${heat[r.id] || 'var(--map-0)'}"><title>${r.name}</title></path>`).join('')}</svg>` : '';
+    const sys = [['monitor', 'PC di servizio', 'Centro Medico Noncello › Noncello Pordenone', 'PN'], ['monitor', 'Refertazione 2', 'Casa di Cura Villa Arcoveggio › Villa Arcoveggio', 'BO'], ['monitor', 'Refertazione 3', 'Clinica Villa Serena › Villa Serena Forlì', 'FC'], ['layers', 'Storage immagini', 'Clinica Villa Serena › Villa Serena Forlì', 'FC'], ['layers', 'Storage immagini', 'AUSL Romagna Adriatica › Ospedale Marecchia', 'RA']];
+    const prov = [['Bologna', 'BO', 'Emilia-Romagna', 4, 6, 41, 5], ['Ferrara', 'FE', 'Emilia-Romagna', 1, 2, 19, 0], ['Forlì-Cesena', 'FC', 'Emilia-Romagna', 1, 1, 7, 2], ['Modena', 'MO', 'Emilia-Romagna', 1, 1, 6, 1], ['Padova', 'PD', 'Veneto', 1, 1, 7, 0], ['Piacenza', 'PC', 'Emilia-Romagna', 1, 1, 7, 0], ['Pordenone', 'PN', 'Friuli-Venezia Giulia', 1, 1, 6, 1], ['Ravenna', 'RA', 'Emilia-Romagna', 1, 4, 30, 1], ['Rimini', 'RN', 'Emilia-Romagna', 1, 1, 7, 0], ['Udine', 'UD', 'Friuli-Venezia Giulia', 1, 2, 14, 2], ['Verona', 'VR', 'Veneto', 1, 2, 14, 0]];
+    return `<div class="repo">
+      <aside class="mapcard"><div class="h"><b>Italia</b>scegli una regione${col ? `<span class="meta">${P.repo.meta}</span>` : ''}</div><div class="mapbox">${map}</div>
+        <div class="scale">meno asset<span></span>più asset</div>
+        <div class="syslist"><div class="h2">Sistemi con issue aperte · Italia <span class="chip">12</span></div>
+        ${sys.map(([ic, n, w, s]) => `<div class="sys">${ico(ic)}<div style="min-width:0"><b>${n}</b><small>${w}</small></div><em>${s}</em></div>`).join('')}</div></aside>
+      <section>
+        ${col ? `<label class="csearch">${seg([['HCIS', true, 'server'], ['MI', false, 'pulse']], 'Tipo di sistema')}${ico('search')}<input type="search" placeholder="Cerca in HCIS: hostname, IP, K-Number, seriale, cliente o sito" aria-label="Cerca nel Site Repository"><kbd>/</kbd></label>
+          <div class="rcap"><p><b>Tutte le province</b> · 11 con clienti, in ordine alfabetico · clic per vedere i clienti</p>${seg([['Province', true], ['Città']], 'Raggruppa')}</div>`
+        : `<div class="rhead"><div><h2>Tutte le province</h2><p>11 province con clienti, in ordine alfabetico · clic per vedere i clienti</p></div>${seg([['Province', true], ['Città']], 'Raggruppa')}</div>`}
+        <div class="panel"><table class="prov"><thead><tr><th style="width:44px"></th><th>Provincia</th><th class="r" style="width:90px">Clienti</th><th class="r" style="width:70px">Siti</th><th class="r" style="width:80px">Asset</th><th class="r" style="width:96px">Con issue</th></tr></thead>
+        <tbody>${prov.map(([n, s, r, c, si, a, i], k) => `<tr${k === 0 ? ' data-first' : ''}><td class="chev">${ico('chevR')}</td><td class="two"><b style="font-weight:600">${n}</b><span class="sig">${s}</span><span class="sub">${r}</span></td><td class="r num">${c}</td><td class="r num">${si}</td><td class="r num">${a}</td><td class="r num ${i ? 'iss' : 'muted'}">${i || '—'}</td></tr>`).join('')}</tbody></table></div>
+      </section></div>`;
+  }
+
+  // Dove parte la prima riga e quante righe si vedono (a scorrimento zero), confrontato con «Oggi».
+  const baseCache = {};
+  function firstTop() { const el = $('[data-first]'); return el ? { top: Math.round(el.getBoundingClientRect().top), h: el.getBoundingClientRect().height } : null; }
+  function measure() {
+    const sc = $('[data-scroll]'); if (sc) sc.scrollTop = 0;
+    const cur = firstTop(); if (!cur) return;
+    const avail = window.innerHeight - 30;
+    const rows = Math.max(0, Math.floor((avail - cur.top) / cur.h));
+    const key = `${st.page}:${innerWidth}x${innerHeight}`;
+    if (st.preset === 'oggi') baseCache[key] = rows;
+    if (baseCache[key] == null) {
+      const keep = st.preset; st.preset = 'oggi'; render(); const b = firstTop(); baseCache[key] = Math.floor((avail - b.top) / b.h); st.preset = keep; render(); return;
+    }
+    const gain = rows - baseCache[key];
+    $('[data-meter]').innerHTML = `Prima riga a <b>${cur.top}px</b> · <b>${rows}</b> righe in vista${st.preset !== 'oggi' && gain > 0 ? ` <span class="gain">+${gain}</span>` : ''}`;
+    $('[data-ruler]').style.top = `${cur.top}px`;
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-preset],[data-page],[data-theme-toggle],[data-rs],[data-ms],.seg button'); if (!t) return;
+    if (t.matches('.seg button')) {
+      const g = t.parentElement;
+      if (g.getAttribute('aria-label') === 'Area') st.area = t.textContent.trim();
+      else {
+        $$('button', g).forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
+        const inp = g.closest('.csearch')?.querySelector('input');
+        if (inp) { e.preventDefault(); inp.placeholder = t.textContent.trim() === 'MI' ? 'Cerca in MI: seriale, modello, reparto, cliente o sito' : 'Cerca in HCIS: hostname, IP, K-Number, seriale, cliente o sito'; inp.focus(); }
+        return;
+      }
+    }
+    if (t.dataset.rs) st.rs = t.dataset.rs;
+    if (t.dataset.ms) st.ms = t.dataset.ms;
+    if (t.dataset.preset) st.preset = t.dataset.preset;
+    if (t.dataset.page) { st.page = t.dataset.page; st.area = null; }
+    if (t.hasAttribute('data-theme-toggle')) { st.theme = html.dataset.theme === 'dark' ? 'light' : 'dark'; html.dataset.theme = st.theme; }
+    save(); render();
+  });
+  narrowMq.addEventListener('change', render);
+  window.addEventListener('resize', () => requestAnimationFrame(measure));
+  if (st.theme) html.dataset.theme = st.theme;
+  render();
+})();
+</script>
+</body>
+</html>

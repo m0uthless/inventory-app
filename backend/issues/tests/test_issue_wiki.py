@@ -8,7 +8,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from issues.models import Issue
 from wiki.models import WikiLink, WikiPage
@@ -39,8 +38,7 @@ def _user(*perms, superuser=False):
 
 
 def _issue(author):
-    status = CustomerStatus.objects.get_or_create(key=f"st_{uuid.uuid4().hex[:6]}", defaults={"label": "Active"})[0]
-    customer = Customer.objects.create(name="Cliente", status=status)
+    customer = Customer.objects.create(name="Cliente")
     return Issue.objects.create(title="Worklist vuota", customer=customer, created_by=author)
 
 

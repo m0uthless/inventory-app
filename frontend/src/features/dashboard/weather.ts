@@ -38,7 +38,7 @@ export function useMine(meId: number | undefined) {
       api.get<{ count: number }>('/issues/', { params: { assigned_to: meId, status: ['open', 'in_progress', 'waiting'], page_size: 1 }, paramsSerializer: { indexes: null } }).then((r) => r.data.count ?? 0).catch(() => 0),
       api.get<{ count?: number } | unknown[]>('/area-tasks/', { params: { assigned_to: meId, is_open: true, page_size: 1 } })
         .then((r) => (Array.isArray(r.data) ? r.data.length : r.data.count ?? 0)).catch(() => 0),
-      api.get<{ overdue: number }>('/maintenance-plans/todo-stats/').then((r) => r.data.overdue ?? 0).catch(() => 0),
+      api.get<{ overdue: number }>('/maintenance-plans/todo-stats/', { params: { target: 'all' } }).then((r) => r.data.overdue ?? 0).catch(() => 0),
     ]).then(([issues, tasks, overdue]) => { if (alive) setM({ issues, tasks, overdue }) })
     return () => { alive = false }
   }, [meId])

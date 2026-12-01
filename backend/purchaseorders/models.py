@@ -165,6 +165,13 @@ class PurchaseOrderEntry(TimeStampedModel):
         verbose_name="Seguito da",
     )
 
+    # Area del PO: visibilità e modifica come i piani di manutenzione
+    # (purchaseorders.visibility). Senza area = visibile a tutti.
+    area = models.ForeignKey(
+        "attendance.LeaveArea", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="purchase_orders", verbose_name="Area",
+    )
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL, related_name="+",
@@ -177,6 +184,7 @@ class PurchaseOrderEntry(TimeStampedModel):
     class Meta:
         verbose_name = "Purchase Order"
         verbose_name_plural = "Purchase Order"
+        permissions = [("view_all_areas", "Vede i PO di tutte le aree")]
         ordering = ["-offer_date", "-created_at"]
         indexes = [
             models.Index(fields=["kind"],        name="po_entry_kind_idx"),
@@ -242,3 +250,48 @@ class PurchaseOrderDocument(models.Model):
 
     def __str__(self):
         return f"{self.entry_id} — {self.kind} — {self.original_filename or self.file.name}"
+
+
+class PurchaseOrderReportRequestStatus(models.TextChoices):
+    OPEN = "open", "Aperta"
+    DONE = "done", "Fatta"
+    CANCELLED = "cancelled", "Annullata"
+
+
+class PurchaseOrderReportRequest(TimeStampedModel):
+    """Richiesta, dall'ufficio, del rapporto d'intervento di un PO al «Seguito da».
+
+    Al massimo una richiesta aperta per PO. Passa a `done` quando il tecnico firma il rapportino
+    dal telefono, a `cancelled` se l'ufficio la annulla o se il PO perde chi lo segue / va nel Cestino.
+    """
+
+    entry = models.ForeignKey(PurchaseOrderEntry, on_delete=models.CASCADE, related_name="report_requests")
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="po_report_requests",
+    )
+    status = models.CharField(
+        max_length=16, choices=PurchaseOrderReportRequestStatus.choices,
+        default=PurchaseOrderReportRequestStatus.OPEN,
+    )
+    done_at = models.DateTimeField(null=True, blank=True)
+    report = models.ForeignKey(
+        "maintenance.MaintenanceReport", null=True, blank=True, on_delete=models.SET_NULL, related_name="po_report_requests",
+    )
+
+    class Meta:
+        verbose_name = "Richiesta di rapporto d'intervento"
+        verbose_name_plural = "Richieste di rapporto d'intervento"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["entry"],
+                condition=models.Q(status="open"),
+                name="uq_po_open_report_request",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Richiesta rapportino PO {self.entry_id} ({self.status})"

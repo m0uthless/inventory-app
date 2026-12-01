@@ -8,7 +8,7 @@ Verificato quantitativamente: 31 caratteri in chiaro -> 125 cifrati (ok),
 """
 import pytest
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from inventory.models import Inventory
 
@@ -17,9 +17,6 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def inventory_lookups():
-    customer_status, _ = CustomerStatus.objects.get_or_create(
-        key="active_data001", defaults={"label": "Active", "is_active": True, "sort_order": 1},
-    )
     site_status, _ = SiteStatus.objects.get_or_create(
         key="active_data001", defaults={"label": "Active", "is_active": True, "sort_order": 1},
     )
@@ -29,7 +26,7 @@ def inventory_lookups():
     inventory_type, _ = InventoryType.objects.get_or_create(
         key="server_data001", defaults={"label": "Server", "is_active": True, "sort_order": 1},
     )
-    customer = Customer.objects.create(name="DATA001 Customer", status=customer_status)
+    customer = Customer.objects.create(name="DATA001 Customer")
     site = Site.objects.create(customer=customer, name="DATA001 Site", status=site_status)
     return {"customer": customer, "site": site, "status": inventory_status, "type": inventory_type}
 

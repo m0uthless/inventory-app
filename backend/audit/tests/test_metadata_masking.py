@@ -9,10 +9,9 @@ from rest_framework.test import APIRequestFactory
 pytestmark = pytest.mark.django_db
 
 
-def test_log_event_masks_sensitive_query_params_and_metadata(customer_status, superuser):
+def test_log_event_masks_sensitive_query_params_and_metadata(superuser):
     customer = Customer.objects.create(
         name="Acme",
-        status=customer_status,
         created_by=superuser,
         updated_by=superuser,
     )
@@ -46,10 +45,9 @@ def test_log_event_masks_sensitive_query_params_and_metadata(customer_status, su
     assert ev.metadata["reason"] == "manual check"
 
 
-def test_audit_detail_exposes_metadata_summary_masked(api_client, superuser, customer_status):
+def test_audit_detail_exposes_metadata_summary_masked(api_client, superuser):
     customer = Customer.objects.create(
         name="Beta",
-        status=customer_status,
         created_by=superuser,
         updated_by=superuser,
     )

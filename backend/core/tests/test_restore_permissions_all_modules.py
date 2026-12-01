@@ -16,7 +16,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, InventoryStatus, InventoryType
+from core.models import InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from maintenance.models import (
     MaintenanceEvent,
@@ -50,10 +50,6 @@ def _client(user) -> APIClient:
     return c
 
 
-def _cs():
-    return CustomerStatus.objects.get_or_create(
-        key="rp_active", defaults={"label": "Active"}
-    )[0]
 
 
 def _inventory_type():
@@ -73,7 +69,7 @@ def _make_tech(user) -> Tech:
 
 def _make_plan(user) -> MaintenancePlan:
     it = _inventory_type()
-    cust = Customer.objects.create(name=f"C_{uuid.uuid4().hex[:4]}", status=_cs())
+    cust = Customer.objects.create(name=f"C_{uuid.uuid4().hex[:4]}")
     plan = MaintenancePlan.objects.create(
         title="Piano",
         customer=cust,
@@ -92,7 +88,7 @@ def _make_event(user) -> MaintenanceEvent:
     it = _inventory_type()
     ss = SiteStatus.objects.get_or_create(key="rp_ss", defaults={"label": "Active"})[0]
     ist = InventoryStatus.objects.get_or_create(key="rp_ist", defaults={"label": "Active"})[0]
-    cust = Customer.objects.create(name=f"C_{uuid.uuid4().hex[:4]}", status=_cs())
+    cust = Customer.objects.create(name=f"C_{uuid.uuid4().hex[:4]}")
     site = Site.objects.create(customer=cust, name="HQ", status=ss)
     inv = _make_inventory(cust, site, ist, it)
     plan = MaintenancePlan.objects.create(
@@ -118,7 +114,7 @@ def _make_notification(user) -> MaintenanceNotification:
     it = _inventory_type()
     ss = SiteStatus.objects.get_or_create(key="rp_ss2", defaults={"label": "Active"})[0]
     ist = InventoryStatus.objects.get_or_create(key="rp_ist2", defaults={"label": "Active"})[0]
-    cust = Customer.objects.create(name=f"C_{uuid.uuid4().hex[:4]}", status=_cs())
+    cust = Customer.objects.create(name=f"C_{uuid.uuid4().hex[:4]}")
     site = Site.objects.create(customer=cust, name="HQ", status=ss)
     inv = _make_inventory(cust, site, ist, it)
     plan = MaintenancePlan.objects.create(

@@ -3,7 +3,7 @@ import datetime
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, When
 from django.utils import timezone
 from rest_framework import serializers, viewsets, status
 from rest_framework.decorators import action
@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from django_filters.rest_framework import DjangoFilterBackend
 from django.contrib.auth import get_user_model
 
+from core.app_settings import int_setting, label_for_reason, normalize_waiting_reason, reason_labels
 from attendance.models import LeaveArea
 from audit.utils import log_event, to_change_value_for_field
 from drive.access import filter_accessible_files, has_file_access
@@ -29,7 +30,7 @@ from portal.permissions import IsInternalOrPortalDedicatedApp
 logger = logging.getLogger(__name__)
 
 from core.models import (
-    AreaTask, AreaTaskComment, Announcement, ChangelogEntry, CustomerStatus, SiteStatus, InventoryStatus,
+    AreaTask, AreaTaskComment, Announcement, ChangelogEntry, SiteStatus, InventoryStatus,
     InventoryType, UserProfile, UserTask, DashboardWidget, UserDashboardLayout, StickyNote,
     DefaultDashboardLayout,
 )
@@ -99,12 +100,6 @@ class UserViewSet(viewsets.ReadOnlyModelViewSet):
         return qs
 
 
-class CustomerStatusLookupSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = CustomerStatus
-        fields = ["id", "key", "label", "sort_order", "is_active"]
-
-
 class SiteStatusLookupSerializer(serializers.ModelSerializer):
     class Meta:
         model = SiteStatus
@@ -141,14 +136,6 @@ class InventoryTypeViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return InventoryType.objects.filter(is_active=True, deleted_at__isnull=True).order_by("sort_order", "label")
-
-
-class CustomerStatusViewSet(viewsets.ReadOnlyModelViewSet):
-    serializer_class = CustomerStatusLookupSerializer
-    pagination_class = None
-
-    def get_queryset(self):
-        return CustomerStatus.objects.filter(is_active=True, deleted_at__isnull=True).order_by("sort_order", "label")
 
 
 class SiteStatusViewSet(viewsets.ReadOnlyModelViewSet):
@@ -368,7 +355,10 @@ class AreaTaskSerializer(serializers.ModelSerializer):
     converted_to_issue = serializers.PrimaryKeyRelatedField(read_only=True)
     converted_to_issue_title = serializers.SerializerMethodField()
     converted_to_issue_deleted = serializers.SerializerMethodField()
-    waiting_reason_label = serializers.CharField(source='get_waiting_reason_display', read_only=True)
+    waiting_reason_label = serializers.SerializerMethodField()
+
+    def get_waiting_reason_label(self, obj) -> str:
+        return label_for_reason(obj.waiting_reason, reason_labels(self.context))
 
     class Meta:
         model  = AreaTask
@@ -484,6 +474,8 @@ class AreaTaskSerializer(serializers.ModelSerializer):
         # «In attesa»: il motivo serve quando si mette in attesa (non blocca i task già in attesa
         # senza motivo, che restano modificabili); fuori dall'attesa si svuota.
         status_value = attrs.get('status', getattr(self.instance, 'status', AreaTask.STATUS_DA_FARE))
+        if 'waiting_reason' in attrs:
+            attrs['waiting_reason'] = normalize_waiting_reason(attrs['waiting_reason'], getattr(self.instance, 'waiting_reason', ''))
         if status_value == AreaTask.STATUS_IN_ATTESA:
             reason = attrs.get('waiting_reason', getattr(self.instance, 'waiting_reason', ''))
             entering = 'status' in attrs and getattr(self.instance, 'status', None) != AreaTask.STATUS_IN_ATTESA
@@ -539,6 +531,10 @@ class AreaTaskFilter(filters.FilterSet):
     unassigned  = filters.BooleanFilter(method='filter_unassigned')
     title_q     = filters.CharFilter(field_name='title', lookup_expr='icontains')
     assigned_q  = filters.CharFilter(method='filter_assigned_q')
+    # Riga di ricerca: data di creazione (giorno locale) e «ha commenti».
+    created_after  = filters.DateFilter(field_name='created_at', lookup_expr='date__gte')
+    created_before = filters.DateFilter(field_name='created_at', lookup_expr='date__lte')
+    has_comments   = filters.BooleanFilter(method='filter_has_comments')
 
     class Meta:
         model  = AreaTask
@@ -573,6 +569,12 @@ class AreaTaskFilter(filters.FilterSet):
             Q(assigned_to__first_name__icontains=v) | Q(assigned_to__last_name__icontains=v) | Q(assigned_to__username__icontains=v)
         )
 
+    def filter_has_comments(self, queryset, name, value):
+        if value is None:
+            return queryset
+        cond = Exists(AreaTaskComment.objects.filter(task=OuterRef('pk')))
+        return queryset.filter(cond) if value else queryset.exclude(cond)
+
 
 class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewSet):
     """
@@ -581,7 +583,7 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     (create/update/delete/restore): solo sui task della propria area
     (`request.user.profile.leave_area`); il superuser può sempre.
 
-    Nella lista i task completati da più di `AreaTask.HIDE_COMPLETED_AFTER_DAYS`
+    Nella lista i task completati da più di `area_tasks.hide_completed_days` (Impostazioni di Archie)
     giorni sono nascosti (restano in DB): `?include_hidden=1` li mostra.
     Vale solo per `action == 'list'`, così un task completato da tempo resta
     apribile per id e ripristinabile.
@@ -603,6 +605,9 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     ordering_fields    = [
         'created_at', 'updated_at', 'due_date', 'priority', 'status', 'title',
         'completed_at', 'deleted_at',
+        # Tutte le colonne della tabella ordinabili: id, priorità e stato nel loro ordine
+        # (non alfabetico), assegnatario e numero di commenti.
+        'id', 'priority_rank', 'status_rank', 'assigned_to__last_name', 'comments_count',
     ]
 
     def get_queryset(self):
@@ -611,6 +616,10 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
         ).prefetch_related('drive_files')
         if getattr(self, 'action', None) in ('list', 'retrieve'):
             qs = qs.annotate(comments_count=Count('comments'))
+        qs = qs.annotate(
+            priority_rank=Case(When(priority='critical', then=4), When(priority='high', then=3), When(priority='medium', then=2), default=1, output_field=IntegerField()),
+            status_rank=Case(When(status=AreaTask.STATUS_DA_FARE, then=1), When(status=AreaTask.STATUS_IN_CORSO, then=2), When(status=AreaTask.STATUS_IN_ATTESA, then=3), default=4, output_field=IntegerField()),
+        )
         if getattr(self, 'action', None) in ('list', 'retrieve', 'restore', 'bulk_restore'):
             qs = apply_soft_delete_filters(
                 qs, request=self.request, action_name=getattr(self, 'action', ''),
@@ -620,7 +629,7 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
         params = self.request.query_params
         in_trash = str(params.get('only_deleted', '')).strip().lower() in TRUTHY
         if getattr(self, 'action', None) == 'list' and params.get('include_hidden') != '1' and not in_trash:
-            hide_before = timezone.now() - timedelta(days=AreaTask.HIDE_COMPLETED_AFTER_DAYS)
+            hide_before = timezone.now() - timedelta(days=int_setting("area_tasks.hide_completed_days"))
             qs = qs.exclude(status=AreaTask.STATUS_COMPLETATO, completed_at__lt=hide_before)
         return qs
 
@@ -1026,14 +1035,14 @@ class AreaTaskViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     @action(detail=False, methods=['get'], url_path='stats')
     def stats(self, request):
         """Indicatori della pagina sull'area indicata (`?area=`, assente = tutte).
-        I completati contano solo se chiusi negli ultimi `HIDE_COMPLETED_AFTER_DAYS`
+        I completati contano solo se chiusi negli ultimi `area_tasks.hide_completed_days`
         giorni, come nella lista."""
         qs = AreaTask.objects.filter(deleted_at__isnull=True)
         area = request.query_params.get('area')
         if area and str(area).isdigit():
             qs = qs.filter(area_id=int(area))
         today = timezone.localdate()
-        recent = timezone.now() - timedelta(days=AreaTask.HIDE_COMPLETED_AFTER_DAYS)
+        recent = timezone.now() - timedelta(days=int_setting("area_tasks.hide_completed_days"))
         open_q = ~Q(status=AreaTask.STATUS_COMPLETATO)
         agg = qs.aggregate(
             open=Count('id', filter=open_q),

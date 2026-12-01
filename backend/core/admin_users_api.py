@@ -45,7 +45,8 @@ from rest_framework.views import APIView
 
 from audit.utils import log_event
 from core.emails import send_templated_email
-from core.models import UserProfile
+from core.asset_side import ASSET_SIDES
+from core.models import GroupProfile, UserProfile
 from core.permissions import HasManageUsersPermission
 from portal.permissions import IsInternalOrPortalDedicatedApp
 from core.permission_modules import (
@@ -112,6 +113,7 @@ class UserAdminProfileSerializer(serializers.ModelSerializer):
             "is_expense_secretary",
             "birth_date",
             "gender",
+            "default_asset_side",
         ]
 
     def get_avatar(self, obj):
@@ -135,6 +137,12 @@ class UserAdminSerializer(serializers.ModelSerializer):
     direct_permissions = serializers.SerializerMethodField()
     has_portal_access = serializers.BooleanField(read_only=True)
     portal_profile = serializers.SerializerMethodField()
+    # Tariffa €/km dei rimborsi (spec 2026-11-23): stessa riga di /api/expense-km-rates/.
+    km_rate = serializers.SerializerMethodField()
+
+    def get_km_rate(self, obj) -> str | None:
+        rate = getattr(obj, "expense_km_rate", None) if hasattr(obj, "expense_km_rate") else None
+        return f"{rate.rate_per_km:.3f}" if rate is not None and rate.deleted_at is None else None
 
     class Meta:
         model = User
@@ -155,6 +163,7 @@ class UserAdminSerializer(serializers.ModelSerializer):
             "has_portal_access",
             "portal_profile",
             "profile",
+            "km_rate",
         ]
         read_only_fields = ["username", "date_joined", "last_login"]
 
@@ -204,6 +213,8 @@ class UserAdminWriteSerializer(serializers.Serializer):
     profile = serializers.DictField(required=False)
     # {"level": "none"|"read"|"read_write"|"full", "customer_id": int|null}
     portal_access = serializers.DictField(required=False)
+    # Tariffa €/km dei rimborsi: 0–9,999 con al massimo 3 decimali.
+    km_rate = serializers.DecimalField(max_digits=4, decimal_places=3, min_value=0, required=False)
 
 
 class UserAdminCreateSerializer(serializers.Serializer):
@@ -219,6 +230,7 @@ class UserAdminCreateSerializer(serializers.Serializer):
     is_active = serializers.BooleanField(required=False, default=True)
     group_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
     module_permissions = serializers.DictField(required=False)
+    km_rate = serializers.DecimalField(max_digits=4, decimal_places=3, min_value=0, required=False)
     extra_permission_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
     profile = serializers.DictField(required=False)
     # {"level": "none"|"read"|"read_write"|"full", "customer_id": int|null}
@@ -260,7 +272,7 @@ class UserAdminViewSet(
     def get_queryset(self):
         return (
             User.objects.all()
-            .select_related("profile", "profile__leave_area", "portal_profile", "portal_profile__customer")
+            .select_related("profile", "profile__leave_area", "portal_profile", "portal_profile__customer", "expense_km_rate")
             .prefetch_related("groups", "user_permissions", "portal_profile__customers")
             .annotate(has_portal_access=Exists(_portal_profile_qs()))
             .order_by("username")
@@ -391,6 +403,12 @@ class UserAdminViewSet(
         if "profile" in data:
             profile, _ = UserProfile.objects.get_or_create(user=user)
             profile_data = data["profile"] or {}
+            # Lato predefinito di Site Repository e Manutenzione (spec 2026-11-23).
+            if "default_asset_side" in profile_data:
+                side = profile_data["default_asset_side"] or ""
+                if side not in ("", *ASSET_SIDES):
+                    raise serializers.ValidationError({"profile": {"default_asset_side": "Valore non valido."}})
+                profile.default_asset_side = side
             for field in (
                 "is_philips",
                 "is_functional_account",
@@ -450,6 +468,15 @@ class UserAdminViewSet(
 
             profile.save()
             changed_fields.append("profile")
+
+        if "km_rate" in data:
+            from expenses.models import TechnicianKmRate
+
+            TechnicianKmRate.objects.update_or_create(
+                user=user, defaults={"rate_per_km": data["km_rate"], "deleted_at": None, "updated_by": requester},
+                create_defaults={"rate_per_km": data["km_rate"], "created_by": requester, "updated_by": requester},
+            )
+            changed_fields.append("km_rate")
 
         return changed_fields
 
@@ -631,10 +658,15 @@ class UserAdminViewSet(
 class GroupAdminSerializer(serializers.ModelSerializer):
     permissions_state = serializers.SerializerMethodField()
     user_count = serializers.SerializerMethodField()
+    default_asset_side = serializers.SerializerMethodField()
 
     class Meta:
         model = Group
-        fields = ["id", "name", "user_count", "permissions_state"]
+        fields = ["id", "name", "user_count", "permissions_state", "default_asset_side"]
+
+    def get_default_asset_side(self, obj) -> str:
+        prof = getattr(obj, "profile", None) if hasattr(obj, "profile") else None
+        return prof.default_asset_side if prof else ""
 
     def get_permissions_state(self, obj):
         return serialize_permission_state(obj.permissions.all())
@@ -649,12 +681,16 @@ class GroupAdminWriteSerializer(serializers.Serializer):
     extra_permission_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
     # Membri del gruppo (elenco completo): chi manca esce, chi è nuovo entra.
     user_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+    # Lato predefinito dei membri (spec 2026-11-23): "" = nessuno.
+    default_asset_side = serializers.ChoiceField(choices=["", *ASSET_SIDES], required=False, allow_blank=True)
 
 
 class GroupAdminCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     module_permissions = serializers.DictField(required=False)
     extra_permission_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+    # Lato predefinito dei membri (spec 2026-11-23): "" = nessuno.
+    default_asset_side = serializers.ChoiceField(choices=["", *ASSET_SIDES], required=False, allow_blank=True)
 
     def validate_name(self, value: str) -> str:
         value = value.strip()
@@ -675,7 +711,7 @@ class GroupAdminViewSet(
 ):
     """Gestione gruppi: lista/dettaglio/modifica + creazione ed eliminazione."""
 
-    queryset = Group.objects.all().prefetch_related("permissions").order_by("name")
+    queryset = Group.objects.all().select_related("profile").prefetch_related("permissions").order_by("name")
     serializer_class = GroupAdminSerializer
     permission_classes = [IsAuthenticated, HasManageUsersPermission, IsInternalOrPortalDedicatedApp]
     pagination_class = None
@@ -705,6 +741,12 @@ class GroupAdminViewSet(
         if "user_ids" in data:
             self._apply_members(instance, set(data["user_ids"]), request.user)
             changed_fields.append("members")
+
+        if "default_asset_side" in data:
+            gp, _ = GroupProfile.objects.update_or_create(group=instance, defaults={"default_asset_side": data["default_asset_side"]})
+            # select_related ha già in cache il profilo vecchio: la risposta deve mostrare quello nuovo.
+            instance.profile = gp
+            changed_fields.append("default_asset_side")
 
         log_event(
             actor=request.user,
@@ -755,12 +797,16 @@ class GroupAdminViewSet(
         )
         if ids:
             group.permissions.set(ids)
+        created_fields = ["created", "permissions"]
+        if data.get("default_asset_side"):
+            GroupProfile.objects.create(group=group, default_asset_side=data["default_asset_side"])
+            created_fields.append("default_asset_side")
 
         log_event(
             actor=request.user,
             action="create",
             instance=group,
-            changes={"fields": ["created", "permissions"]},
+            changes={"fields": created_fields},
             request=request,
             subject=f"Gestione gruppi: creato {group.name}",
         )

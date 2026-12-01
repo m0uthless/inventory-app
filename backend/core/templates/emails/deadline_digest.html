@@ -1,6 +1,6 @@
 {% extends base_template %}
 {% block content %}
-<h1 class="h1" style="margin:0 0 6px;font-size:22px;line-height:28px;font-weight:650;letter-spacing:-0.3px;color:#15201e;">{{ totale }} scadenz{{ totale|pluralize:"a,e" }} nei prossimi 3 giorni</h1>
+<h1 class="h1" style="margin:0 0 6px;font-size:22px;line-height:28px;font-weight:650;letter-spacing:-0.3px;color:#15201e;">{{ totale }} scadenz{{ totale|pluralize:"a,e" }} {% if giorni == 1 %}di domani{% else %}nei prossimi {{ giorni|default:3 }} giorni{% endif %}</h1>
 <p style="margin:0;font-size:14px;line-height:22px;color:#5b6b67;">Issue assegnate a te e task della tua area.</p>
 <div style="height:12px;line-height:12px;font-size:0;">&nbsp;</div>
 {% for giorno in scadenze %}{% for it in giorno.items %}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;"><tr>{% if forloop.first %}{% include "emails/_day.html" with giorno=giorno.date %}{% else %}<td width="64" style="width:64px;"></td>{% endif %}

@@ -5,8 +5,11 @@ import {
   Button,
   IconButton,
   Stack,
+  Tooltip,
   Typography,
+  useMediaQuery,
 } from '@mui/material'
+import type { Theme } from '@mui/material/styles'
 
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
@@ -15,6 +18,8 @@ import RestoreFromTrashIcon from '@mui/icons-material/RestoreFromTrash'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
 import UndoIcon from '@mui/icons-material/Undo'
+import PictureAsPdfOutlinedIcon from '@mui/icons-material/PictureAsPdfOutlined'
+import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 
@@ -37,10 +42,12 @@ import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import PurchaseOrderTransitionDialog, {
   type TransitionExtraFields,
 } from '../features/purchaseorders/PurchaseOrderTransitionDialog'
-import PurchaseOrderKpis, { usePoYearStats } from '../features/purchaseorders/PurchaseOrderKpis'
+import { PoYearWidget, eurK, usePoYearStats } from '../features/purchaseorders/PurchaseOrderKpis'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
 import { useAuth } from '../auth/AuthProvider'
+import MtAreaSwitch from '../features/maintenance/MtAreaSwitch'
+import { defaultMtArea, makeAreaChoice, mtAreaParams, type MtAreaChoice } from '../features/maintenance/areaChoice'
 import { Can } from '../auth/Can'
 import {
   emptySelectionModel,
@@ -112,20 +119,22 @@ const KIND_FILTER_OPTIONS: { value: KindFilterValue; label: string }[] = [
 // i colori seguono il tema attivo.
 const MONTHS = ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno', 'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre']
 
+const poAreaStore = makeAreaChoice('po_area_choice')
+
 function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrderRow>[] {
   const custLabel = (row: PurchaseOrderRow) => row.customer_name || row.customer_code || row.customer_placeholder || ''
   return [
     {
       field: 'offer_date',
       headerName: 'Data offerta',
-      width: 120,
+      width: 104,
       renderCell: (p) => <Typography component="span" sx={{ fontSize: 13, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{formatItDate(p.row.offer_date)}</Typography>,
     },
     {
       field: 'client_name',
       headerName: 'Committente · cliente',
       flex: 1,
-      minWidth: 200,
+      minWidth: 130,
       renderCell: (p) => {
         const c = committenteColor(p.row.client_name, statusTokens.clientChipPalette)
         const cust = custLabel(p.row)
@@ -136,13 +145,13 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
       field: 'description',
       headerName: 'Descrizione',
       flex: 1.4,
-      minWidth: 220,
+      minWidth: 130,
       renderCell: (p) => <Typography component="span" sx={{ fontSize: 13, fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.row.description}</Typography>,
     },
     {
       field: 'kind',
       headerName: 'Tipo',
-      width: 92,
+      width: 80,
       renderCell: (p) => (
         <Box component="span" sx={{
           display: 'inline-flex', alignItems: 'center', height: 20, px: 0.875, borderRadius: '5px', fontSize: 11, fontWeight: 600, border: '1px solid',
@@ -153,13 +162,13 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     {
       field: 'status',
       headerName: 'Stato',
-      width: 136,
+      width: 124,
       renderCell: (p) => <PoStatusBadge status={p.value as PurchaseOrderStatus} />,
     },
     {
       field: 'purchase_order',
       headerName: 'PO · fattura',
-      width: 150,
+      width: 128,
       renderCell: (p) => (
         <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
           <Box sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: p.row.purchase_order ? 'text.primary' : 'text.disabled' }}>{p.row.purchase_order || 'PO —'}</Box>
@@ -171,7 +180,7 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     {
       field: 'amount',
       headerName: 'Importo',
-      width: 128,
+      width: 112,
       align: 'right',
       headerAlign: 'right',
       renderCell: (p) => (
@@ -183,15 +192,51 @@ function buildColumns(statusTokens: DomainStatusTokens): GridColDef<PurchaseOrde
     },
     {
       field: 'followed_by_name',
-      headerName: 'Seguito da',
-      width: 150,
-      sortable: false,
-      renderCell: (p) => <Box component="span" sx={{ color: p.value ? 'text.primary' : 'text.disabled' }}>{(p.value as string) || '—'}</Box>,
+      headerName: 'Seguito da · area',
+      width: 144,
+      renderCell: (p) => (
+        <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
+          <Box sx={{ color: p.value ? 'text.primary' : 'text.disabled', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(p.value as string) || '—'}</Box>
+          {p.row.area_label
+            ? <Box component="span" sx={{ display: 'inline-block', mt: 0.25, lineHeight: 1.6, px: 0.75, borderRadius: '6px', fontSize: 11, fontWeight: 550, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'top' }}>{p.row.area_label}</Box>
+            : null}
+        </Box>
+      ),
+    },
+    {
+      field: 'report_status',
+      headerName: 'Rapportino',
+      width: 96,
+      align: 'center',
+      headerAlign: 'center',
+      renderCell: (p) => {
+        const r = p.row as PurchaseOrderRow
+        if (r.report_status === 'signed' && r.signed_report) {
+          const sr = r.signed_report
+          return (
+            <Tooltip title={`Firmato · ${sr.company_label} n. ${sr.number} — apri il PDF`}>
+              <IconButton size="small" aria-label={`Rapportino firmato n. ${sr.number}: apri il PDF`} sx={{ color: 'success.main' }}
+                onClick={(e) => { e.stopPropagation(); if (sr.pdf_url) window.open(sr.pdf_url, '_blank', 'noopener') }}>
+                <PictureAsPdfOutlinedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )
+        }
+        if (r.report_status === 'requested') {
+          const who = r.report_request?.assigned_to_name
+          return (
+            <Tooltip title={`Richiesto${who ? ` · ${who}` : ''}`}>
+              <HourglassEmptyIcon fontSize="small" aria-label={`Rapportino richiesto${who ? ` a ${who}` : ''}`} sx={{ color: 'warning.main' }} />
+            </Tooltip>
+          )
+        }
+        return null
+      },
     },
     {
       field: 'costs_incurred',
       headerName: 'Costi',
-      width: 100,
+      width: 92,
       align: 'right',
       headerAlign: 'right',
       renderCell: (p) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums', color: p.row.costs_incurred ? 'text.primary' : 'text.disabled' }}>{p.row.costs_incurred ? formatEuro(p.row.costs_incurred) : '—'}</Box>,
@@ -226,6 +271,17 @@ export default function PurchaseOrders() {
   const { me, hasPerm } = useAuth()
   const canChange = hasPerm(PERMS.purchaseorders.entry.change)
   const canDelete = hasPerm(PERMS.purchaseorders.entry.delete)
+  const myArea = me?.profile?.leave_area ?? null
+  const canSeeAllAreas = Boolean(me?.is_superuser) || hasPerm('purchaseorders.view_all_areas')
+  const [areaChoice, setAreaChoiceState] = React.useState<MtAreaChoice>(() => poAreaStore.read() ?? defaultMtArea(myArea))
+  const setAreaChoice = (c: MtAreaChoice) => { setAreaChoiceState(c); poAreaStore.save(c); grid.onPaginationModelChange({ ...grid.paginationModel, page: 0 }) }
+  const [areas, setAreas] = React.useState<{ id: number; label: string }[]>([])
+  React.useEffect(() => {
+    let alive = true
+    api.get<{ results: { id: number; label: string }[] } | { id: number; label: string }[]>('/leave-areas/', { params: { page_size: 100 } })
+      .then((r) => { if (alive) setAreas(Array.isArray(r.data) ? r.data : r.data.results ?? []) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
   const toast = useToast()
   const navigate = useNavigate()
   const loc = useLocation()
@@ -240,6 +296,8 @@ export default function PurchaseOrders() {
       'status',
       'amount',
       'is_invoiced',
+      'followed_by_name',
+      'report_status',
       'costs_incurred',
       'customer_name',
       'created_at',
@@ -265,7 +323,7 @@ export default function PurchaseOrders() {
   const setPoView = (v: string) => setPoViewRaw(v === 'all' ? '' : v, { patch: { page: 1 }, keepOpen: false })
 
   // Ricerca per colonna (riga sotto le intestazioni, aperta dalla lente).
-  const EMPTY_COLQ = { month: '', client: '', description: '', kind: '', status: '', ref: '' }
+  const EMPTY_COLQ = { month: '', client: '', description: '', kind: '', status: '', ref: '', report: '' }
   const [colSearchOpen, setColSearchOpen] = React.useState(false)
   const [colQ, setColQ] = React.useState(EMPTY_COLQ)
   const colQActive = Object.values(colQ).some(Boolean)
@@ -319,6 +377,9 @@ export default function PurchaseOrders() {
         orderingMap: {
           is_invoiced: 'invoice_number',
           customer_name: 'customer__display_name',
+          followed_by_name: 'followed_by__first_name',
+          // Rapportino: nessuno, richiesto, firmato.
+          report_status: 'report_rank',
         },
         page0: grid.paginationModel.page,
         pageSize: grid.paginationModel.pageSize,
@@ -326,6 +387,7 @@ export default function PurchaseOrders() {
         onlyDeleted: grid.onlyDeleted,
         extra: {
           year: effectiveYear,
+          ...mtAreaParams(areaChoice),
           ...(kindFilter !== 'all' ? { kind: kindFilter } : {}),
           ...(VIEW_STATUS[poView] ? { status: VIEW_STATUS[poView] } : {}),
           ...(colQ.month ? { month: colQ.month } : {}),
@@ -334,6 +396,7 @@ export default function PurchaseOrders() {
           ...(colQ.kind ? { kind: colQ.kind } : {}),
           ...(colQ.status ? { status: colQ.status } : {}),
           ...(colQ.ref ? { ref_q: colQ.ref } : {}),
+          ...(colQ.report ? { report: colQ.report } : {}),
         },
       }),
     [
@@ -347,6 +410,7 @@ export default function PurchaseOrders() {
       kindFilter,
       poView,
       colQ,
+      areaChoice,
     ],
   )
 
@@ -367,9 +431,9 @@ export default function PurchaseOrders() {
     return () => { alive = false }
   }, [listParams, rows])
 
-  // KPI (indipendenti da paginazione/ordinamento, filtrati solo per anno)
+  // KPI (indipendenti da paginazione/ordinamento, filtrati per anno, tipo e area)
   const [summary, setSummary] = React.useState<PurchaseOrderSummary | null>(null)
-  const [summaryLoading, setSummaryLoading] = React.useState(false)
+  const [, setSummaryLoading] = React.useState(false)
 
   const loadSummary = React.useCallback(async () => {
     setSummaryLoading(true)
@@ -378,6 +442,7 @@ export default function PurchaseOrders() {
         params: {
           year: effectiveYear,
           ...(kindFilter !== 'all' ? { kind: kindFilter } : {}),
+          ...mtAreaParams(areaChoice),
         },
       })
       setSummary(res.data)
@@ -386,7 +451,7 @@ export default function PurchaseOrders() {
     } finally {
       setSummaryLoading(false)
     }
-  }, [effectiveYear, kindFilter, toast])
+  }, [effectiveYear, kindFilter, areaChoice, toast])
 
   React.useEffect(() => {
     loadSummary()
@@ -624,9 +689,13 @@ export default function PurchaseOrders() {
     canChange,
   ])
 
+  // Sotto i 1440 px Tipo e Costi escono dall'elenco (restano nella finestra del PO e nei
+  // totali in fondo): così la tabella non scorre in orizzontale.
+  const narrow = useMediaQuery('(max-width:1439.95px)')
   const columns = React.useMemo<GridColDef<PurchaseOrderRow>[]>(() => {
-    return buildColumns(statusTokens)
-  }, [statusTokens])
+    const all = buildColumns(statusTokens)
+    return narrow ? all.filter((c) => c.field !== 'kind' && c.field !== 'costs_incurred') : all
+  }, [statusTokens, narrow])
 
   const renderPurchaseOrderCard = React.useMemo(
     () => makeRenderPurchaseOrderCard(statusTokens),
@@ -790,7 +859,16 @@ export default function PurchaseOrders() {
       .catch(() => { if (alive) setPoEvents(null) })
     return () => { alive = false }
   }, [detail, canAudit])
-  const yearStats = usePoYearStats(effectiveYear, kindFilter === 'all' ? null : kindFilter, rows)
+  const yearStats = usePoYearStats(effectiveYear, kindFilter === 'all' ? null : kindFilter, rows, areaChoice)
+  const prevYearStats = usePoYearStats(effectiveYear - 1, kindFilter === 'all' ? null : kindFilter, rows, areaChoice)
+  const mdUp = useMediaQuery((t: Theme) => t.breakpoints.up('md'))
+  // Quota in euro dell'anno di ogni stato (barretta sotto il numero della vista).
+  const poShare = (k: 'inserito' | 'inviato' | 'ricevuto' | 'fatturato') => {
+    if (!yearStats) return undefined
+    const b = yearStats.byStatus
+    const tot = b.inserito.amount + b.inviato.amount + b.ricevuto.amount + b.fatturato.amount
+    return tot ? b[k].amount / tot : 0
+  }
   const openColumnsRef = React.useRef<((el: HTMLElement) => void) | null>(null)
   const { exporting, exportCsv } = useExportCsv()
   const exportVisible = () => {
@@ -879,9 +957,9 @@ export default function PurchaseOrders() {
     setDlgMode('create')
     setDlgId(null)
     setDlgErrors({})
-    setForm(emptyForm())
+    setForm(emptyForm(myArea))
     setDlgOpen(true)
-  }, [])
+  }, [myArea])
 
   React.useEffect(() => {
     const st = (loc.state as OpenCreateState | null | undefined) ?? null
@@ -916,6 +994,7 @@ export default function PurchaseOrders() {
       amount: detail.amount ?? '',
       costs_incurred: detail.costs_incurred ?? '',
       notes: detail.notes ?? '',
+      area: detail.area ?? '',
     })
 
     setDlgOpen(true)
@@ -960,6 +1039,7 @@ export default function PurchaseOrders() {
       amount: form.amount_mode === 'fisso' ? Number(form.amount) : 0,
       costs_incurred: form.costs_incurred === '' ? null : Number(form.costs_incurred),
       notes: form.notes.trim(),
+      area: form.area === '' ? null : Number(form.area),
     }
 
     setDlgSaving(true)
@@ -999,7 +1079,9 @@ export default function PurchaseOrders() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Purchase Order"
-        inline={
+        tab={<MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} />}
+        // Su desktop l'anno si sceglie dal widget a destra delle viste; qui resta solo sul telefono.
+        inline={mdUp ? undefined :
           <Box role="group" aria-label="Anno" sx={{ display: 'inline-flex', alignItems: 'center', height: 30, border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'background.paper', px: '2px' }}>
             <IconButton size="small" aria-label="Anno precedente" onClick={() => setYear(effectiveYear - 1, { patch: { page: 1 }, keepOpen: false })} sx={{ width: 26, height: 26 }}>
               <ChevronLeftIcon fontSize="small" />
@@ -1010,24 +1092,32 @@ export default function PurchaseOrders() {
             </IconButton>
           </Box>
         }
-        actions={
+        primary={
           <Can perm={PERMS.purchaseorders.entry.add}>
             <Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo PO</Button>
           </Can>
         }
       />
-      <PurchaseOrderKpis year={effectiveYear} summary={summary} stats={yearStats} loading={summaryLoading} view={poView} onView={setPoView} />
+
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={poView}
           onChange={setPoView}
+          numbers
+          flow
+          asideKeep
+          aside={<PoYearWidget year={effectiveYear} onYear={(y) => setYear(y, { patch: { page: 1 }, keepOpen: false })} summary={summary} stats={yearStats} prevStats={prevYearStats}
+            kind={kindFilter === 'all' ? null : kindFilter} areaChoice={areaChoice} />}
           tabs={[
-            { key: 'all', label: 'Tutti', count: yearStats ? yearStats.byStatus.inserito.n + yearStats.byStatus.inviato.n + yearStats.byStatus.ricevuto.n + yearStats.byStatus.fatturato.n : null },
-            { key: 'send', label: 'Da inviare', count: yearStats?.byStatus.inserito.n ?? summary?.to_send },
-            { key: 'wait', label: 'In attesa del PO', count: yearStats?.byStatus.inviato.n },
-            { key: 'inv', label: 'Da fatturare', count: yearStats?.byStatus.ricevuto.n },
-            { key: 'done', label: 'Fatturati', count: yearStats?.byStatus.fatturato.n },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: yearStats ? yearStats.byStatus.inserito.n + yearStats.byStatus.inviato.n + yearStats.byStatus.ricevuto.n + yearStats.byStatus.fatturato.n : null, ctx: summary ? <><b>{eurK(Number(summary.total_amount))}</b></> : null },
+            // Proposta E dell'anteprima pov-base: i quattro passi del flusso, con tacche, frecce, quota in euro dell'anno, filigrana e tinta.
+            { key: 'send', label: 'Da inviare', state: 'neutral', step: 0, icon: 'pencil', share: poShare('inserito'), count: yearStats?.byStatus.inserito.n ?? summary?.to_send, ctx: yearStats ? eurK(yearStats.byStatus.inserito.amount) : null },
+            { key: 'wait', label: 'In attesa del PO', state: 'info', step: 1, icon: 'send', share: poShare('inviato'), count: yearStats?.byStatus.inviato.n,
+              nudge: (yearStats?.oldestSentDays ?? 0) >= 21 ? { label: 'sollecita', tone: 'warning' } : undefined,
+              ctx: yearStats ? (yearStats.oldestSentDays != null ? <>da <b>{yearStats.oldestSentDays}</b> gg</> : eurK(yearStats.byStatus.inviato.amount)) : null },
+            { key: 'inv', label: 'Da fatturare', state: 'warning', step: 2, icon: 'hourglass', share: poShare('ricevuto'), count: yearStats?.byStatus.ricevuto.n, ctx: yearStats ? eurK(yearStats.byStatus.ricevuto.amount) : null },
+            { key: 'done', label: 'Fatturati', state: 'success', step: 3, icon: 'checkCircle', share: poShare('fatturato'), count: yearStats?.byStatus.fatturato.n, ctx: yearStats ? eurK(yearStats.byStatus.fatturato.amount) : null },
           ]}
         />
         <EntityListCard
@@ -1073,7 +1163,6 @@ export default function PurchaseOrders() {
             onRowOpen: openDrawer,
             onRowContextMenu: handleRowContextMenu,
             getRowClassName: (row) => (selectedId === row.id ? 'Mui-selected' : undefined),
-            rowHeight: 50,
             columnSearch: {
               open: colSearchOpen,
               fields: {
@@ -1083,6 +1172,7 @@ export default function PurchaseOrders() {
                 kind: { value: colQ.kind, onChange: setCol('kind'), options: [{ value: 'ordinario', label: KIND_LABEL.ordinario }, { value: 'extra', label: KIND_LABEL.extra }] },
                 status: { value: colQ.status, onChange: setCol('status'), options: STATUS_ORDER.map((k) => ({ value: k, label: STATUS_LABEL[k] })) },
                 purchase_order: { value: colQ.ref, onChange: setCol('ref'), placeholder: 'PO o fattura' },
+                report_status: { value: colQ.report, onChange: setCol('report'), allLabel: 'Tutti', options: [{ value: 'signed', label: 'Firmato' }, { value: 'requested', label: 'Richiesto' }, { value: 'none', label: 'Senza rapportino' }] },
               },
             },
             sx: { ...headerFilterGridSx, cursor: 'pointer' },
@@ -1117,6 +1207,9 @@ export default function PurchaseOrders() {
           events={poEvents}
           users={poUsers}
           meId={me?.id ?? null}
+          areas={areas}
+          myArea={myArea}
+          isSuperuser={Boolean(me?.is_superuser)}
           onOpenCustomer={() => { if (detail?.customer) navigate(`/customers${buildQuery({ open: detail.customer })}`) }}
           position={drawerIndex >= 0 ? `${drawerIndex + 1} di ${rows.length}` : undefined}
           onPrev={drawerIndex > 0 ? () => openDrawer(rows[drawerIndex - 1].id, true) : undefined}
@@ -1136,6 +1229,7 @@ export default function PurchaseOrders() {
           deletingDocId={deletingDocId}
           onUploadDocument={uploadDocument}
           onDeleteDocument={deleteDocument}
+          onReportChanged={() => { if (detail) { void loadDetail(detail.id, undefined, true); reloadList() } }}
         />
       ) : null}
 
@@ -1184,6 +1278,7 @@ export default function PurchaseOrders() {
         saving={dlgSaving}
         errors={dlgErrors}
         customers={customers}
+        areas={areas}
         form={form}
         isEditable={dlgMode === 'create' ? true : (detail?.is_editable ?? true)}
         onClose={() => setDlgOpen(false)}

@@ -227,7 +227,7 @@ else:
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Inventory App API",
-    "VERSION": "1.2.0",
+    "VERSION": "1.2.1",
 }
 
 REST_FRAMEWORK = {

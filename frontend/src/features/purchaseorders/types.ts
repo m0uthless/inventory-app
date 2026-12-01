@@ -76,6 +76,24 @@ export type PurchaseOrderDocument = {
   uploaded_by_username?: string | null
 }
 
+export type PoSignedReport = {
+  id: number
+  company: string
+  company_label: string
+  number: number
+  signed_at: string
+  customer_signer_name: string
+  pdf_url: string | null
+}
+
+export type PoReportRequest = {
+  id: number
+  assigned_to: number
+  assigned_to_name: string | null
+  requested_by_name: string | null
+  requested_at: string
+}
+
 export type PurchaseOrderRow = {
   id: number
 
@@ -119,6 +137,16 @@ export type PurchaseOrderRow = {
   followed_by?: number | null
   followed_by_name?: string | null
 
+  /** Area del PO (null = senza area). */
+  area?: number | null
+  area_label?: string | null
+
+  /** Rapportino (sola lettura): firmato attivo, richiesta aperta, uno nel Cestino da ripristinare. */
+  report_status?: 'signed' | 'requested' | null
+  signed_report?: PoSignedReport | null
+  report_request?: PoReportRequest | null
+  has_trashed_report?: boolean
+
   created_by?: number | null
   created_by_username?: string | null
   created_at?: string
@@ -143,9 +171,16 @@ export type PurchaseOrderForm = {
   amount: string
   costs_incurred: string
   notes: string
+  /** Area (''= senza area). */
+  area: number | ''
 }
 
-export function emptyForm(): PurchaseOrderForm {
+/** Come `can_edit_po` del server: un PO con un'area lo modificano solo i membri di quell'area (o il superuser). */
+export function canEditPoArea(area: number | null | undefined, myArea: number | null | undefined, isSuperuser?: boolean): boolean {
+  return area == null || Boolean(isSuperuser) || (myArea != null && myArea === area)
+}
+
+export function emptyForm(myArea: number | null = null): PurchaseOrderForm {
   return {
     offer_date: todayISO(),
     description: '',
@@ -161,6 +196,7 @@ export function emptyForm(): PurchaseOrderForm {
     amount: '',
     costs_incurred: '',
     notes: '',
+    area: myArea ?? '',
   }
 }
 

@@ -39,10 +39,10 @@ const actorShort = (a: AuditActor) => [a.first_name, a.last_name].filter(Boolean
 
 const columns: GridColDef<AuditEvent>[] = [
   { field: 'created_at', headerName: 'Data', width: 112, renderCell: (p) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{dateCell(p.row.created_at)}</Box> },
-  { field: 'time', headerName: 'Ora', width: 64, sortable: false, renderCell: (p) => <Box component="span" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{timeCell(p.row.created_at)}</Box> },
-  { field: 'actor', headerName: 'Utente', width: 190, sortable: false, renderCell: (p) => <ActorCell ev={p.row} /> },
+  { field: 'time', headerName: 'Ora', width: 64, renderCell: (p) => <Box component="span" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{timeCell(p.row.created_at)}</Box> },
+  { field: 'actor', headerName: 'Utente', width: 190, renderCell: (p) => <ActorCell ev={p.row} /> },
   { field: 'action', headerName: 'Azione', width: 138, renderCell: (p) => <AuditActionBadge action={p.row.action} /> },
-  { field: 'object', headerName: 'Oggetto', flex: 1, minWidth: 240, sortable: false, renderCell: (p) => <ObjectCell ev={p.row} /> },
+  { field: 'object', headerName: 'Oggetto', flex: 1, minWidth: 240, renderCell: (p) => <ObjectCell ev={p.row} /> },
   { field: 'changes', headerName: 'Cosa è cambiato', flex: 0.8, minWidth: 200, sortable: false, renderCell: (p) => <ChangeSummary ev={p.row} /> },
 ]
 
@@ -64,7 +64,7 @@ export default function Audit() {
   const toast = useToast()
   const navigate = useNavigate()
   const { me } = useAuth()
-  const grid = useServerGrid({ defaultOrdering: '-created_at', allowedOrderingFields: ['created_at', 'action'], defaultPageSize: 25 })
+  const grid = useServerGrid({ defaultOrdering: '-created_at', allowedOrderingFields: ['created_at', 'action', 'time', 'actor', 'object'], defaultPageSize: 25 })
   const opts = React.useMemo(() => ({ patch: { page: 1 }, keepOpen: true }), [])
 
   const [vista, setVista] = useUrlStringParam('vista')
@@ -104,7 +104,7 @@ export default function Audit() {
     }
   }, [period, actor, sistema, action, appLabel, model, objectId])
   const listParams = React.useMemo(() => buildDrfListParams({
-    search: grid.search, ordering: grid.ordering, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
+    search: grid.search, ordering: grid.ordering, orderingMap: { time: 'created_at', actor: 'actor__username', object: 'object_repr' }, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
     extra: { ...VIEWS.find((v) => v.key === view)!.params, ...scopeParams },
   }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, view, scopeParams])
   const { rows, rowCount, loading } = useDrfList<AuditEvent>('/audit-events/', listParams, (e: unknown) => toast.error(apiErrorToMessage(e)))
@@ -249,7 +249,6 @@ export default function Audit() {
             columns,
             loading,
             rowCount,
-            rowHeight: 52,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,

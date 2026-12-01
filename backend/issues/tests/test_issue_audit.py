@@ -15,7 +15,6 @@ from rest_framework.test import APIClient
 
 from audit.models import AuditEvent
 from audit.utils import to_change_value_for_field
-from core.models import CustomerStatus
 from crm.models import Customer
 from issues.models import Issue
 from core.testing import make_issue_assignee
@@ -34,10 +33,7 @@ def _user(*, superuser=False):
 
 
 def _issue(author, assigned_to=None):
-    status = CustomerStatus.objects.get_or_create(
-        key=f"active_issue_audit_{uuid.uuid4().hex[:6]}", defaults={"label": "Active"}
-    )[0]
-    customer = Customer.objects.create(name="Cliente Test", status=status)
+    customer = Customer.objects.create(name="Cliente Test")
     return Issue.objects.create(title="Issue", customer=customer, created_by=author, assigned_to=assigned_to)
 
 

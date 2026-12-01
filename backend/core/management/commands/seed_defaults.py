@@ -1,5 +1,5 @@
 from django.core.management.base import BaseCommand
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType, AppSetting
+from core.models import SiteStatus, InventoryStatus, InventoryType, AppSetting
 from custom_fields.models import CustomFieldDefinition
 from attendance.models import LeaveArea
 from issues.models import IssueCategory
@@ -10,17 +10,6 @@ class Command(BaseCommand):
     help = "Seed default statuses, inventory types, and app settings."
 
     def handle(self, *args, **options):
-        customer_statuses = [
-            ("biotron", "Biotron", 10),
-            ("philips", "Philips", 20),
-            ("mi", "Medial Imaging", 30),
-            ("dismissed", "Dismesso", 40),
-        ]
-        for key, label, sort_order in customer_statuses:
-            CustomerStatus.objects.update_or_create(
-                key=key, defaults={"label": label, "sort_order": sort_order, "is_active": True, "deleted_at": None}
-            )
-
         site_statuses = [
             ("active", "Attivo", 10),
             ("temporarily_closed", "Chiuso temporaneamente", 20),

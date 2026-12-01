@@ -42,9 +42,12 @@ import { MaintenanceBar } from '../modules/MaintenanceBar'
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import ToggleOnOutlinedIcon from '@mui/icons-material/ToggleOnOutlined'
 import { AppSidebar } from './AppSidebar'
-import { PageHeaderProvider, usePageHeaderState } from './PageHeaderContext'
+import { PageHeaderProvider, usePageHeaderState, usePageSlots } from './PageHeaderContext'
+import { createPortal } from 'react-dom'
+import { PageTabTitle, useHeaderSlots } from '../ui/campo/PageHead'
 import { UndoToastProvider } from '../ui/campo'
 import { DrawerAppearanceProvider } from '@shared/ui/DrawerShell'
+import { userInitials } from '@shared/utils/initials'
 
 const ProfileDrawer = React.lazy(() =>
   import('../pages/Profile').then((m) => ({ default: m.ProfileDrawer })),
@@ -115,11 +118,40 @@ function DashboardEditToggleMenuItem({ isDashboardRoute, onClose }: { isDashboar
 /** Titolo della pagina per le pagine che non hanno ancora una testata propria. */
 function ShellPageTitle({ pathname }: { pathname: string }) {
   const { hidden } = usePageHeaderState()
+  const { tab } = useHeaderSlots()
   const title = getPageTitle(pathname)
   if (hidden || !title || pathname === '/') return null
+  if (tab) return createPortal(<PageTabTitle title={title} />, tab)
   return (
     <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{title}</Typography>
   )
+}
+
+/**
+ * Linguetta del foglio nella barra in alto (anteprima th-base, proposta D):
+ * il foglio sale e avvolge il titolo della pagina, la curva lo raccorda alla
+ * cornice. Vuota (e nascosta) finché una pagina non ci porta il titolo.
+ */
+function PageTabSlot() {
+  const { setTab } = usePageSlots()
+  return (
+    <Box ref={setTab} className="page-tab" sx={{
+      display: { xs: 'none', md: 'flex' }, '&:empty': { display: 'none' },
+      alignItems: 'center', gap: 1.5, position: 'absolute', left: 0, bottom: '-1px', zIndex: 2,
+      height: 44, pl: 3, pr: 2, maxWidth: 'calc(50% - min(260px, 21vw) - 20px)',
+      bgcolor: 'background.default', border: '1px solid', borderColor: 'divider', borderBottom: 0, borderRadius: '14px 14px 0 0',
+      '&::after': {
+        content: '""', position: 'absolute', right: -14, bottom: 0, width: 14, height: 14, pointerEvents: 'none',
+        background: (t) => `radial-gradient(circle at 100% 0, transparent 13px, ${t.palette.divider} 13px, ${t.palette.divider} 14px, ${t.palette.background.default} 14.5px)`,
+      },
+    }} />
+  )
+}
+
+/** Azione principale della pagina, accanto alla campana (solo desktop). */
+function PageActionSlot() {
+  const { setAction } = usePageSlots()
+  return <Box ref={setAction} className="page-action" sx={{ display: { xs: 'none', md: 'flex' }, '&:empty': { display: 'none' }, alignItems: 'center', gap: 1, mr: 1 }} />
 }
 
 export function AppLayout() {
@@ -179,10 +211,7 @@ export function AppLayout() {
   const [profileOpen, setProfileOpen] = React.useState(false)
   const [changelogOpen, setChangelogOpen] = React.useState(false)
 
-  const initials = React.useMemo(() => {
-    const base = (me?.first_name?.[0] || '') + (me?.last_name?.[0] || '') || me?.username?.[0] || 'U'
-    return base.toUpperCase()
-  }, [me])
+  const initials = React.useMemo(() => userInitials(me, 'U'), [me])
   const displayName = React.useMemo(() => {
     const name = [me?.first_name, me?.last_name].filter(Boolean).join(' ').trim()
     return name || me?.username || 'Utente'
@@ -288,7 +317,14 @@ export function AppLayout() {
       </Drawer>
 
       {/* Area principale: topbar sulla cornice + foglio di lavoro */}
-      <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', height: '100%' }}>
+      <Box sx={{
+        flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', height: '100%',
+        // Con la linguetta il foglio perde l'angolo arrotondato e il contenuto sale un poco.
+        '&:has(.page-tab:not(:empty)) .app-sheet': { borderTopLeftRadius: { md: 0 } },
+        '&:has(.page-tab:not(:empty)) .app-content': { pt: { md: 1.75 } },
+        // Con l'azione principale nella barra il nome dell'utente lascia spazio: resta l'avatar.
+        '&:has(.page-action:not(:empty)) .user-name': { display: 'none' },
+      }}>
         <Box component="header" sx={{
           height: 52, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1,
           px: { xs: 1.5, md: 1 }, pr: { md: 2 }, position: 'relative',
@@ -296,12 +332,14 @@ export function AppLayout() {
           <IconButton onClick={() => setMobileOpen(true)} sx={{ display: { md: 'none' } }} aria-label="Apri il menu">
             <MenuIcon />
           </IconButton>
+          <PageTabSlot />
 
           <Box sx={{ position: { sm: 'absolute' }, left: { sm: '50%' }, transform: { sm: 'translateX(-50%)' }, flex: { xs: 1, sm: 'none' }, display: 'flex', justifyContent: 'center' }}>
             <GlobalSearch onEggTrigger={openEgg} canAccess={canAccess} hasPerm={hasPerm} />
           </Box>
 
           <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <PageActionSlot />
             <NotificationsBell enabled={Boolean(me)} />
             <ButtonBase
               onClick={(e) => setUserAnchorEl(e.currentTarget)}
@@ -317,7 +355,7 @@ export function AppLayout() {
               <Avatar src={me?.profile?.avatar || undefined} sx={{ width: 30, height: 30, fontSize: 11, fontWeight: 700, bgcolor: 'background.paper', color: 'primary.main', border: '1px solid', borderColor: 'divider' }}>
                 {initials}
               </Avatar>
-              <Box sx={{ display: { xs: 'none', lg: 'grid' }, textAlign: 'left', lineHeight: 1.25 }}>
+              <Box className="user-name" sx={{ display: { xs: 'none', lg: 'grid' }, textAlign: 'left', lineHeight: 1.25 }}>
                 <Typography component="span" sx={{ fontSize: 12, fontWeight: 600, color: 'text.primary' }} noWrap>{displayName}</Typography>
                 {me?.profile?.leave_area_label ? (
                   <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary' }} noWrap>{me.profile.leave_area_label}</Typography>
@@ -328,13 +366,13 @@ export function AppLayout() {
           </Box>
         </Box>
 
-        <Box component="main" sx={{
+        <Box component="main" className="app-sheet" sx={{
           flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden',
           bgcolor: 'background.default', borderStyle: 'solid', borderColor: 'divider',
           borderWidth: { xs: '1px 0 0 0', md: '1px 0 0 1px' }, borderTopLeftRadius: { md: 14 },
         }}>
           <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-            <Box sx={{ flex: 1, px: { xs: 2, md: 3 }, pt: { xs: 2, md: 2.5 }, pb: { xs: 3, md: 3 } }}>
+            <Box className="app-content" sx={{ flex: 1, px: { xs: 2, md: 3 }, pt: { xs: 2, md: 2.5 }, pb: { xs: 3, md: 3 } }}>
               <DashboardEditModeRouteGuard isDashboardRoute={loc.pathname === '/'} />
               {me?.is_superuser && me.maintenance_active ? <MaintenanceBar onManage={() => nav('/moduli')} /> : null}
               <ShellPageTitle pathname={loc.pathname} />

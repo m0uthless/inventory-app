@@ -14,9 +14,9 @@ def _ids(api_client, qs):
 
 
 @pytest.mark.django_db
-def test_site_counts_filters_and_summary(api_client, superuser, customer_status):
+def test_site_counts_filters_and_summary(api_client, superuser):
     st = SiteStatus.objects.create(key="active", label="Attivo")
-    c = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola", status=customer_status)
+    c = Customer.objects.create(name="Azienda USL di Imola", display_name="AUSL Imola")
     a = Site.objects.create(customer=c, name="Ospedale S. Maria", status=st, address_line1="Via Montericco 4", city="Imola", province="BO")
     b = Site.objects.create(customer=c, name="Poliambulatorio", status=st, city="Castel San Pietro", province="BO")
     Contact.objects.create(customer=c, site=a, name="Laura Gentili", phone="0542 662 410", is_primary=True)

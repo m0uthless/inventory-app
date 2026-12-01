@@ -55,9 +55,9 @@ def _make_device(customer, site, *, ip=None, suffix="a"):
 
 # ─── CRUD ────────────────────────────────────────────────────────────────────
 
-def test_create_vlan_as_internal_user(api_client, superuser, customer_status, site_status):
+def test_create_vlan_as_internal_user(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
 
     resp = api_client.post("/api/vlans/", _vlan_payload(customer, site), format="json")
@@ -65,10 +65,10 @@ def test_create_vlan_as_internal_user(api_client, superuser, customer_status, si
     assert resp.data["vlan_id"] == 600
 
 
-def test_create_vlan_rejects_site_from_different_customer(api_client, superuser, customer_status, site_status):
+def test_create_vlan_rejects_site_from_different_customer(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer_a = make_customer(superuser, customer_status, "a")
-    customer_b = make_customer(superuser, customer_status, "b")
+    customer_a = make_customer(superuser, "a")
+    customer_b = make_customer(superuser, "b")
     site_b = make_site(superuser, customer_b, site_status, "b")
 
     resp = api_client.post("/api/vlans/", _vlan_payload(customer_a, site_b), format="json")
@@ -76,12 +76,12 @@ def test_create_vlan_rejects_site_from_different_customer(api_client, superuser,
     assert "site" in resp.data
 
 
-def test_delete_vlan_is_now_a_soft_delete(api_client, superuser, customer_status, site_status):
+def test_delete_vlan_is_now_a_soft_delete(api_client, superuser, site_status):
     """FIX 2.6 (audit 2026-07): VlanViewSet usa ora SoftDeleteAuditMixin.
     Il DELETE via API non rimuove più la riga: imposta deleted_at e la
     esclude dalle liste, ma resta recuperabile con /restore/."""
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=602, network="10.12.0.0/29",
                               subnet="255.255.255.248", gateway="10.12.0.1")
@@ -104,7 +104,7 @@ def test_delete_vlan_is_now_a_soft_delete(api_client, superuser, customer_status
     assert vlan.deleted_at is None
 
 
-def test_read_requires_view_permission(api_client, customer_status, site_status):
+def test_read_requires_view_permission(api_client, site_status):
     """FIX 2.5 (audit 2026-07): prima IsPortalEditor lasciava passare
     qualunque GET a chiunque fosse interno o portale, senza controllare
     vlan.view_vlan. Ora PortalModelPermissions lo richiede esplicitamente."""
@@ -125,10 +125,10 @@ def test_read_requires_view_permission(api_client, customer_status, site_status)
     assert resp.status_code == 200
 
 
-def test_write_requires_editor_permission(api_client, customer_status, site_status):
+def test_write_requires_editor_permission(api_client, site_status):
     internal_user = make_internal_user(can_edit=False)
     api_client.force_authenticate(user=internal_user)
-    customer = make_customer(internal_user, customer_status)
+    customer = make_customer(internal_user)
     site = make_site(internal_user, customer, site_status)
 
     resp = api_client.post("/api/vlans/", _vlan_payload(customer, site), format="json")
@@ -142,9 +142,9 @@ def test_anonymous_cannot_access_vlans(api_client):
 
 # ─── ip-pool ────────────────────────────────────────────────────────────────
 
-def test_ip_pool_marks_network_broadcast_and_gateway(api_client, superuser, customer_status, site_status):
+def test_ip_pool_marks_network_broadcast_and_gateway(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=610, network="10.20.0.0/29",
                               subnet="255.255.255.248", gateway="10.20.0.1")
@@ -159,9 +159,9 @@ def test_ip_pool_marks_network_broadcast_and_gateway(api_client, superuser, cust
     assert entries["10.20.0.1"]["used_by"] == "Gateway"
 
 
-def test_ip_pool_reports_used_ip_from_inventory_and_device(api_client, superuser, customer_status, site_status):
+def test_ip_pool_reports_used_ip_from_inventory_and_device(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=611, network="10.21.0.0/29",
                               subnet="255.255.255.248", gateway="10.21.0.1")
@@ -179,9 +179,9 @@ def test_ip_pool_reports_used_ip_from_inventory_and_device(api_client, superuser
     assert entries["10.21.0.4"]["status"] == "free"
 
 
-def test_ip_pool_reports_reserved_from_pending_request(api_client, superuser, customer_status, site_status):
+def test_ip_pool_reports_reserved_from_pending_request(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=612, network="10.22.0.0/29",
                               subnet="255.255.255.248", gateway="10.22.0.1")
@@ -198,9 +198,9 @@ def test_ip_pool_reports_reserved_from_pending_request(api_client, superuser, cu
     assert entries["10.22.0.2"]["used_by_type"] == "request"
 
 
-def test_ip_pool_reports_manually_excluded(api_client, superuser, customer_status, site_status):
+def test_ip_pool_reports_manually_excluded(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=613, network="10.23.0.0/29",
                               subnet="255.255.255.248", gateway="10.23.0.1")
@@ -214,9 +214,9 @@ def test_ip_pool_reports_manually_excluded(api_client, superuser, customer_statu
 
 # ─── exclude-ip / unexclude-ip ────────────────────────────────────────────
 
-def test_exclude_ip_creates_excluded_record(api_client, superuser, customer_status, site_status):
+def test_exclude_ip_creates_excluded_record(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=620, network="10.24.0.0/29",
                               subnet="255.255.255.248", gateway="10.24.0.1")
@@ -226,9 +226,9 @@ def test_exclude_ip_creates_excluded_record(api_client, superuser, customer_stat
     assert VlanExcludedIp.objects.filter(vlan=vlan, ip="10.24.0.2", note="guasto").exists()
 
 
-def test_exclude_ip_rejects_ip_outside_vlan(api_client, superuser, customer_status, site_status):
+def test_exclude_ip_rejects_ip_outside_vlan(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=621, network="10.25.0.0/29",
                               subnet="255.255.255.248", gateway="10.25.0.1")
@@ -237,9 +237,9 @@ def test_exclude_ip_rejects_ip_outside_vlan(api_client, superuser, customer_stat
     assert resp.status_code == 400
 
 
-def test_unexclude_ip_removes_excluded_record(api_client, superuser, customer_status, site_status):
+def test_unexclude_ip_removes_excluded_record(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=622, network="10.26.0.0/29",
                               subnet="255.255.255.248", gateway="10.26.0.1")
@@ -250,9 +250,9 @@ def test_unexclude_ip_removes_excluded_record(api_client, superuser, customer_st
     assert not VlanExcludedIp.objects.filter(vlan=vlan, ip="10.26.0.2").exists()
 
 
-def test_unexclude_ip_not_found_returns_404(api_client, superuser, customer_status, site_status):
+def test_unexclude_ip_not_found_returns_404(api_client, superuser, site_status):
     api_client.force_authenticate(user=superuser)
-    customer = make_customer(superuser, customer_status)
+    customer = make_customer(superuser)
     site = make_site(superuser, customer, site_status)
     vlan = _make_vlan_direct(customer, site, vlan_id=623, network="10.27.0.0/29",
                               subnet="255.255.255.248", gateway="10.27.0.1")

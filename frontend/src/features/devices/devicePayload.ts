@@ -1,9 +1,9 @@
 import type { DeviceBaseForm } from './types'
 
 /**
- * Unici campi Device scrivibili da Archie. Tutto il resto (ip, aetitle,
- * reparto, room, location, vlan, dose, wifi, rispacs) è gestito dal Portal e
- * non deve mai essere inviato, così una PATCH da Archie non lo azzera.
+ * Unici campi Device scrivibili da Archie (spec 2026-11-21). Il resto (inventario,
+ * ip, aetitle, vlan, dose, wifi, rispacs) è gestito dal Portal e non va mai
+ * inviato; il server lo ignorerebbe comunque.
  */
 export const DEVICE_BASE_FIELDS = [
   'site',
@@ -12,8 +12,11 @@ export const DEVICE_BASE_FIELDS = [
   'manufacturer',
   'model',
   'serial_number',
-  'inventario',
   'note',
+  'vendor',
+  'reparto',
+  'room',
+  'location',
 ] as const
 
 export type DeviceBaseField = (typeof DEVICE_BASE_FIELDS)[number]

@@ -69,6 +69,8 @@ export default defineConfig({
           if (id.includes('/three/') || id.includes('/three-stdlib/') || id.includes('/@react-three/') || id.includes('/@shadergradient/') || id.includes('/camera-controls/')) return 'vendor-login-bg'
           // Mappa (riquadro «Dove» di clienti e siti): MapLibre solo quando si apre una mappa.
           if (id.includes('/maplibre-gl/')) return 'vendor-maplibre'
+          // Miniature dei PDF negli allegati: pdf.js solo quando compare il primo PDF.
+          if (id.includes('/pdfjs-dist/')) return 'vendor-pdfjs'
           return 'vendor'
         },
       },

@@ -7,7 +7,6 @@ export type RepoCustomer = {
   province?: string | null
   primary_contact_name?: string | null
   primary_contact_phone?: string | null
-  status_label?: string | null
   has_vpn?: boolean | null
   assets_count?: number
   sites_with_assets_count?: number

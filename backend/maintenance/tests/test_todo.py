@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, InventoryStatus, InventoryType, SiteStatus
+from core.models import InventoryStatus, InventoryType, SiteStatus
 from crm.models import Customer, Site
 from inventory.models import Inventory
 from maintenance.models import IntervalUnit, MaintenanceEvent, MaintenancePlan, MaintenancePlanInventory, ScheduleType
@@ -27,12 +27,11 @@ def client():
 
 @pytest.fixture
 def setup():
-    cs = CustomerStatus.objects.get_or_create(key="todo_cs", defaults={"label": "Active"})[0]
     ss = SiteStatus.objects.get_or_create(key="todo_ss", defaults={"label": "Active"})[0]
     ist = InventoryStatus.objects.get_or_create(key="in_use", defaults={"label": "In use"})[0]
     srv = InventoryType.objects.get_or_create(key="todo_srv", defaults={"label": "Server"})[0]
     ws = InventoryType.objects.get_or_create(key="todo_ws", defaults={"label": "Workstation"})[0]
-    cust = Customer.objects.create(name="TodoCo", status=cs)
+    cust = Customer.objects.create(name="TodoCo")
     site = Site.objects.create(customer=cust, name="HQ", status=ss)
     today = timezone.localdate()
 
@@ -130,3 +129,4 @@ def test_events_filters_and_stats(client, setup):
     assert len(client.get("/api/maintenance-events/", {"has_pdf": "false"}).data["results"]) == 2
     s = client.get("/api/maintenance-events/stats/").data
     assert (s["total"], s["follow_up"], s["no_pdf"], s["not_planned"]) == (2, 1, 2, 0)
+

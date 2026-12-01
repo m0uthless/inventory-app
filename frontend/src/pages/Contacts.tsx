@@ -15,20 +15,19 @@ import { useDrfList } from '@shared/hooks/useDrfList'
 import ContactDialog from '../features/contacts/ContactDialog'
 import ContactDetailModal from '../features/contacts/ContactDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
-import ContactKpis, { useContactSummary } from '../features/contacts/ContactKpis'
+import { useContactSummary } from '../features/contacts/ContactKpis'
 import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useToast } from '@shared/ui/toast'
 import { copyToClipboard } from '@shared/utils/clipboard'
 import { useAuth } from '../auth/AuthProvider'
 import { Can } from '../auth/Can'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
-import { buildQuery } from '@shared/utils/nav'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import { PERMS } from '../auth/perms'
 import EntityListCard from '@shared/ui/EntityListCard'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { PageHead, ViewTabs, ViewAsideBreakdown, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, MissingChip, CustomerName, PersonDot, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { fetchAll } from '../api/fetchAll'
 
@@ -76,7 +75,7 @@ type ContactForm = {
 type OpenCreateState = { openCreate?: boolean }
 
 const mono = { fontFamily: '"Geist Mono", monospace' }
-const missing = (t: string) => <Box component="span" sx={{ fontSize: 12, fontWeight: 550, color: 'warning.main' }}>{t}</Box>
+const missing = (t: string) => <MissingChip>{t}</MissingChip>
 const tel = (p: string) => p.replace(/\s+/g, '')
 const primaryTag = <Box component="span" sx={{ ml: 1, display: 'inline-flex', alignItems: 'center', alignSelf: 'center', height: 18, fontSize: 10, fontWeight: 650, letterSpacing: '.02em', color: 'primary.main', bgcolor: 'archie.field', borderRadius: '4px', px: 0.75, flex: 'none' }}>Primario</Box>
 const linkCellSx = { display: 'inline-flex', alignItems: 'center', gap: 0.75, minWidth: 0, color: 'text.primary', textDecoration: 'none', '& svg': { color: 'primary.main', flex: 'none' }, '&:hover': { color: 'primary.main', '& .tx': { textDecoration: 'underline', textUnderlineOffset: '3px' } } }
@@ -88,7 +87,8 @@ function buildColumns(): GridColDef<ContactRow>[] {
       field: 'name', headerName: 'Nome', flex: 1, minWidth: 180,
       renderCell: (p) => (
         <Box sx={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-          <Box component="span" sx={{ fontWeight: 550, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.row.name}</Box>
+          {/* Pallino con le iniziali nel colore del cliente: le persone dello stesso cliente si riconoscono. */}
+          <PersonDot id={p.row.customer || null} name={p.row.name} emptyLabel="—" />
           {p.row.is_primary ? primaryTag : null}
         </Box>
       ),
@@ -96,7 +96,7 @@ function buildColumns(): GridColDef<ContactRow>[] {
     { field: 'department', headerName: 'Reparto', width: 140, renderCell: (p) => p.row.department || <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> },
     {
       field: 'customer_display_name', headerName: 'Cliente', width: 150,
-      renderCell: (p) => <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.row.customer_display_name || p.row.customer_name || '—'}</Box>,
+      renderCell: (p) => <CustomerName name={p.row.customer_display_name || p.row.customer_name} />,
     },
     {
       field: 'site_display_name', headerName: 'Sito', width: 150,
@@ -514,28 +514,25 @@ export default function Contacts() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Contatti"
-        actions={<Can perm={PERMS.crm.contact.add}><Button startIcon={<AddIcon />} variant="contained" onClick={() => void openCreate()}>Nuovo contatto</Button></Can>}
+        primary={<Can perm={PERMS.crm.contact.add}><Button startIcon={<AddIcon />} variant="contained" onClick={() => void openCreate()}>Nuovo contatto</Button></Can>}
       />
-      <ContactKpis summary={summary} view={view} onView={setView}
-        onCustomer={(id) => setCustomerId(customerId === id ? '' : id, { patch: { page: 1, site: '' }, keepOpen: true })}
-        onCustomersWithoutPrimary={() => navigate(`/customers${buildQuery({ has_contact: 'false' })}`)} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={summary ? <ViewAsideBreakdown label="Per cliente" items={summary.by_customer.map((c) => ({ id: c.id, label: c.name, count: c.count }))}
+            onPick={(k) => setCustomerId(customerId === Number(k) ? '' : Number(k), { patch: { page: 1, site: '' }, keepOpen: true })} /> : null}
           tabs={[
-            { key: 'all', label: 'Tutti', count: summary?.total },
-            { key: 'pri', label: 'Primari', count: summary?.primaries },
-            { key: 'unr', label: 'Senza recapiti', count: summary?.unreachable },
-            { key: 'nosite', label: 'Senza sito', count: summary?.without_site },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: summary?.total, ctx: summary ? <><b>{summary.customers}</b> clienti</> : null },
+            { key: 'pri', label: 'Primari', state: 'success', icon: 'user', count: summary?.primaries, ctx: 'referenti principali' },
+            { key: 'unr', label: 'Senza recapiti', state: 'warning', icon: 'phone', count: summary?.unreachable, nudge: summary?.unreachable ? { label: 'completa', tone: 'warning' } : undefined, ctx: summary ? <><b>{summary.missing_phone}</b> senza telefono</> : null },
+            { key: 'nosite', label: 'Senza sito', state: 'neutral', icon: 'pin', count: summary?.without_site, ctx: 'solo sul cliente' },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={
-            <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}
-              sx={{ color: 'primary.main', fontWeight: 550, display: { xs: 'none', sm: 'inline-flex' } }}>
-              Salva vista
-            </Button>
+            <SaveViewButton onClick={() => setSaveOpen(true)} />
           }
         />
         <SaveViewDialog open={saveOpen} onClose={() => setSaveOpen(false)}

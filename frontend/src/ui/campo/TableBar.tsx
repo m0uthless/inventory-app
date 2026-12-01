@@ -1,7 +1,9 @@
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { Box, CircularProgress, IconButton, InputBase, Tooltip } from '@mui/material'
 import { CampoIcon } from './CampoIcon'
 import { FilterTokens, type ActiveFilter } from './HeaderFilter'
+import { useHeaderSlots } from './PageHead'
 
 type Props = {
   filters: ActiveFilter[]
@@ -21,6 +23,9 @@ type Props = {
  * Barra sopra la tabella (anteprima approvata, `.tb-row`): filtri attivi o
  * suggerimento a sinistra; Esporta, lente e Colonne a destra. La lente apre
  * la riga di ricerca sotto la barra.
+ *
+ * Su desktop, se sopra c'è una riga di viste (`ViewTabs`), gli strumenti salgono
+ * lì e questa riga compare solo quando c'è un filtro attivo (anteprima th-base, proposta D).
  */
 export function TableBar({ filters, onRemoveFilter, onClearFilters, q, onQChange, searchPlaceholder = 'Cerca…', onExport, exporting, onColumns, columnSearch }: Props) {
   const [open, setOpen] = React.useState(Boolean(q))
@@ -29,13 +34,9 @@ export function TableBar({ filters, onRemoveFilter, onClearFilters, q, onQChange
   const on = columnSearch ? columnSearch.open : open || Boolean(q)
   const dot = columnSearch ? columnSearch.active : Boolean(q)
   const iconBtn = { width: 32, height: 32 }
-  return (
-    <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 49, px: '12px', py: '8px', borderBottom: on && !columnSearch ? 0 : '1px solid', borderColor: 'divider' }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <FilterTokens filters={filters} onRemove={onRemoveFilter} onClear={onClearFilters}
-            empty={<Box component="span" sx={{ fontSize: 12, color: 'text.disabled' }}>Nessun filtro. Usa l'imbuto accanto al nome di una colonna.</Box>} />
-        </Box>
+  const { viewTools } = useHeaderSlots()
+  const tools = (
+    <>
         {onExport ? (
           <Tooltip title="Esporta le righe visibili">
             <span>
@@ -60,9 +61,23 @@ export function TableBar({ filters, onRemoveFilter, onClearFilters, q, onQChange
             </IconButton>
           </Tooltip>
         ) : null}
-      </Box>
+    </>
+  )
+  const showRow = !viewTools || filters.length > 0
+  return (
+    <Box>
+      {viewTools ? createPortal(tools, viewTools) : null}
+      {showRow ? (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: viewTools ? 44 : 49, px: '12px', py: viewTools ? '6px' : '8px', borderBottom: on && !columnSearch ? 0 : '1px solid', borderColor: 'divider' }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <FilterTokens filters={filters} onRemove={onRemoveFilter} onClear={onClearFilters}
+              empty={<Box component="span" sx={{ fontSize: 12, color: 'text.disabled' }}>Nessun filtro. Usa l'imbuto accanto al nome di una colonna.</Box>} />
+          </Box>
+          {viewTools ? null : tools}
+        </Box>
+      ) : null}
       {on && !columnSearch ? (
-        <Box sx={{ px: '12px', pb: '10px', borderBottom: '1px solid', borderColor: 'divider' }}>
+        <Box sx={{ px: '12px', pb: '10px', pt: showRow ? 0 : '10px', borderBottom: '1px solid', borderColor: 'divider' }}>
           <Box sx={{
             display: 'flex', alignItems: 'center', gap: 1, height: 32, px: 1.25, border: '1px solid', borderColor: 'divider', borderRadius: '6px',
             bgcolor: 'archie.surface2', color: 'text.disabled', '&:focus-within': { borderColor: 'primary.main', bgcolor: 'background.paper', boxShadow: (t) => t.palette.archie.focusRing },

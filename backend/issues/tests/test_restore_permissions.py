@@ -4,7 +4,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from issues.models import Issue
 from core.testing import make_archie_user
@@ -25,8 +24,7 @@ def test_issue_restore_requires_change_permission():
     perm = Permission.objects.get(codename="change_issue")
     has_perm.user_permissions.add(perm)
 
-    status = CustomerStatus.objects.create(key="acme", label="ACME")
-    customer = Customer.objects.create(name="ACME", status=status, created_by=creator)
+    customer = Customer.objects.create(name="ACME", created_by=creator)
 
     issue = Issue.objects.create(
         title="Broken",

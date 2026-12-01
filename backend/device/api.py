@@ -1,5 +1,5 @@
 from django.db import IntegrityError, transaction
-from django.db.models import F
+from django.db.models import Count, Exists, F, OuterRef, Q
 
 import ipaddress
 
@@ -20,7 +20,9 @@ from core.media import build_action_url, protected_media_response
 from core.uploads import validate_upload
 from vlan.models import Vlan
 from portal.mixins import PortalScopedMixin, PortalTenantWriteMixin
+from core.app_settings import vendor_list
 from portal.permissions import (
+    is_archie_context,
     IsPortalUserOrInternal, PortalModelPermissions, IsInternalOrReadOnly,
 )
 
@@ -38,6 +40,37 @@ WIFI_CERT_ALLOWED_CONTENT_TYPES = {
     "application/octet-stream",
 }
 
+
+
+
+def archie_visible(qs, request, prefix: str = ""):
+    """In contesto Archie solo i device con il vendor nell'elenco «Vendor»
+    (spec 2026-11-21); in contesto Portal il queryset resta com'è."""
+    if request is not None and is_archie_context(request):
+        return qs.filter(**{f"{prefix}vendor__in": vendor_list()})
+    return qs
+
+
+class ArchieVisibleDeviceMixin:
+    """In contesto Archie il campo `device` accetta solo i device seguiti: un device
+    non seguito, per Archie, non esiste (spec 2026-11-21)."""
+
+    def validate_device(self, value):
+        request = self.context.get("request")
+        if value is not None and request is not None and is_archie_context(request) and value.vendor not in vendor_list():
+            raise serializers.ValidationError("Device non trovato.")
+        return value
+
+
+class VendorAwareOrderingFilter(OrderingFilter):
+    """L'ordinamento per vendor vale solo in Archie: il Portal non deve poterlo dedurre."""
+
+    def get_valid_fields(self, queryset, view, context={}):  # noqa: B006 (firma di DRF)
+        fields = super().get_valid_fields(queryset, view, context)
+        request = context.get("request")
+        if request is None or not is_archie_context(request):
+            fields = [f for f in fields if f[0] != "vendor"]
+        return fields
 
 
 class DeviceManufacturerSerializer(serializers.ModelSerializer):
@@ -145,7 +178,7 @@ class RispacsViewSet(SoftDeleteAuditMixin, viewsets.ModelViewSet):
 # DeviceRispacs — tabella associativa M2M
 # ─────────────────────────────────────────────────────────────────────────────
 
-class DeviceRispacsSerializer(serializers.ModelSerializer):
+class DeviceRispacsSerializer(ArchieVisibleDeviceMixin, serializers.ModelSerializer):
     # Campi di sola lettura per mostrare i dati del sistema RIS/PACS nel dettaglio device
     rispacs_name    = serializers.CharField(source="rispacs.name",    read_only=True)
     rispacs_ip      = serializers.CharField(source="rispacs.ip",      read_only=True)
@@ -181,7 +214,7 @@ class DeviceRispacsViewSet(PortalTenantWriteMixin, PortalScopedMixin, viewsets.M
     tenant_related_fields = ("device",)
 
     def get_queryset(self):
-        return DeviceRispacs.objects.select_related("rispacs", "device").all()
+        return archie_visible(DeviceRispacs.objects.select_related("rispacs", "device").all(), self.request, "device__")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -250,7 +283,7 @@ class WifiSecretPermissionMixin:
             })
 
 
-class DeviceWifiSerializer(WifiSecretPermissionMixin, serializers.ModelSerializer):
+class DeviceWifiSerializer(ArchieVisibleDeviceMixin, WifiSecretPermissionMixin, serializers.ModelSerializer):
     pass_certificato = DecryptedPasswordField(required=False, allow_null=True, allow_blank=True)
     certificato_url  = serializers.SerializerMethodField()
 
@@ -310,7 +343,7 @@ class DeviceWifiViewSet(PortalTenantWriteMixin, PortalScopedMixin, SoftDeleteAud
     tenant_related_fields = ("device",)
 
     def get_queryset(self):
-        return DeviceWifi.objects.select_related("device").filter(deleted_at__isnull=True)
+        return archie_visible(DeviceWifi.objects.select_related("device").filter(deleted_at__isnull=True), self.request, "device__")
 
 
     @action(detail=True, methods=["get"], url_path="certificato")
@@ -333,6 +366,26 @@ class DeviceWifiViewSet(PortalTenantWriteMixin, PortalScopedMixin, SoftDeleteAud
 # ─────────────────────────────────────────────────────────────────────────────
 # Device — serializers
 # ─────────────────────────────────────────────────────────────────────────────
+
+PORTAL_ONLY_FIELDS = ("inventario", "ip", "aetitle", "vlan", "wifi", "rispacs", "dose")
+# Testo che il Portal vede oggi (era quello del validatore automatico di DRF).
+SERIAL_DUPLICATE_PORTAL = "Device con questo Numero seriale esiste già."
+SERIAL_DUPLICATE_ARCHIE = (
+    "Esiste già un device con questo seriale: se è un device del Portal non ancora seguito, "
+    "assegnagli il vendor dall'admin."
+)
+
+
+def serial_duplicate_message(request) -> str:
+    return SERIAL_DUPLICATE_ARCHIE if request is not None and is_archie_context(request) else SERIAL_DUPLICATE_PORTAL
+
+
+def _hide_vendor_outside_archie(data, request):
+    """Il vendor esiste solo per Archie: il Portal non lo riceve."""
+    if request is None or not is_archie_context(request):
+        data.pop("vendor", None)
+    return data
+
 
 class DeviceListSerializer(serializers.ModelSerializer):
     customer      = serializers.IntegerField(source="customer_id", read_only=True)
@@ -357,9 +410,12 @@ class DeviceListSerializer(serializers.ModelSerializer):
             "status", "status_name",
             "manufacturer", "manufacturer_name",
             "model", "aetitle", "serial_number", "inventario", "reparto", "room", "ip",
-            "vlan", "wifi", "rispacs", "dose",
+            "vlan", "wifi", "rispacs", "dose", "vendor",
             "updated_at", "deleted_at",
         ]
+
+    def to_representation(self, instance):
+        return _hide_vendor_outside_archie(super().to_representation(instance), self.context.get("request"))
 
 
 class DeviceDetailSerializer(CustomFieldsValidationMixin, serializers.ModelSerializer):
@@ -379,6 +435,9 @@ class DeviceDetailSerializer(CustomFieldsValidationMixin, serializers.ModelSeria
     rispacs_links = DeviceRispacsSerializer(many=True, read_only=True)
     wifi_detail   = DeviceWifiSerializer(read_only=True)
 
+    def to_representation(self, instance):
+        return _hide_vendor_outside_archie(super().to_representation(instance), self.context.get("request"))
+
     def get_manufacturer_logo_url(self, obj):
         request = self.context.get("request")
         if obj.manufacturer and obj.manufacturer.logo and request:
@@ -395,7 +454,7 @@ class DeviceDetailSerializer(CustomFieldsValidationMixin, serializers.ModelSeria
             "status", "status_name",
             "manufacturer", "manufacturer_name", "manufacturer_logo_url",
             "model", "aetitle", "serial_number", "inventario", "reparto", "room", "ip",
-            "vlan", "wifi", "rispacs", "dose",
+            "vlan", "wifi", "rispacs", "dose", "vendor",
             "note", "location",
             "custom_fields",
             "rispacs_links",
@@ -407,9 +466,28 @@ class DeviceDetailSerializer(CustomFieldsValidationMixin, serializers.ModelSeria
             "site":     {"required": True, "allow_null": False},
             "type":     {"required": True, "allow_null": False},
             "status":   {"required": True, "allow_null": False},
+            # Unicità del seriale controllata in validate(), con il messaggio giusto per Archie o Portal.
+            "serial_number": {"validators": []},
         }
 
     def validate(self, attrs):
+        request = self.context.get("request")
+        archie = request is not None and is_archie_context(request)
+        if archie:
+            # Da Archie i campi del Portal non si scrivono mai (spec 2026-11-21).
+            for f in PORTAL_ONLY_FIELDS:
+                attrs.pop(f, None)
+            if self.instance is None or "vendor" in attrs:
+                vendor = (attrs.get("vendor") or "").strip()
+                if not vendor:
+                    raise serializers.ValidationError({"vendor": "Scegli il vendor."})
+                if vendor not in vendor_list():
+                    raise serializers.ValidationError({"vendor": "Scegli un vendor dall'elenco."})
+                attrs["vendor"] = vendor
+        else:
+            # Il Portal non conosce il vendor: non può staccare un device da Archie.
+            attrs.pop("vendor", None)
+
         customer = attrs.get("customer") if "customer" in attrs else getattr(self.instance, "customer", None)
         site     = attrs.get("site")     if "site"     in attrs else getattr(self.instance, "site",     None)
 
@@ -438,7 +516,7 @@ class DeviceDetailSerializer(CustomFieldsValidationMixin, serializers.ModelSeria
             if instance_pk:
                 qs = qs.exclude(pk=instance_pk)
             if qs.exists():
-                raise serializers.ValidationError({"serial_number": "Serial number già presente su un device attivo."})
+                raise serializers.ValidationError({"serial_number": serial_duplicate_message(request)})
 
         # ── Validazione IP VLAN ───────────────────────────────────────────────
         # Solo se vlan=True (flag presente negli attrs o già sul device esistente).
@@ -534,12 +612,13 @@ class DeviceViewSet(
     # Fix 2.5: sostituisce IsPortalEditor (solo device.change_device per
     # QUALSIASI scrittura) con la matrice reale view/add/change/delete_device.
     permission_classes = [IsPortalUserOrInternal, PortalModelPermissions]
-    filter_backends  = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filter_backends  = [DjangoFilterBackend, SearchFilter, VendorAwareOrderingFilter]
 
     # Fix 2.2: per utenti portale "puri" forza customer=proprio tenant e
     # verifica che il site scelto appartenga allo stesso tenant.
     tenant_related_fields = ("site",)
 
+    # `vendor` non è qui: si filtra in get_queryset e solo in contesto Archie.
     filterset_fields = ["customer", "site", "status", "type", "manufacturer", "vlan", "wifi", "rispacs", "dose", "reparto"]
 
     search_fields = [
@@ -551,7 +630,7 @@ class DeviceViewSet(
 
     ordering_fields = [
         "model", "aetitle", "serial_number", "inventario", "reparto", "room", "ip",
-        "updated_at", "created_at", "deleted_at",
+        "updated_at", "created_at", "deleted_at", "vendor",
         "customer_name", "site_name", "type_name", "status_name", "manufacturer_name",
         "customer__name", "site__name", "type__name", "status__name", "manufacturer__name",
     ]
@@ -578,7 +657,54 @@ class DeviceViewSet(
             manufacturer_name=F("manufacturer__name"),
         )
 
+        qs = archie_visible(qs, self.request)
+        vendor = self.request.query_params.get("vendor") if self.request is not None else None
+        if vendor and is_archie_context(self.request):
+            qs = qs.filter(vendor=vendor)
+        qs = self._apply_view_filters(qs)
         return apply_soft_delete_filters(qs, request=self.request, action_name=getattr(self, "action", ""))
+
+    # Viste della pagina MI di Archie: non operativi, senza contratto attivo, senza piano attivo.
+    @staticmethod
+    def _with_links(qs):
+        from contracts.models import ContractDevice, ContractStatus
+        from maintenance.models import MaintenancePlanDevice
+        return qs.annotate(
+            has_contract=Exists(ContractDevice.objects.filter(
+                device=OuterRef("pk"), contract__status=ContractStatus.ATTIVO, contract__deleted_at__isnull=True)),
+            has_plan=Exists(MaintenancePlanDevice.objects.filter(
+                device=OuterRef("pk"), deleted_at__isnull=True, plan__is_active=True, plan__deleted_at__isnull=True)),
+        )
+
+    # Un device è operativo se il suo stato è «In uso»; senza stato non si sa e non conta fra i non operativi.
+    NOT_OPERATIONAL = Q(status__isnull=False) & ~Q(status__name__iexact="in uso")
+
+    def _apply_view_filters(self, qs):
+        if self.request is None or not is_archie_context(self.request):
+            return qs
+        qp = self.request.query_params
+        if qp.get("not_operational") == "true":
+            qs = qs.filter(self.NOT_OPERATIONAL)
+        if qp.get("no_contract") == "true" or qp.get("no_plan") == "true":
+            qs = self._with_links(qs)
+            if qp.get("no_contract") == "true":
+                qs = qs.filter(has_contract=False)
+            if qp.get("no_plan") == "true":
+                qs = qs.filter(has_plan=False)
+        return qs
+
+    @action(detail=False, methods=["get"], url_path="summary")
+    def summary(self, request):
+        """Conteggi delle viste della pagina MI (device seguiti, non cestinati)."""
+        qs = self._with_links(self.get_queryset().filter(deleted_at__isnull=True).order_by())
+        agg = qs.aggregate(
+            total=Count("id"),
+            not_operational=Count("id", filter=self.NOT_OPERATIONAL),
+            no_contract=Count("id", filter=Q(has_contract=False)),
+            no_plan=Count("id", filter=Q(has_plan=False)),
+        )
+        by_vendor = list(qs.values("vendor").annotate(n=Count("id")).order_by("-n", "vendor"))
+        return Response({**agg, "by_vendor": [{"vendor": v["vendor"], "count": v["n"]} for v in by_vendor]})
 
     def create(self, request, *args, **kwargs):
         try:
@@ -589,7 +715,7 @@ class DeviceViewSet(
                 e,
                 constraint_map={
                     "ux_devices_ip_active":     {"ip":            "Indirizzo IP già presente su un device attivo."},
-                    "ux_devices_serial_active": {"serial_number": "Serial number già presente su un device attivo."},
+                    "ux_devices_serial_active": {"serial_number": serial_duplicate_message(request)},
                 },
             )
 
@@ -602,6 +728,6 @@ class DeviceViewSet(
                 e,
                 constraint_map={
                     "ux_devices_ip_active":     {"ip":            "Indirizzo IP già presente su un device attivo."},
-                    "ux_devices_serial_active": {"serial_number": "Serial number già presente su un device attivo."},
+                    "ux_devices_serial_active": {"serial_number": serial_duplicate_message(request)},
                 },
             )

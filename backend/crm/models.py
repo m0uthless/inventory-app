@@ -3,7 +3,7 @@ from django.db import models
 from django.core.validators import RegexValidator
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
-from core.models import TimeStampedModel, CustomerStatus, SiteStatus
+from core.models import TimeStampedModel, SiteStatus
 from core.crypto import encrypt
 
 phone_validator = RegexValidator(
@@ -19,7 +19,6 @@ class Customer(TimeStampedModel):
     vat_number = models.CharField(max_length=32, null=True, blank=True)
     tax_code = models.CharField(max_length=32, null=True, blank=True)
 
-    status = models.ForeignKey(CustomerStatus, on_delete=models.PROTECT)
     notes = models.TextField(null=True, blank=True)
     tags = ArrayField(models.TextField(), null=True, blank=True)
     custom_fields = models.JSONField(null=True, blank=True)

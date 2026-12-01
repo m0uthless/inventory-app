@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.models import Device, DeviceStatus, DeviceType, DeviceWifi
 
@@ -29,13 +29,13 @@ def _auth_client(user) -> APIClient:
 
 
 def _wifi_detail(user):
-    customer_status = CustomerStatus.objects.get_or_create(key='device_upload_cs', defaults={'label': 'Active'})[0]
     site_status = SiteStatus.objects.get_or_create(key='device_upload_ss', defaults={'label': 'Active'})[0]
     device_status = DeviceStatus.objects.get_or_create(name='Attivo upload')[0]
     device_type = DeviceType.objects.get_or_create(name='Modalita upload')[0]
-    customer = Customer.objects.create(name='DeviceUpload', status=customer_status)
+    customer = Customer.objects.create(name='DeviceUpload')
     site = Site.objects.create(customer=customer, name='HQ', status=site_status)
     device = Device.objects.create(
+        vendor="Biotron",  # seguito: visibile anche in contesto Archie (spec 2026-11-21)
         customer=customer,
         site=site,
         type=device_type,

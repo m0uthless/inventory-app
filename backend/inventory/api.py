@@ -398,6 +398,7 @@ class InventoryViewSet(PortalTenantWriteMixin, PortalScopedMixin, PurgeActionMix
         "site__name",
         "type__label",
         "status__label",
+        "location",
     ]
     ordering = ["hostname"]
     purge_permission = "inventory.delete_inventory"

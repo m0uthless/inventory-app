@@ -48,10 +48,10 @@ def _set_portal_ambito(api_client):
 
 
 @pytest.fixture
-def portal_client(api_client, customer_status):
+def portal_client(api_client):
     """APIClient autenticato come utente Portal "puro", con ambito di
     sessione esplicitamente "portal" (login reale simulato)."""
-    customer = Customer.objects.create(name="RouteMatrixWP03", status=customer_status)
+    customer = Customer.objects.create(name="RouteMatrixWP03")
     user = _make_portal_user(customer)
     api_client.force_authenticate(user=user)
     _set_portal_ambito(api_client)
@@ -151,7 +151,7 @@ def test_portal_user_cannot_reach_permission_modules(portal_client):
 
 # ─── Controllo negativo: lo staff interno resta invariato ───────────────────
 
-def test_internal_user_with_permission_still_sees_maintenance(api_client, customer_status):
+def test_internal_user_with_permission_still_sees_maintenance(api_client):
     """Garanzia di non-regressione: un utente interno con i permessi
     giusti (ambito diverso da "portal") deve continuare a vedere gli
     endpoint di categoria D esattamente come prima del fix."""

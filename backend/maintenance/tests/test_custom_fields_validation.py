@@ -1,6 +1,6 @@
 import pytest
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from inventory.models import Inventory
 from custom_fields.models import CustomFieldDefinition
@@ -16,12 +16,11 @@ def test_maintenance_plan_custom_fields_invalid_type_returns_400(api_client, sup
         required=False,
     )
 
-    customer_status = CustomerStatus.objects.create(key="active", label="Attivo")
     site_status = SiteStatus.objects.create(key="active", label="Attivo")
     inventory_status = InventoryStatus.objects.create(key="active", label="Attivo")
     inventory_type = InventoryType.objects.create(key="server", label="Server")
 
-    customer = Customer.objects.create(name="MaintCo", status=customer_status)
+    customer = Customer.objects.create(name="MaintCo")
     site = Site.objects.create(customer=customer, name="HQ", status=site_status)
     Inventory.objects.create(
         customer=customer,
@@ -59,9 +58,8 @@ def test_maintenance_plan_custom_fields_alias_is_canonicalized(api_client, super
         aliases=["finestra servizio"],
     )
 
-    customer_status = CustomerStatus.objects.create(key="active", label="Attivo")
     inventory_type = InventoryType.objects.create(key="server", label="Server")
-    customer = Customer.objects.create(name="MaintCo", status=customer_status)
+    customer = Customer.objects.create(name="MaintCo")
 
     api_client.force_authenticate(user=superuser)
     payload = {

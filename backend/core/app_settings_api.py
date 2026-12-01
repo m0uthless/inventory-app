@@ -6,7 +6,10 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.app_settings import MANAGE_PERM, SettingError, all_settings, office_emails, set_settings
+from core.app_settings import (
+    MANAGE_PERM, UPLOAD_KINDS, SettingError, all_settings, int_setting, office_emails, set_settings, vendor_list,
+    waiting_reasons,
+)
 from core.emails import send_templated_email
 from portal.permissions import IsInternalOrPortalDedicatedApp
 
@@ -58,3 +61,31 @@ class ContractReminderTestEmailView(APIView):
         if not ok:
             return Response({"detail": f"Invio non riuscito: {err}"}, status=status.HTTP_502_BAD_GATEWAY)
         return Response({"sent_to": to})
+
+
+class VendorsView(APIView):
+    """GET: l'elenco «Vendor» delle Impostazioni, per ogni utente di Archie (scelte di Società e vendor)."""
+
+    permission_classes = [IsAuthenticated, IsInternalOrPortalDedicatedApp]
+
+    def get(self, request):
+        return Response(vendor_list())
+
+
+class PublicAppSettingsView(APIView):
+    """GET: i valori delle Impostazioni che servono a tutti gli utenti di Archie (spec 2026-11-23):
+    motivi dell'attesa, avviso predefinito dei piani, limiti degli allegati."""
+
+    permission_classes = [IsAuthenticated, IsInternalOrPortalDedicatedApp]
+
+    def get(self, request):
+        return Response({
+            "waiting_reasons": [{"key": k, "label": label} for k, label in waiting_reasons()],
+            "maintenance_default_alert_days": int_setting("maintenance.default_alert_days"),
+            "upload_max_mb": {kind: int_setting(f"uploads.{kind}_max_mb") for kind in UPLOAD_KINDS},
+            # Per i testi dell'interfaccia che citano questi valori.
+            "issues_autoclose_days": int_setting("issues.autoclose_days"),
+            "area_tasks_hide_completed_days": int_setting("area_tasks.hide_completed_days"),
+            "maintenance_notify_window_days": int_setting("maintenance.notify_window_days"),
+            "notifications_digest_hour": int_setting("notifications.digest_hour"),
+        })

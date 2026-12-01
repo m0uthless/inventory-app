@@ -1,3 +1,4 @@
+import { userInitials } from '@shared/utils/initials'
 /** Etichette dei moduli (app Django) in italiano, come nel pannello Utenti e gruppi. */
 export const MODULE_LABEL: Record<string, string> = {
   crm: 'Clienti, siti e contatti',
@@ -64,7 +65,6 @@ export function deviceLabel(ua: string): string {
 }
 
 export const fullName = (m: { first_name?: string; last_name?: string; username: string }) => [m.first_name, m.last_name].filter(Boolean).join(' ') || m.username
-export const initialsOf = (m: { first_name?: string; last_name?: string; username: string }) =>
-  ((m.first_name?.[0] || '') + (m.last_name?.[0] || '')).toUpperCase() || m.username?.[0]?.toUpperCase() || 'U'
+export const initialsOf = (m: { first_name?: string; last_name?: string; username: string }) => userInitials(m, 'U')
 
 export const monthYear = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' }) : '—')

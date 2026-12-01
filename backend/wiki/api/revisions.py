@@ -92,6 +92,8 @@ class WikiPageRevisionViewSet(viewsets.ReadOnlyModelViewSet):
                 summary=page.summary,
                 tags=page.tags,
                 content_markdown=page.content_markdown or "",
+                kind=page.kind,
+                structure=page.structure or {},
                 saved_by=request.user,
             )
 
@@ -100,8 +102,10 @@ class WikiPageRevisionViewSet(viewsets.ReadOnlyModelViewSet):
             page.summary = rev.summary
             page.tags = rev.tags
             page.content_markdown = rev.content_markdown
+            page.kind = rev.kind
+            page.structure = rev.structure or {}
             page.updated_by = request.user
-            page.save(update_fields=["title", "summary", "tags", "content_markdown", "updated_by", "updated_at"])
+            page.save(update_fields=["title", "summary", "tags", "content_markdown", "kind", "structure", "updated_by", "updated_at"])
 
         from wiki.api import WikiPageSerializer
         return Response(WikiPageSerializer(page, context={"request": request}).data)

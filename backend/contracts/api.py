@@ -20,6 +20,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
+from core.app_settings import upload_max_bytes
 from audit.utils import log_event
 from core.media import build_action_url, protected_media_response
 from core.mixins import PurgeActionMixin, RestoreActionMixin, SoftDeleteAuditMixin
@@ -30,7 +31,6 @@ from portal.permissions import IsInternalOrPortalDedicatedApp, PortalModelPermis
 
 from .models import REMINDER_DAYS_MAX, REMINDER_DAYS_MIN, Contract, ContractStatus, Seller
 
-DOCUMENT_MAX_BYTES = 15 * 1024 * 1024  # 15 MB
 DOCUMENT_ALLOWED_EXTENSIONS = ["pdf"]
 DOCUMENT_ALLOWED_CONTENT_TYPES = ["application/pdf"]
 
@@ -41,7 +41,7 @@ def _validate_document(value):
     return validate_upload(
         value,
         label="documento",
-        max_bytes=DOCUMENT_MAX_BYTES,
+        max_bytes=upload_max_bytes("contract"),
         allowed_extensions=DOCUMENT_ALLOWED_EXTENSIONS,
         allowed_content_types=DOCUMENT_ALLOWED_CONTENT_TYPES,
         strict_real_mime=True,
@@ -132,7 +132,7 @@ class SellerViewSet(_InternalOnlyMixin, RestoreActionMixin, PurgeActionMixin, So
 class ContractSerializer(serializers.ModelSerializer):
     customer_name       = serializers.SerializerMethodField()
     seller_name         = serializers.CharField(source="seller.name", read_only=True, default=None)
-    company_label       = serializers.CharField(source="company.label", read_only=True, default=None)
+    company             = serializers.CharField(max_length=64, required=False, allow_blank=True)
     contract_type_label = serializers.CharField(source="get_contract_type_display", read_only=True)
     billing_freq_label  = serializers.CharField(source="get_billing_freq_display", read_only=True)
     status_label        = serializers.CharField(source="get_status_display", read_only=True)
@@ -154,7 +154,7 @@ class ContractSerializer(serializers.ModelSerializer):
             "customer", "customer_name",
             "contract_type", "contract_type_label",
             "seller", "seller_name",
-            "company", "company_label",
+            "company",
             "start_date", "end_date", "reminder_days", "reminder_date", "reminders",
             "total_value", "billing_freq", "billing_freq_label",
             "status", "status_label", "expiry_state",
@@ -260,10 +260,31 @@ class ContractSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 "devices": f"Dispositivi non appartenenti al cliente del contratto: {foreign}.",
             })
+        # Nuovi collegamenti solo a device seguiti (vendor in elenco); quelli già
+        # collegati restano anche se nel frattempo hanno perso il vendor.
+        if "devices" in attrs:
+            from core.app_settings import vendor_list
 
-        # Società non indicata in creazione → quella del cliente.
-        if inst is None and attrs.get("company") is None and customer is not None:
-            attrs["company"] = customer.status
+            already = set(inst.devices.values_list("pk", flat=True)) if inst is not None else set()
+            vendors = vendor_list()
+            unfollowed = [d.pk for d in devices if d.pk not in already and d.vendor not in vendors]
+            if unfollowed:
+                raise serializers.ValidationError({"devices": f"Dispositivi non seguiti in Archie: {unfollowed}."})
+
+        # Società: obbligatoria in creazione e scelta dall'elenco «Vendor»; una
+        # voce poi tolta dall'elenco resta valida sui contratti che già l'hanno.
+        if "company" in attrs:
+            attrs["company"] = (attrs["company"] or "").strip()
+        company = attrs.get("company", getattr(inst, "company", ""))
+        if inst is None and not company:
+            raise serializers.ValidationError({"company": "Scegli la società."})
+        if "company" in attrs and company and (inst is None or company != inst.company):
+            from core.app_settings import vendor_list
+
+            if company not in vendor_list():
+                raise serializers.ValidationError({"company": "Scegli una società dall'elenco Vendor."})
+        if inst is not None and "company" in attrs and not company and inst.company:
+            raise serializers.ValidationError({"company": "Scegli la società."})
         return attrs
 
 
@@ -287,7 +308,8 @@ EXPIRY_STATES = ("ok", "renew", "expired")
 class ContractFilter(filters.FilterSet):
     customer = filters.NumberFilter(field_name="customer_id")
     seller   = filters.NumberFilter(field_name="seller_id")
-    company  = filters.NumberFilter(field_name="company_id")
+    company  = filters.CharFilter(field_name="company")
+    device   = filters.NumberFilter(field_name="devices")
     # Contratti attivi nell'anno indicato: start_date.year <= y <= end_date.year.
     # Limitato a 1..9999 (range di datetime.date): fuori range → 400, non 500.
     year = filters.NumberFilter(method="filter_year", min_value=1, max_value=9999)
@@ -342,7 +364,8 @@ class ContractViewSet(_InternalOnlyMixin, RestoreActionMixin, PurgeActionMixin, 
     search_fields      = ["code", "title", "customer__name", "customer__display_name", "seller__name"]
     ordering_fields    = [
         "code", "title", "end_date", "start_date", "total_value", "updated_at",
-        "customer__display_name", "seller__name", "company__label",
+        "customer__display_name", "seller__name", "company",
+        "contract_type", "status",
     ]
     ordering = ["end_date"]
     # Il valore economico non deve mai comparire nell'audit (leggibile con il
@@ -350,7 +373,7 @@ class ContractViewSet(_InternalOnlyMixin, RestoreActionMixin, PurgeActionMixin, 
     audit_masked_fields = ("total_value",)
 
     def get_queryset(self):
-        qs = Contract.objects.select_related("customer", "seller", "company").prefetch_related(
+        qs = Contract.objects.select_related("customer", "seller").prefetch_related(
             # Solo device non eliminati: coerente con il queryset scrivibile
             # del campo `devices` (un round-trip GET→PUT resta valido).
             Prefetch("devices", queryset=Device.objects.filter(deleted_at__isnull=True).select_related("type")),
@@ -373,10 +396,13 @@ class ContractViewSet(_InternalOnlyMixin, RestoreActionMixin, PurgeActionMixin, 
         filtri cliente/venditore/società della lista."""
         today = timezone.localdate()
         base = self.get_queryset()
-        for key in ("customer", "seller", "company"):
+        for key in ("customer", "seller"):
             v = request.query_params.get(key)
             if v and v.isdigit():
                 base = base.filter(**{f"{key}_id": int(v)})
+        company = request.query_params.get("company")
+        if company:
+            base = base.filter(company=company)
         counts = base.aggregate(
             **{f"st_{s}": Count("id", filter=Q(status=s)) for s in ContractStatus.values},
             **{f"ex_{s}": Count("id", filter=expiry_q(s, today)) for s in EXPIRY_STATES},

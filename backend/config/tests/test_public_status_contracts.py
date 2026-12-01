@@ -9,14 +9,13 @@ class TestPublicStatusContracts:
     def test_system_stats_endpoint_is_public_and_returns_expected_shape(
         self,
         client,
-        customer_status,
+
         site_status,
         inventory_status,
         inventory_type,
     ):
         customer = Customer.objects.create(
             name="Customer 01",
-            status=customer_status,
         )
         site = Site.objects.create(
             customer=customer,

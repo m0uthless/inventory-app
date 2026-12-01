@@ -78,7 +78,7 @@ def eligible_contracts(today: date) -> list[Contract]:
             status=ContractStatus.ATTIVO, deleted_at__isnull=True,
             customer__deleted_at__isnull=True, end_date__gte=today,
         )
-        .select_related("customer", "seller", "seller__user", "company")
+        .select_related("customer", "seller", "seller__user")
         .order_by("end_date", "id")
     )
     return [c for c in qs if c.reminder_date <= today]
@@ -104,7 +104,7 @@ def _send(contract: Contract, due: date, to: list[str], cc: list[str], every: in
         "code": contract.code,
         "title": contract.title,
         "type_label": contract.get_contract_type_display(),
-        "company_label": contract.company.label if contract.company_id else "",
+        "company_label": contract.company,
         "customer_name": customer,
         "start_date": contract.start_date,
         "end_date": contract.end_date,

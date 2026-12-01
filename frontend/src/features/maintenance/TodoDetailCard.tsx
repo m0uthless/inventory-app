@@ -4,13 +4,14 @@ import * as React from 'react'
 import CheckIcon from '@mui/icons-material/Check'
 import { buildQuery } from '@shared/utils/nav'
 import {
-  CampoIcon, RecordEmpty, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordRow, RecordRows, RecordSection, RecordValue,
+  BandProp, CampoIcon, RecordEmpty, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordRow, RecordRows, RecordSection, RecordValue,
   bandButtonSx, bandSolidSx, recordMono as mono, useList,
 } from '../../ui/campo'
 import { daysLabel, dShort } from '../contracts/contractModel'
 import type { EventRow, TodoRow } from '../../pages/maintenanceTypes'
-import { dueStateOf, nextDueAfter, RESULT_LABEL, scheduleText, type Result } from './mtModel'
+import { dueStateOf, nextDueAfter, phoneReportPath, RESULT_LABEL, rowName, scheduleText, type Result } from './mtModel'
 import { ResultBadge } from './mtUi'
+import SignedReportButton from './SignedReportButton'
 
 /*
  * Finestra di una scadenza (piano × inventario), anteprima design-previews/mtw-base.html › Scadenze:
@@ -40,38 +41,41 @@ export default function TodoDetailCard(p: Props) {
   const r = p.row
   const navigate = useNavigate()
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
-  const events = useList<EventRow>('/maintenance-events/', { inventory: r.inventory_id, ordering: '-performed_at', page_size: 50 }, p.reloadKey)
+  const isDev = r.target === 'device'
+  const phonePath = phoneReportPath([r])
+  const noun = isDev ? 'device' : 'inventario'
+  const name = rowName(r)
+  const events = useList<EventRow>('/maintenance-events/', { ...(isDev ? { device: r.device_id } : { inventory: r.inventory_id }), ordering: '-performed_at', page_size: 50 }, p.reloadKey)
   const s = dueStateOf(r.next_due_date)
   const last = events?.[0] ?? null
   const tone = s === 'overdue' ? 'error' : s === 'next30' ? 'warning' : null
-  const openInventory = () => { p.onClose(); navigate(`/inventory${buildQuery({ open: r.inventory_id })}`) }
-  const chip = (txt: React.ReactNode, warn?: boolean, onClick?: () => void) => (
-    <Box component={onClick ? 'button' : 'span'} type={onClick ? 'button' : undefined} onClick={onClick} sx={{
-      height: 20, px: 0.9, border: 0, font: 'inherit', borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap', cursor: onClick ? 'pointer' : 'default',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 },
-      '&:hover': onClick ? { bgcolor: 'rgb(255 255 255 / .22)' } : undefined,
-    }}>{txt}</Box>
-  )
+  const openInventory = () => { p.onClose(); navigate(isDev ? `/devices${buildQuery({ open: r.device_id })}` : `/inventory${buildQuery({ open: r.inventory_id })}`) }
 
   return (
-    <RecordModal open onClose={p.onClose} ariaLabel={`Scadenza ${r.inventory_name}`} compact
-      title={r.inventory_name}
+    <RecordModal open onClose={p.onClose} ariaLabel={`Scadenza ${name}`} compact
+      title={name}
       status={<Box component="span" sx={{ fontSize: 11.5, fontWeight: 650, px: 1, py: '2px', borderRadius: '5px', ...(s === 'overdue' ? { bgcolor: '#f2b8b0', color: '#5a1410' } : s === 'next30' ? { bgcolor: '#e0a43a', color: '#2b1d00' } : { bgcolor: 'rgb(255 255 255 / .16)' }) }}>{s === 'overdue' ? 'Scaduta' : s === 'next30' ? 'In scadenza' : 'In regola'}</Box>}
-      subtitle={<>{r.customer_name}{r.site_name ? ` · ${r.site_name}` : ''}{r.type_label ? ` · ${r.type_label}` : ''}{r.knumber ? <> · <Box component="span" sx={{ ...mono, fontSize: 12 }}>{r.knumber}</Box></> : null}</>}
+      subtitle={<>{r.customer_name}{r.site_name ? ` · ${r.site_name}` : ''}{r.type_label ? ` · ${r.type_label}` : ''}{!isDev && r.knumber ? <> · <Box component="span" sx={{ ...mono, fontSize: 12 }}>{r.knumber}</Box></> : null}{isDev && r.serial_number ? <> · <Box component="span" sx={{ ...mono, fontSize: 12 }}>SN {r.serial_number}</Box></> : null}</>}
       tags={<>
-        {chip(<>{s === 'overdue' ? 'scaduta il' : 'entro il'} <b>{dIt(r.next_due_date)}</b></>, Boolean(tone))}
-        {chip(<>piano <b>{r.plan_title}</b></>, false, p.onOpenPlan)}
-        {events === null ? null : last ? chip(<>ultimo: <b>{(RESULT_LABEL[last.result as Result] ?? last.result).toLowerCase()}</b> il {dIt(last.performed_at)}</>, last.result === 'ko' || last.result === 'partial') : chip('mai registrata')}
+        {/* Le proprietà della scadenza stanno qui (niente card «Piano»): data, piano, cadenza, avviso e ultimo esito. */}
+        <BandProp label="Scadenza" tone={tone ?? undefined} onClick={p.canEditDue ? p.onEditDue : undefined}>{s === 'overdue' ? 'scaduta il' : 'entro il'} <b>{dIt(r.next_due_date)}</b></BandProp>
+        <BandProp label="Piano" onClick={p.onOpenPlan}>piano <b>{r.plan_title}</b></BandProp>
+        <BandProp label="Cadenza"><b>{scheduleText(r)}</b></BandProp>
+        <BandProp label="Avviso">avviso <b>{r.plan_alert_days_before} giorni</b> prima</BandProp>
+        {events === null ? null : last
+          ? <BandProp label="Ultimo esito" tone={last.result === 'ko' || last.result === 'partial' ? 'warning' : undefined}>ultimo: <b>{(RESULT_LABEL[last.result as Result] ?? last.result).toLowerCase()}</b> il {dIt(last.performed_at)}</BandProp>
+          : <BandProp label="Ultimo esito">mai registrata</BandProp>}
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>
+        {p.canRegister ? <SignedReportButton path={phonePath} variant="outlined" icon={<CampoIcon name="phone" size={16} />} sx={bandButtonSx} /> : null}
         {p.canRegister ? <Button variant="outlined" startIcon={<CheckIcon sx={{ fontSize: 16 }} />} onClick={p.onRegister} sx={{ ...bandButtonSx, ...bandSolidSx }}>Registra rapportino</Button> : null}
         <Tooltip title="Altre azioni"><IconButton aria-label="Altre azioni" onClick={(e) => setMenu(e.currentTarget)} sx={{ color: 'rgb(255 255 255 / .85)', '&:hover': { bgcolor: 'rgb(255 255 255 / .14)' } }}><CampoIcon name="more" /></IconButton></Tooltip>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
           <MenuItem disabled={!p.canEditDue} onClick={() => { setMenu(null); p.onEditDue() }}><ListItemIcon><CampoIcon name="calendar" size={16} /></ListItemIcon>Modifica la scadenza…</MenuItem>
           <MenuItem disabled={!p.canRegister} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Non prevista in questo ciclo</MenuItem>
           <MenuItem onClick={() => { setMenu(null); p.onOpenPlan() }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
-          <MenuItem onClick={() => { setMenu(null); openInventory() }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>
+          <MenuItem onClick={() => { setMenu(null); openInventory() }}><ListItemIcon><CampoIcon name={isDev ? 'activity' : 'server'} size={16} /></ListItemIcon>{isDev ? 'Apri la scheda del device' : "Apri l'inventario"}</MenuItem>
         </Menu>
       </>}>
 
@@ -82,11 +86,11 @@ export default function TodoDetailCard(p: Props) {
               {s === 'overdue' ? `Scaduta il ${dShort(r.next_due_date)}` : `Da fare entro il ${dShort(r.next_due_date)}`} · {daysLabel(r.next_due_date)}
             </Typography>
             <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-              {r.due_date_override ? `Scadenza modificata per questo inventario: il piano dice ${dShort(r.plan_next_due_date)}.` : `Scadenza del piano «${r.plan_title}».`} Avviso {r.plan_alert_days_before} giorni prima.
+              {r.due_date_override ? `Scadenza modificata per questo ${noun}: il piano dice ${dShort(r.plan_next_due_date)}.` : `Scadenza del piano «${r.plan_title}».`} Avviso {r.plan_alert_days_before} giorni prima.
             </Typography>
           </Box>
 
-          <RecordSection title={<>Interventi su questo inventario<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{events?.length ?? ''}</Box></>}>
+          <RecordSection icon="wrench" title={<>Interventi su questo {noun}<Box component="span" sx={{ ml: 0.75, fontSize: 12, fontWeight: 400, color: 'text.secondary' }}>{events?.length ?? ''}</Box></>}>
             {!events ? <RecordLoader /> : events.length ? (
               <RecordRows>
                 {events.map((e) => (
@@ -100,26 +104,30 @@ export default function TodoDetailCard(p: Props) {
                     end={<><ResultBadge result={e.result as Result} />{e.pdf_url ? <Tooltip title="Apri il PDF"><IconButton size="small" aria-label="Apri il PDF" onClick={() => window.open(e.pdf_url ?? '', '_blank', 'noopener')} sx={{ width: 28, height: 28 }}><CampoIcon name="file" size={14} /></IconButton></Tooltip> : null}</>} />
                 ))}
               </RecordRows>
-            ) : <RecordEmpty>Nessun rapportino per questo inventario.</RecordEmpty>}
+            ) : <RecordEmpty>Nessun rapportino per questo {noun}.</RecordEmpty>}
           </RecordSection>
         </Box>
 
         <Box component="aside" aria-label="Scadenza" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Scadenza">
+          <RecordSection icon="clock" title="Tempo" tone={s === 'overdue' ? 'error' : undefined}>
             <RecordGrid>
-              <RecordValue label="Data per questo inventario" wide>{dIt(r.next_due_date)}</RecordValue>
+              <RecordValue label={`Data per questo ${noun}`} wide>{dIt(r.next_due_date)}</RecordValue>
               <RecordValue label="Del piano">{dIt(r.plan_next_due_date || r.next_due_date)}</RecordValue>
               <RecordValue label="Dopo questa">{dIt(nextDueAfter(r, r.next_due_date))}</RecordValue>
             </RecordGrid>
           </RecordSection>
-          <RecordSection title="Piano">
-            <RecordGrid>
-              <RecordValue label="Nome" wide><RecordLink onClick={p.onOpenPlan}>{r.plan_title}</RecordLink></RecordValue>
-              <RecordValue label="Cadenza" wide>{scheduleText(r)}</RecordValue>
-              <RecordValue label="Avviso">{r.plan_alert_days_before} giorni prima</RecordValue>
-            </RecordGrid>
-          </RecordSection>
-          <RecordSection title="Inventario">
+          {isDev ? (
+            <RecordSection icon="monitor" title="Device">
+              <RecordGrid>
+                <RecordValue label="Nome" wide><RecordLink onClick={openInventory}>{name}</RecordLink></RecordValue>
+                <RecordValue label="Tipo">{r.type_label || null}</RecordValue>
+                <RecordValue label="Seriale" mono>{r.serial_number || null}</RecordValue>
+                <RecordValue label="Dove" wide>{[r.site_name, [r.reparto, r.room].filter(Boolean).join(' › ')].filter(Boolean).join(' · ') || null}</RecordValue>
+              </RecordGrid>
+              <Button size="small" startIcon={<CampoIcon name="activity" size={14} />} onClick={openInventory} sx={{ mt: 1 }}>Apri la scheda del device</Button>
+            </RecordSection>
+          ) : (
+          <RecordSection icon="server" title="Inventario">
             <RecordGrid>
               <RecordValue label="Nome" wide><RecordLink onClick={openInventory}>{r.inventory_name}</RecordLink></RecordValue>
               <RecordValue label="Tipo">{r.type_label || null}</RecordValue>
@@ -128,6 +136,7 @@ export default function TodoDetailCard(p: Props) {
               <RecordValue label="K-Number" mono>{r.knumber || null}</RecordValue>
             </RecordGrid>
           </RecordSection>
+          )}
         </Box>
       </Box>
     </RecordModal>

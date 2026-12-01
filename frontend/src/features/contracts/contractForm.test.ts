@@ -40,7 +40,7 @@ describe('contractForm', () => {
   it('controlla solo i campi del passo richiesto', () => {
     const f = { ...emptyForm(null), code: 'C-1' }
     expect(Object.keys(validate(f, '', true, ['customer', 'contract_type']))).toEqual(['customer', 'contract_type'])
-    expect(validate({ ...f, customer: 3, contract_type: 'licenza' }, 'Licenza — X', true)).toEqual({})
+    expect(validate({ ...f, customer: 3, contract_type: 'licenza', company: 'Biotron' }, 'Licenza — X', true)).toEqual({})
     expect(validate({ ...f, customer: 3, contract_type: 'licenza', duration: 0, end_date: '2020-01-01' }, 'T', true).end_date).toBeTruthy()
   })
 
@@ -65,5 +65,13 @@ describe('contractForm', () => {
     const p = toPayload({ ...emptyForm(5, 30), code: 'C-1', contract_type: 'assistenza' as const }, 'T', false)
     expect(p.reminder_days).toBe(30)
     expect('notice_days' in p || 'auto_renew' in p).toBe(false)
+  })
+
+  it('società: parte vuota, obbligatoria, inviata come nome', () => {
+    expect(emptyForm(null).company).toBe('')
+    const f = { ...emptyForm(3), code: 'C-1', contract_type: 'licenza' as const }
+    expect(validate(f, 'T', false).company).toBe('Scegli la società.')
+    expect(validate({ ...f, company: 'Philips' }, 'T', false).company).toBeUndefined()
+    expect(toPayload({ ...f, company: 'Philips' }, 'T', false).company).toBe('Philips')
   })
 })

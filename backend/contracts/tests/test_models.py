@@ -8,7 +8,6 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from contracts.models import Contract, ContractStatus
-from core.models import CustomerStatus
 from crm.models import Customer
 
 pytestmark = pytest.mark.django_db
@@ -17,11 +16,8 @@ TODAY = date(2026, 10, 27)
 
 
 def _contract(**kw):
-    status = CustomerStatus.objects.get_or_create(
-        key="contracts_cs", defaults={"label": "Active"},
-    )[0]
     customer = kw.pop("customer", None) or Customer.objects.get_or_create(
-        name="Cliente Contratti", defaults={"status": status},
+        name="Cliente Contratti", defaults={},
     )[0]
     data = dict(
         customer=customer, code="C-1", title="Contratto", status=ContractStatus.ATTIVO,

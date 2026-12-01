@@ -8,14 +8,8 @@ mutuamente esclusivi.
 """
 import pytest
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from purchaseorders.models import PurchaseOrderEntry
-
-
-@pytest.fixture
-def customer_status(db):
-    return CustomerStatus.objects.create(key="active", label="Attivo")
 
 
 @pytest.mark.django_db
@@ -37,8 +31,8 @@ def test_create_with_customer_placeholder(api_client, superuser):
 
 
 @pytest.mark.django_db
-def test_customer_and_placeholder_mutually_exclusive(api_client, superuser, customer_status):
-    customer = Customer.objects.create(name="ACME", status=customer_status)
+def test_customer_and_placeholder_mutually_exclusive(api_client, superuser):
+    customer = Customer.objects.create(name="ACME")
     api_client.force_authenticate(user=superuser)
 
     resp = api_client.post("/api/purchase-order-entries/", {
@@ -70,8 +64,8 @@ def test_customer_name_prefers_placeholder_over_linked_customer_fallback(api_cli
 
 
 @pytest.mark.django_db
-def test_regular_linked_customer_still_works(api_client, superuser, customer_status):
-    customer = Customer.objects.create(name="ACME", display_name="ACME Srl", status=customer_status)
+def test_regular_linked_customer_still_works(api_client, superuser):
+    customer = Customer.objects.create(name="ACME", display_name="ACME Srl")
     entry = PurchaseOrderEntry.objects.create(
         offer_date="2026-01-10", description="Test", client_name="Committente",
         customer=customer, amount="10.00",

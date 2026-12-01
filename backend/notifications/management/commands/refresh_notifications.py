@@ -6,6 +6,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
+from core.app_settings import int_setting
 from core.emails import send_templated_email
 from core.models import AreaTask
 from core.modules import is_module_enabled
@@ -20,7 +21,7 @@ class Command(BaseCommand):
     a partire dalle stesse due sorgenti già usate dalla precedente campanella
     "live" in header:
 
-      - manutenzioni in scadenza entro 30 giorni (`maintenance.api.plans.todo_rows_for_jobs`,
+      - manutenzioni in scadenza entro `maintenance.notify_window_days` giorni (`maintenance.api.plans.todo_rows_for_jobs`,
         lo stesso calcolo di cicli/override della vista `todo`, senza passare
         dall'API) — notificato a tutti
         gli utenti attivi non-Portal, come faceva la vecchia campanella
@@ -48,7 +49,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         today = timezone.localdate()
-        in_30 = today + timedelta(days=30)
+        in_30 = today + timedelta(days=int_setting("maintenance.notify_window_days"))
 
         recipients = list(
             User.objects.filter(is_active=True, portal_profile__isnull=True)
@@ -74,7 +75,7 @@ class Command(BaseCommand):
             removed += stale.count()
             stale.delete()
 
-        # Le scadenze di manutenzione vanno per email solo all'ufficio (riepilogo delle 8:00,
+        # Le scadenze di manutenzione vanno per email solo all'ufficio (riepilogo giornaliero,
         # notifications/maintenance_office.py): agli utenti resta la notifica in-app.
         emailed = self._send_digest_emails([], area_to_email)
 
@@ -87,7 +88,7 @@ class Command(BaseCommand):
 
     def _sync_maintenance_due(self, recipients, today, in_30):
         # Calcolo diretto (la vista `todo` senza utente risponde 401: le notifiche non nascevano).
-        from maintenance.api.plans import todo_rows_for_jobs
+        from maintenance.api.plans import row_key, row_title, todo_rows_for_jobs
 
         lo, hi = today.isoformat(), in_30.isoformat()
         rows = [r for r in todo_rows_for_jobs() if r.get("next_due_date") and lo <= r["next_due_date"] <= hi]
@@ -101,9 +102,9 @@ class Command(BaseCommand):
         seen_keys = set()
         to_email = []
         for row in rows:
-            source_key = f"{row['plan_id']}:{row['inventory_id']}"
+            source_key = row_key(row)
             seen_keys.add(source_key)
-            title = row.get("inventory_name") or row.get("hostname") or f"Inventory #{row['inventory_id']}"
+            title = row_title(row)
             subtitle = " · ".join(
                 part for part in [
                     row.get("customer_name"),
@@ -125,7 +126,7 @@ class Command(BaseCommand):
                     defaults={
                         "title": title,
                         "subtitle": subtitle,
-                        "link": "/maintenance",
+                        "link": "/maintenance?lato=device" if row.get("target") == "device" else "/maintenance",
                         "event_date": event_date,
                     },
                 )

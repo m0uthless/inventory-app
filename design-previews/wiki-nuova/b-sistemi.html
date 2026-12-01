@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki · Schede di sistema</title>
+<link rel="stylesheet" href="wk.css">
+<style>
+/* ── B · Schede di sistema ───────────────────────────── */
+.wrap { max-width: 1280px; margin: 0 auto; padding: 18px 24px 40px; }
+
+/* Percorso guidato: ogni incrocio mostra solo le scelte davanti (dalla segnaletica degli aeroporti) */
+.guide { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.guide h2 { margin: 0; padding: 14px 18px 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.guide .gsub { padding: 2px 18px 0; font-size: 12.5px; color: var(--muted); }
+.lanes { display: grid; grid-template-columns: 1fr 1.25fr 1.5fr; margin-top: 14px; border-top: 1px solid var(--line); }
+.lane { padding: 12px 14px 14px; border-right: 1px solid var(--line); min-width: 0; }
+.lane:last-child { border-right: 0; background: var(--paper-2); }
+.lane .lh { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 550; color: var(--muted); margin-bottom: 8px; }
+.lane .lh .st { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--neutral); color: var(--muted); }
+.lane.done .lh .st { background: var(--primary); color: var(--primary-ink); }
+.choice { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; text-align: left; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink); }
+.choice:hover { background: var(--paper-2); border-color: var(--line); }
+.choice .i { color: var(--muted); }
+.choice .c { margin-left: auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.choice[aria-pressed="true"] { background: var(--field); border-color: var(--field-line); font-weight: 650; }
+.choice[aria-pressed="true"] .i { color: var(--primary); }
+.choice[aria-pressed="true"]::after { content: ""; width: 7px; height: 7px; border-top: 2px solid var(--primary); border-right: 2px solid var(--primary); transform: rotate(45deg); margin-left: 6px; }
+.dest { display: grid; gap: 10px; }
+.dest .hit { display: grid; gap: 4px; padding: 12px 14px; border-radius: 8px; background: var(--paper); border: 1px solid var(--line); cursor: pointer; }
+.dest .hit:hover { border-color: var(--field-line); }
+.dest .hit .t { font-weight: 650; font-size: 14px; }
+.dest .hit .s { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.dest .hit .m { display: flex; gap: 8px; align-items: center; font-size: 11.5px; color: var(--faint); }
+.dest .alt { font-size: 12.5px; color: var(--muted); }
+.dest .alt a { font-weight: 550; }
+
+.home { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; margin-top: 16px; align-items: start; }
+.systable { width: 100%; border-collapse: collapse; }
+.systable th { text-align: left; height: 36px; padding: 0 12px; font-size: 12px; font-weight: 550; color: var(--muted); background: var(--paper-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.systable td { height: 56px; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.systable tr:last-child td { border-bottom: 0; }
+.systable tbody tr { cursor: pointer; }
+.systable tbody tr:hover td { background: var(--paper-2); }
+.systable .r { text-align: right; font-variant-numeric: tabular-nums; }
+.sysn { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 12px; align-items: center; }
+.sysn .ix { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; color: var(--primary); background: var(--paper); }
+.sysn b { display: block; font-weight: 650; font-size: 13.5px; }
+.sysn span { font-size: 12px; color: var(--muted); }
+.cnt { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+.cnt b { font-weight: 650; }
+.cnt small { color: var(--muted); font-size: 11.5px; }
+.warnc { color: var(--warning); font-weight: 650; }
+.toperr { display: grid; padding: 2px 16px 8px; }
+.toperr .row .t { white-space: normal; }
+
+/* ── Scheda del sistema ─────────────────────────────── */
+.crumbs { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumbs a { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.crumbs a:hover { color: var(--primary); }
+.bandrow { display: flex; gap: 16px; align-items: flex-start; }
+.bandrow .acts { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.btile { width: 52px; height: 52px; border-radius: 12px; background: rgb(255 255 255 / .14); display: grid; place-items: center; flex: none; }
+.btile .i { width: 24px; height: 24px; }
+.sheetg { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-top: 16px; align-items: start; }
+.sheetg .col { display: grid; gap: 16px; min-width: 0; }
+.errt { width: 100%; border-collapse: collapse; }
+.errt th { text-align: left; height: 34px; padding: 0 14px; font-size: 12px; font-weight: 550; color: var(--muted); border-bottom: 1px solid var(--line); }
+.errt td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.errt tr:last-child td { border-bottom: 0; }
+.errt tbody tr { cursor: pointer; }
+.errt tbody tr:hover td { background: var(--paper-2); }
+.errt tbody tr:hover .msg { color: var(--primary); }
+.errt .msg { font: 500 12.5px/1.45 "Geist Mono", monospace; color: var(--ink); }
+.errt .fix { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.errt .seen { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.qacc { display: grid; }
+.qrow { border-bottom: 1px solid var(--line); }
+.qrow:last-child { border-bottom: 0; }
+.qhead { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; width: 100%; padding: 11px 14px 11px 16px; border: 0; background: none; text-align: left; cursor: pointer; }
+.qhead:hover .t { color: var(--primary); }
+.qhead .i.cv { color: var(--faint); transition: transform .2s; }
+.qrow.open .qhead .i.cv { transform: rotate(90deg); }
+.qhead .t { font-weight: 600; font-size: 13px; }
+.qhead .d { font-size: 12px; color: var(--muted); }
+.qbody { display: none; padding: 0 16px 14px 44px; }
+.qrow.open .qbody { display: block; }
+.qbody .code { margin: 0; }
+.facts { display: grid; padding: 4px 16px 10px; }
+.fact { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.fact:last-child { border-bottom: 0; }
+.fact > span:first-child { color: var(--muted); }
+.fact .mono { font-size: 12px; }
+
+/* ── Pagina in finestra (come RecordModal) ───────────── */
+.dim { position: absolute; inset: 0; background: rgb(15 22 21 / .55); display: grid; justify-items: center; align-items: start; padding: 28px 24px; overflow: auto; }
+.under { filter: saturate(.7); }
+.win { width: min(1120px, 100%); background: var(--canvas); border-radius: 14px; box-shadow: var(--float); padding: 10px 10px 16px; }
+.win .band { border-radius: 10px; }
+.winb { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; margin-top: 12px; padding: 0 6px; align-items: start; }
+.winb .reading { padding: 24px 30px 28px; max-width: none; }
+.winb .reading > * { max-width: 68ch; }
+.winb .reading > .tbl, .winb .reading > .code { max-width: 76ch; }
+.nav3 { display: inline-flex; align-items: center; gap: 2px; padding-left: 10px; margin-left: 4px; border-left: 1px solid rgb(255 255 255 / .22); color: rgb(255 255 255 / .8); font-size: 12px; }
+.lead-q { font-size: 16px; line-height: 1.6; color: var(--muted); margin: 0 0 20px !important; }
+.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; padding: 12px 16px 14px; font-size: 12.5px; }
+.kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 550; }
+.rail { display: grid; gap: 14px; }
+
+/* ── Comandi e query ─────────────────────────────────── */
+.qgroups { display: grid; gap: 16px; }
+.qtools { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+.qtools .field { flex: 1; max-width: 520px; }
+
+/* ── Nuovo errore noto: modello a campi ──────────────── */
+.kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); overflow: hidden; margin-bottom: 16px; }
+.kind { display: grid; gap: 3px; padding: 12px 14px; border: 0; border-right: 1px solid var(--line); background: none; text-align: left; cursor: pointer; position: relative; }
+.kind:last-child { border-right: 0; }
+.kind b { font-size: 13px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.kind b .i { color: var(--muted); }
+.kind span { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.kind:hover { background: var(--paper-2); }
+.kind[aria-pressed="true"] { background: var(--field); }
+.kind[aria-pressed="true"] b .i { color: var(--primary); }
+.kind[aria-pressed="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--primary); }
+.form { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.fsec { padding: 16px 18px 18px; display: grid; gap: 14px; }
+.lbl { font-size: 12px; font-weight: 550; color: var(--muted); display: block; margin-bottom: 4px; }
+.lbl em { font-style: normal; color: var(--faint); font-weight: 400; }
+.in { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); }
+.in.mono { font-size: 12.5px; }
+.in:focus, textarea.f:focus { outline: 0; border-color: var(--primary); box-shadow: var(--focus); }
+textarea.f { width: 100%; min-height: 64px; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); resize: vertical; line-height: 1.5; }
+.steps-ed { display: grid; gap: 6px; }
+.steps-ed div { display: grid; grid-template-columns: 24px minmax(0, 1fr) 26px; gap: 8px; align-items: center; }
+.steps-ed b { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--line-strong); display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+.savebar { position: sticky; bottom: 14px; z-index: 5; margin-top: 18px; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 8px 0 16px; border-radius: 10px; background: #16211f; color: #e4ecea; box-shadow: var(--float); }
+.savebar .d { width: 8px; height: 8px; border-radius: 50%; background: #e0a43a; }
+.savebar .m { flex: 1; font-size: 13px; }
+.savebar .btn { background: transparent; color: #e4ecea; border-color: rgb(255 255 255 / .3); }
+.savebar .btn-primary { background: #5fb8a3; border-color: #5fb8a3; color: #0b1513; }
+.savebar .btn:hover { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .5); color: #fff; }
+.savebar .btn-primary:hover { background: #7ccab7; border-color: #7ccab7; color: #0b1513; }
+.preview-mini { padding: 14px 16px; font-size: 12.5px; color: var(--muted); line-height: 1.55; display: grid; gap: 8px; }
+.preview-mini b { color: var(--ink); }
+
+@media (max-width: 1180px) { .home, .sheetg, .winb, .form { grid-template-columns: minmax(0, 1fr); } .lanes { grid-template-columns: 1fr; } .lane { border-right: 0; border-bottom: 1px solid var(--line); } .kinds { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 860px) {
+  .wrap { padding: 14px 14px 32px; }
+  .systable .hide-s, .errt .hide-s { display: none; }
+  .bandrow { flex-direction: column; gap: 12px; } .bandrow .acts { margin-left: 0; flex-wrap: wrap; }
+  .dim { padding: 0; } .win { border-radius: 0; min-height: 100%; }
+  .winb .reading { padding: 18px; }
+}
+</style>
+</head>
+<body>
+
+<div class="pv" role="toolbar" aria-label="Anteprima">
+  <b>B · Schede di sistema</b>
+  <div class="seg" data-screen-seg>
+    <button data-screen="sistemi">Sistemi</button>
+    <button data-screen="scheda">Scheda</button>
+    <button data-screen="pagina">Pagina</button>
+    <button data-screen="comandi">Query</button>
+    <button data-screen="nuovo">Nuova pagina</button>
+  </div>
+  <div class="seg" data-theme-seg><button data-theme="light">Chiaro</button><button data-theme="dark">Scuro</button></div>
+  <span class="note"></span>
+  <a href="index.html">Le tre proposte</a>
+</div>
+
+<div class="shell">
+  <aside class="side" data-side="wiki" data-sub="sistemi:Sistemi|comandi:Comandi e query|tutte:Tutte le pagine"></aside>
+  <div class="main">
+    <header class="top">
+      <div class="tab"><h1 data-title>Wiki</h1></div>
+      <div class="gsearch" role="search"><svg class="i"><use href="#search"/></svg><span>Cerca clienti, siti, inventari, issue…</span><kbd>Ctrl K</kbd></div>
+      <div class="top-end"><button class="btn btn-primary" data-go-screen="nuovo"><svg class="i"><use href="#plus"/></svg>Nuova pagina</button><button class="icon-btn" aria-label="Notifiche"><svg class="i"><use href="#bell"/></svg><span class="dot"></span></button><span class="av">FM</span></div>
+    </header>
+    <div class="sheet">
+
+<!-- ═════════════ SISTEMI ═════════════ -->
+<section class="screen scroll" id="sistemi" data-title="Wiki" data-note="Si parte da cosa succede: scegli il sistema e il sintomo, a destra compare la pagina che risolve. Sotto, i sistemi come un elenco di Archie, con errori noti, procedure, query, clienti e issue aperte.">
+  <div class="wrap">
+    <section class="guide" aria-labelledby="g-t">
+      <h2 id="g-t">Cosa succede?</h2>
+      <div class="gsub">Due scelte e arrivi alla pagina giusta. Oppure cerca con <kbd>Ctrl K</kbd>.</div>
+      <div class="lanes">
+        <div class="lane done">
+          <div class="lh"><span class="st">1</span>Su quale sistema</div>
+          <button class="choice" aria-pressed="true" data-sys><svg class="i"><use href="#server"/></svg>IntelliSpace PACS 4.4<span class="c">9</span></button>
+          <button class="choice" aria-pressed="false" data-sys><svg class="i"><use href="#db"/></svg>RIS e worklist<span class="c">5</span></button>
+          <button class="choice" aria-pressed="false" data-sys><svg class="i"><use href="#pulse"/></svg>Modalità e DICOM<span class="c">6</span></button>
+          <button class="choice" aria-pressed="false" data-sys><svg class="i"><use href="#lock"/></svg>Accessi e VPN<span class="c">4</span></button>
+          <button class="choice" aria-pressed="false" data-sys><svg class="i"><use href="#image"/></svg>Workstation di refertazione<span class="c">3</span></button>
+        </div>
+        <div class="lane done">
+          <div class="lh"><span class="st">2</span>Cosa vedi</div>
+          <button class="choice" aria-pressed="true" data-sym><svg class="i"><use href="#warn"/></svg>Gli studi non arrivano dalla modalità<span class="c">2</span></button>
+          <button class="choice" aria-pressed="false" data-sym><svg class="i"><use href="#eye"/></svg>Lo studio c'è ma non si vede in refertazione<span class="c">1</span></button>
+          <button class="choice" aria-pressed="false" data-sym><svg class="i"><use href="#clock"/></svg>Tutto è lento<span class="c">2</span></button>
+          <button class="choice" aria-pressed="false" data-sym><svg class="i"><use href="#lock"/></svg>Non si accede al server<span class="c">1</span></button>
+          <button class="choice" aria-pressed="false" data-sym><svg class="i"><use href="#list"/></svg>Devo fare un intervento programmato<span class="c">3</span></button>
+        </div>
+        <div class="lane">
+          <div class="lh"><span class="st">3</span>La pagina che risolve</div>
+          <div class="dest">
+            <div class="hit" data-go-screen="pagina"><span class="t">Errore DICOM send dalla modalità</span><span class="s">«Association rejected» o «Send failed»: echo DICOM, nodi, coda in errore. 5 passi.</span><span class="m"><span class="kb">KB0000103</span>· risolta 14 volte questo mese</span></div>
+            <div class="hit"><span class="t">Coda DICOM piena dopo un fermo</span><span class="s">Gli invii ripartono ma la coda non si svuota: riavvio ordinato e rinvio in blocco.</span><span class="m"><span class="kb">KB0000111</span>· 3 volte</span></div>
+            <div class="alt">Non è questo? <a href="#">Vedi tutte le pagine di IntelliSpace</a> o <a href="#">apri una issue</a>.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="home">
+      <section class="panel" aria-label="Sistemi">
+        <header><h2><svg class="i"><use href="#server"/></svg>Sistemi</h2><span class="n">6</span><span class="end"><label class="field" style="height:30px;width:220px"><svg class="i sm"><use href="#search"/></svg><input placeholder="Filtra" aria-label="Filtra i sistemi"></label></span></header>
+        <table class="systable">
+          <thead><tr><th>Sistema</th><th class="r">Errori noti</th><th class="r hide-s">Procedure</th><th class="r hide-s">Query</th><th class="r hide-s">Clienti</th><th class="r">Issue aperte</th></tr></thead>
+          <tbody>
+            <tr data-go-screen="scheda"><td><div class="sysn"><span class="ix"><svg class="i"><use href="#server"/></svg></span><span><b>IntelliSpace PACS 4.4</b><span>Philips · aggiornata 25 nov</span></span></div></td><td class="r"><span class="cnt"><b>6</b></span></td><td class="r hide-s">3</td><td class="r hide-s">4</td><td class="r hide-s">14</td><td class="r"><span class="warnc">3</span></td></tr>
+            <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#db"/></svg></span><span><b>RIS e worklist</b><span>Elefante · aggiornata 18 nov</span></span></div></td><td class="r"><span class="cnt"><b>3</b></span></td><td class="r hide-s">2</td><td class="r hide-s">3</td><td class="r hide-s">11</td><td class="r"><span class="warnc">1</span></td></tr>
+            <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#pulse"/></svg></span><span><b>Modalità e DICOM</b><span>multivendor · aggiornata 31 ott</span></span></div></td><td class="r"><span class="cnt"><b>4</b></span></td><td class="r hide-s">2</td><td class="r hide-s">2</td><td class="r hide-s">17</td><td class="r">—</td></tr>
+            <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#lock"/></svg></span><span><b>Accessi e VPN</b><span>FortiClient, AnyConnect · aggiornata 2 ore fa</span></span></div></td><td class="r"><span class="cnt"><b>2</b></span></td><td class="r hide-s">2</td><td class="r hide-s">—</td><td class="r hide-s">19</td><td class="r">—</td></tr>
+            <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#image"/></svg></span><span><b>Workstation di refertazione</b><span>Barco, Dell · aggiornata 24 nov</span></span></div></td><td class="r"><span class="cnt"><b>1</b></span></td><td class="r hide-s">2</td><td class="r hide-s">1</td><td class="r hide-s">9</td><td class="r"><span class="warnc">1</span></td></tr>
+            <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#db"/></svg></span><span><b>Storage e backup</b><span>NetApp, Oracle RMAN · aggiornata 5 ott</span></span></div></td><td class="r"><span class="cnt"><b>2</b></span></td><td class="r hide-s">1</td><td class="r hide-s">2</td><td class="r hide-s">8</td><td class="r">—</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <aside style="display:grid;gap:16px">
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#warn"/></svg>Errori più cercati</h2><span class="end"><span class="n">novembre</span></span></header>
+          <div class="toperr rows">
+            <a class="row" data-go-screen="pagina"><span class="lead mono" style="font-size:11px">PACS</span><span><div class="t">Association rejected</div><div class="d">Errore DICOM send dalla modalità</div></span><span class="cnt"><b>14</b></span></a>
+            <a class="row"><span class="lead mono" style="font-size:11px">RIS</span><span><div class="t">Worklist vuota sulla modalità</div><div class="d">Riavvio servizio MWL</div></span><span class="cnt"><b>9</b></span></a>
+            <a class="row"><span class="lead mono" style="font-size:11px">VPN</span><span><div class="t">Tunnel su ma niente rotte</div><div class="d">Accesso VPN clienti</div></span><span class="cnt"><b>6</b></span></a>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#file"/></svg>Pagine senza sistema</h2><span class="end"><span class="n">2</span></span></header>
+          <div class="toperr rows">
+            <a class="row"><span class="lead"><svg class="i"><use href="#file"/></svg></span><span><div class="t">Nota spese: come compilarla</div><div class="d">Interne</div></span><svg class="i sm" style="color:var(--faint)"><use href="#chevR"/></svg></a>
+            <a class="row"><span class="lead"><svg class="i"><use href="#file"/></svg></span><span><div class="t">Scheda cliente: AUSL Romagna Adriatica</div><div class="d">Schede cliente</div></span><svg class="i sm" style="color:var(--faint)"><use href="#chevR"/></svg></a>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ SCHEDA ═════════════ -->
+<section class="screen scroll" id="scheda" data-title="Wiki" data-note="La scheda del sistema raccoglie tutto: errori noti (messaggio → soluzione), procedure, query pronte da copiare, dati utili da copiare, clienti che lo usano e issue aperte su quel sistema.">
+  <div class="wrap">
+    <nav class="crumbs" aria-label="Percorso"><a href="#" data-go-screen="sistemi"><svg class="i sm"><use href="#chevL"/></svg>Sistemi</a></nav>
+    <header class="band">
+      <div class="wm" aria-hidden="true">ISP 4.4</div>
+      <div class="bandrow">
+        <span class="btile"><svg class="i"><use href="#server"/></svg></span>
+        <div style="min-width:0">
+          <h1>IntelliSpace PACS 4.4</h1>
+          <div class="sub">Philips · archivio e refertazione · responsabile <b>Michele Casadei</b></div>
+        </div>
+        <div class="acts"><button class="bbtn solid" data-go-screen="nuovo"><svg class="i"><use href="#plus"/></svg>Aggiungi un errore noto</button><button class="bicon" aria-label="Altre azioni"><svg class="i"><use href="#more"/></svg></button></div>
+      </div>
+      <div class="bprops">
+        <span class="bp"><b>6</b> errori noti</span><span class="bp"><b>3</b> procedure</span><span class="bp"><b>4</b> query</span><span class="bp">usato da <b>14 clienti</b></span><span class="bp warn"><b>3</b> issue aperte</span>
+      </div>
+    </header>
+    <div class="sheetg">
+      <div class="col">
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#warn"/></svg>Errori noti</h2><span class="n">6</span><span class="end"><label class="field" style="height:30px;width:240px"><svg class="i sm"><use href="#search"/></svg><input placeholder="Incolla il messaggio di errore" aria-label="Cerca un errore"></label></span></header>
+          <table class="errt">
+            <thead><tr><th>Messaggio o sintomo</th><th class="hide-s">Come si risolve</th><th>Visto</th></tr></thead>
+            <tbody>
+              <tr data-go-screen="pagina"><td class="msg">Association rejected: calling AE not recognized</td><td class="fix hide-s">Nodo DICOM mancante o AE title diverso · KB0000103</td><td class="seen">ieri</td></tr>
+              <tr><td class="msg">Storage commitment failed</td><td class="fix hide-s">Volume di archivio pieno · query «Spazio libero sui volumi»</td><td class="seen">12 nov</td></tr>
+              <tr><td class="msg">Studio presente, assente in refertazione</td><td class="fix hide-s">Riconciliazione con il RIS · KB0000102</td><td class="seen">8 nov</td></tr>
+              <tr><td class="msg">Viewer lento all'apertura degli studi CT</td><td class="fix hide-s">Prefetch disattivato sul nodo di front-end · KB0000112</td><td class="seen">30 ott</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#terminal"/></svg>Query e comandi</h2><span class="n">4</span><span class="end"><a class="btn btn-ghost sm" href="#" data-go-screen="comandi">Tutti i comandi</a></span></header>
+          <div class="qacc">
+            <div class="qrow open"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Coda DICOM in errore</div><div class="d">Ultimi 50 invii in errore</div></span><span class="tag lang-sql">SQL Oracle</span><span class="d num">28×</span></button>
+              <div class="qbody"><div class="code"><div class="ch">Oracle · database PACS<button class="copy" data-copy data-say="Query copiata"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">SELECT</span> job_id, called_ae, status, err_msg, created
+  <span class="k">FROM</span> dicom_send_queue
+ <span class="k">WHERE</span> status = <span class="s">'ERROR'</span>
+ <span class="k">ORDER BY</span> created <span class="k">DESC</span></pre></div></div></div>
+            <div class="qrow"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Servizi Philips fermi</div><div class="d">Servizi PACS non in esecuzione</div></span><span class="tag lang-ps">PowerShell</span><span class="d num">33×</span></button>
+              <div class="qbody"><div class="code"><div class="ch">PowerShell · server PACS<button class="copy" data-copy data-say="Comando copiato"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">Get-Service</span> -Name <span class="s">"Philips*"</span> | <span class="k">Where-Object</span> Status -ne Running</pre></div></div></div>
+            <div class="qrow"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Log del ricevitore DICOM</div><div class="d">Ultime 200 righe per AE title</div></span><span class="tag lang-sh">Bash</span><span class="d num">11×</span></button>
+              <div class="qbody"><div class="code"><div class="ch">Bash<button class="copy" data-copy data-say="Comando copiato"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">tail</span> -n 200 /var/log/isp/dicomreceiver.log | <span class="k">grep</span> -i <span class="s">"CT_SIEMENS_2"</span></pre></div></div></div>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#list"/></svg>Procedure</h2><span class="n">3</span></header>
+          <div class="pb rows" style="padding-top:2px;padding-bottom:4px">
+            <a class="row"><span class="lead"><svg class="i"><use href="#task"/></svg></span><span><div class="t">Riavvio ordinato dei servizi PACS</div><div class="d">fuori orario di refertazione · 8 passi</div></span><span class="kb">KB0000105</span></a>
+            <a class="row"><span class="lead"><svg class="i"><use href="#task"/></svg></span><span><div class="t">Collaudo storage dopo espansione</div><div class="d">checklist · 12 passi</div></span><span class="kb">KB0000109</span></a>
+            <a class="row"><span class="lead"><svg class="i"><use href="#file"/></svg></span><span><div class="t">Architettura IntelliSpace PACS 4.4</div><div class="d">nodi, porte, servizi</div></span><span class="kb">KB0000106</span></a>
+          </div>
+        </section>
+      </div>
+      <aside class="col">
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#copy"/></svg>Da copiare</h3></header>
+          <div class="facts">
+            <div class="fact"><span>Porta DICOM</span><span class="mono">104</span><button class="icon-btn sm" aria-label="Copia la porta" data-copy="104"><svg class="i sm"><use href="#copy"/></svg></button></div>
+            <div class="fact"><span>AE del PACS</span><span class="mono">PACS_SRV</span><button class="icon-btn sm" aria-label="Copia l'AE title" data-copy="PACS_SRV"><svg class="i sm"><use href="#copy"/></svg></button></div>
+            <div class="fact"><span>Servizio</span><span class="mono">PhilipsDicomReceiver</span><button class="icon-btn sm" aria-label="Copia il servizio" data-copy="PhilipsDicomReceiver"><svg class="i sm"><use href="#copy"/></svg></button></div>
+            <div class="fact"><span>Log</span><span class="mono" style="overflow:hidden;text-overflow:ellipsis">/var/log/isp/</span><button class="icon-btn sm" aria-label="Copia il percorso" data-copy="/var/log/isp/"><svg class="i sm"><use href="#copy"/></svg></button></div>
+          </div>
+          <div class="note lock" style="margin:0 14px 14px"><svg class="i"><use href="#lock"/></svg><div><b>Credenziali</b>Stanno nell'inventario di ogni cliente, non nella Wiki.</div></div>
+        </section>
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#issue"/></svg>Issue aperte</h3><span class="end"><span class="n">3</span></span></header>
+          <div class="pb rows" style="padding-top:2px;padding-bottom:4px">
+            <a class="row"><span class="lead mono" style="font-size:11px">#1041</span><span><div class="t">Worklist vuota sulla CT 2</div><div class="d">AUSL Imola</div></span><span class="badge info">Aperta</span></a>
+            <a class="row"><span class="lead mono" style="font-size:11px">#1038</span><span><div class="t">Invii lenti dalla RM di Lugo</div><div class="d">AUSL Romagna</div></span><span class="badge neutral">In attesa</span></a>
+            <a class="row"><span class="lead mono" style="font-size:11px">#1032</span><span><div class="t">Viewer lento sulle CT</div><div class="d">AO Estense</div></span><span class="badge info">Aperta</span></a>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#building"/></svg>Clienti che lo usano</h3><span class="end"><span class="n">14</span></span></header>
+          <div class="pb rows" style="padding-top:2px;padding-bottom:4px">
+            <a class="row"><span class="lead"><svg class="i"><use href="#building"/></svg></span><span><div class="t">AUSL Romagna Adriatica</div><div class="d">4 siti · router DICOM a Lugo</div></span><svg class="i sm" style="color:var(--faint)"><use href="#chevR"/></svg></a>
+            <a class="row"><span class="lead"><svg class="i"><use href="#building"/></svg></span><span><div class="t">Azienda Ospedaliera Estense</div><div class="d">3 siti</div></span><svg class="i sm" style="color:var(--faint)"><use href="#chevR"/></svg></a>
+            <a class="row"><span class="lead"><svg class="i"><use href="#building"/></svg></span><span><div class="t">AUSL Imola</div><div class="d">1 sito</div></span><svg class="i sm" style="color:var(--faint)"><use href="#chevR"/></svg></a>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ PAGINA IN FINESTRA ═════════════ -->
+<section class="screen" id="pagina" data-title="Wiki" data-note="La pagina si apre nella finestra di Archie sopra la scheda del sistema, come un cliente o una issue: ‹ › scorre gli errori noti dello stesso sistema senza perdere il punto.">
+  <div class="scroll under" aria-hidden="true" style="height:100%"><div class="wrap"><div class="crumbs">Sistemi</div><div class="band" style="height:128px"><h1>IntelliSpace PACS 4.4</h1></div><div class="sheetg"><div class="panel" style="height:420px"></div><div class="panel" style="height:300px"></div></div></div></div>
+  <div class="dim">
+    <div class="win" role="dialog" aria-label="Errore DICOM send dalla modalità">
+      <header class="band">
+        <div class="wm" aria-hidden="true">KB103</div>
+        <div class="bandrow">
+          <div style="min-width:0">
+            <h1>Errore DICOM send dalla modalità</h1>
+            <div class="sub"><span class="mono" style="color:#fff">KB0000103</span> · errore noto di <b>IntelliSpace PACS 4.4</b> · aggiornata il 25 nov</div>
+          </div>
+          <div class="acts">
+            <button class="bbtn solid"><svg class="i"><use href="#check"/></svg>Mi ha risolto</button>
+            <button class="bicon" aria-label="Modifica"><svg class="i"><use href="#pencil"/></svg></button>
+            <button class="bicon" aria-label="Altre azioni"><svg class="i"><use href="#more"/></svg></button>
+            <span class="nav3">2 di 6<button class="bicon" aria-label="Precedente"><svg class="i"><use href="#chevL"/></svg></button><button class="bicon" aria-label="Successivo"><svg class="i"><use href="#chevR"/></svg></button></span>
+            <button class="bicon" aria-label="Chiudi" data-go-screen="scheda"><svg class="i"><use href="#x"/></svg></button>
+          </div>
+        </div>
+        <div class="bprops"><span class="bp">risolta <b>14 volte</b> questo mese</span><span class="bp">ultima volta <b>ieri</b> su #1041</span><span class="bp"><b>5</b> passi</span><span class="bp">tag <b>dicom</b></span></div>
+      </header>
+      <div class="winb">
+        <article class="panel reading prose">
+          <p class="lead-q">La modalità segnala «Send failed» o «Association rejected» e gli studi non arrivano al PACS.</p>
+          <div class="note warn"><svg class="i"><use href="#warn"/></svg><div><b>Prima di tutto</b>Non riavviare il servizio di ricezione in orario di refertazione: si fermano tutte le modalità del sito.</div></div>
+          <h2>Procedura</h2>
+          <ol class="steps">
+            <li><span class="ck"></span><span class="tx">Annota AE title, IP e porta della modalità.</span></li>
+            <li><span class="ck"></span><span class="tx">Dal server PACS fai un echo DICOM verso la modalità.</span></li>
+            <li><span class="ck"></span><span class="tx">Se l'echo fallisce, controlla il nodo in <b>Configurazione › Nodi DICOM</b>: stesso AE title, maiuscole comprese.</span></li>
+            <li><span class="ck"></span><span class="tx">Se l'echo riesce, guarda la coda in errore.</span></li>
+            <li><span class="ck"></span><span class="tx">Rimanda gli studi e verifica in refertazione entro 2 minuti.</span></li>
+          </ol>
+          <div class="code"><div class="ch"><svg class="i sm"><use href="#terminal"/></svg>Bash · dal server PACS<button class="copy" data-copy data-say="Comando copiato"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">echoscu</span> -v -aet <span class="s">PACS_SRV</span> -aec <span class="s">CT_SIEMENS_2</span> 10.20.4.31 104</pre></div>
+          <h2>Perché succede</h2>
+          <p>Il PACS accetta solo le modalità che conosce: se l'AE title cambia dopo un aggiornamento della modalità, o il nodo è stato creato con le minuscole, l'associazione viene rifiutata prima ancora di inviare.</p>
+        </article>
+        <aside class="rail">
+          <section class="panel">
+            <header><h3><svg class="i"><use href="#server"/></svg>Sistema</h3></header>
+            <dl class="kv"><dt>Sistema</dt><dd>IntelliSpace PACS 4.4</dd><dt>Messaggio</dt><dd class="mono">Association rejected</dd><dt>Clienti</dt><dd>14</dd></dl>
+          </section>
+          <section class="panel">
+            <header><h3><svg class="i"><use href="#terminal"/></svg>Query collegata</h3></header>
+            <div class="pb" style="display:grid;gap:8px"><b style="font-size:13px">Coda DICOM in errore</b><button class="copy-l" data-copy="SELECT job_id, called_ae, status, err_msg, created FROM dicom_send_queue WHERE status = 'ERROR' ORDER BY created DESC" data-say="Query copiata" style="justify-self:start"><svg class="i sm"><use href="#copy"/></svg>Copia la query</button></div>
+          </section>
+          <section class="panel">
+            <header><h3><svg class="i"><use href="#history"/></svg>Attività recente</h3></header>
+            <div class="pb" style="font-size:12.5px;color:var(--muted);display:grid;gap:8px"><span><b style="color:var(--ink)">Michele Casadei</b> ha aggiunto il passo 5 · 25 nov</span><span><b style="color:var(--ink)">Valentina Orsi</b> ha segnato «Mi ha risolto» su #1041 · ieri</span></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ COMANDI E QUERY ═════════════ -->
+<section class="screen scroll" id="comandi" data-title="Comandi e query" data-note="Le query vivono dentro i sistemi; qui sono tutte insieme, raggruppate per sistema. Il testo si apre sul posto con «Copia», senza cambiare pagina.">
+  <div class="wrap">
+    <div class="qtools"><label class="field"><svg class="i"><use href="#search"/></svg><input placeholder="Cerca anche nel testo: ris_orders, Get-Service, echoscu…" aria-label="Cerca nei comandi"></label><div class="seg" role="group" aria-label="Linguaggio"><button aria-pressed="true">Tutti</button><button aria-pressed="false">SQL Oracle</button><button aria-pressed="false">PowerShell</button><button aria-pressed="false">Bash</button></div></div>
+    <div class="qgroups">
+      <section class="panel">
+        <header><h2><svg class="i"><use href="#server"/></svg>IntelliSpace PACS 4.4</h2><span class="n">4</span></header>
+        <div class="qacc">
+          <div class="qrow"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Coda DICOM in errore</div><div class="d">Ultimi 50 invii in errore</div></span><span class="tag lang-sql">SQL Oracle</span><span class="d num">28×</span></button><div class="qbody"><div class="code"><div class="ch">Oracle<button class="copy" data-copy><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">SELECT</span> job_id, called_ae, status, err_msg <span class="k">FROM</span> dicom_send_queue <span class="k">WHERE</span> status = <span class="s">'ERROR'</span></pre></div></div></div>
+          <div class="qrow"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Servizi Philips fermi</div><div class="d">Servizi PACS non in esecuzione</div></span><span class="tag lang-ps">PowerShell</span><span class="d num">33×</span></button><div class="qbody"><div class="code"><div class="ch">PowerShell<button class="copy" data-copy><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">Get-Service</span> -Name <span class="s">"Philips*"</span> | <span class="k">Where-Object</span> Status -ne Running</pre></div></div></div>
+          <div class="qrow"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Spazio libero sui volumi</div><div class="d">Tutti i dischi del server</div></span><span class="tag lang-ps">PowerShell</span><span class="d num">24×</span></button><div class="qbody"><div class="code"><div class="ch">PowerShell<button class="copy" data-copy><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">Get-PSDrive</span> -PSProvider FileSystem | <span class="k">Select-Object</span> Name, Free, Used</pre></div></div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <header><h2><svg class="i"><use href="#db"/></svg>RIS e worklist</h2><span class="n">3</span></header>
+        <div class="qacc">
+          <div class="qrow open"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Ordini RIS senza studio</div><div class="d">Ordini degli ultimi 2 giorni senza immagini</div></span><span class="tag lang-sql">SQL Oracle</span><span class="d num">40×</span></button><div class="qbody"><div class="code"><div class="ch">Oracle · database RIS<button class="copy" data-copy data-say="Query copiata"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">SELECT</span> accession_no, patient_id, sched_date
+  <span class="k">FROM</span> ris_orders o
+ <span class="k">WHERE NOT EXISTS</span> (<span class="k">SELECT</span> 1 <span class="k">FROM</span> pacs_studies s <span class="k">WHERE</span> s.accession_no = o.accession_no)
+   <span class="k">AND</span> sched_date &gt; SYSDATE - 2</pre></div></div></div>
+          <div class="qrow"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Utenti RIS bloccati</div><div class="d">Troppi tentativi falliti</div></span><span class="tag lang-sql">SQL Oracle</span><span class="d num">9×</span></button><div class="qbody"><div class="code"><div class="ch">Oracle<button class="copy" data-copy><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">SELECT</span> username, failed_logins <span class="k">FROM</span> ris_users <span class="k">WHERE</span> locked = 1</pre></div></div></div>
+        </div>
+      </section>
+      <section class="panel">
+        <header><h2><svg class="i"><use href="#route"/></svg>Rete del sito</h2><span class="n">1</span></header>
+        <div class="qacc">
+          <div class="qrow"><button class="qhead"><svg class="i cv"><use href="#chevR"/></svg><span><div class="t">Ping dei nodi del sito</div><div class="d">Raggiungibilità rapida da un elenco</div></span><span class="tag lang-sh">Bash</span><span class="d num">32×</span></button><div class="qbody"><div class="code"><div class="ch">Bash<button class="copy" data-copy><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">for</span> h <span class="k">in</span> $(cat nodi.txt); <span class="k">do</span> ping -c1 -W1 $h; <span class="k">done</span></pre></div></div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ NUOVA PAGINA A MODELLO ═════════════ -->
+<section class="screen scroll" id="nuovo" data-title="Nuova pagina" data-note="Si scrive partendo da un modello: un errore noto chiede messaggio, causa, passi e comandi, così ogni pagina si legge allo stesso modo e il percorso «Cosa succede?» la trova da sola.">
+  <div class="wrap">
+    <div class="kinds" role="group" aria-label="Tipo di pagina">
+      <button class="kind" aria-pressed="true"><b><svg class="i"><use href="#warn"/></svg>Errore noto</b><span>Un messaggio o un sintomo e come si risolve</span></button>
+      <button class="kind" aria-pressed="false"><b><svg class="i"><use href="#task"/></svg>Procedura</b><span>Un intervento programmato, passo per passo</span></button>
+      <button class="kind" aria-pressed="false"><b><svg class="i"><use href="#list"/></svg>Checklist</b><span>Controlli da spuntare con il reparto</span></button>
+      <button class="kind" aria-pressed="false"><b><svg class="i"><use href="#file"/></svg>Pagina libera</b><span>Architettura, note, tutto il resto</span></button>
+    </div>
+    <div class="form">
+      <section class="panel">
+        <header><h2><svg class="i"><use href="#warn"/></svg>Nuovo errore noto</h2></header>
+        <div class="fsec">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <label><span class="lbl">Sistema</span><select class="in"><option>IntelliSpace PACS 4.4</option><option>RIS e worklist</option></select></label>
+            <label><span class="lbl">Cosa vede il tecnico <em>· per il percorso guidato</em></span><select class="in"><option>Gli studi non arrivano dalla modalità</option></select></label>
+          </div>
+          <label><span class="lbl">Messaggio di errore <em>· com'è scritto sullo schermo, si cerca anche incollandolo</em></span><input class="in mono" value="Storage commitment failed"></label>
+          <label><span class="lbl">Titolo</span><input class="in" value="Commit di archiviazione fallito sulla modalità"></label>
+          <label><span class="lbl">Perché succede</span><textarea class="f">Il volume di archivio è quasi pieno e il PACS rifiuta la conferma di archiviazione.</textarea></label>
+          <div><span class="lbl">Come si risolve · passi</span>
+            <div class="steps-ed">
+              <div><b>1</b><input class="in" value="Controlla lo spazio con la query «Spazio libero sui volumi»."><button class="icon-btn sm" aria-label="Togli"><svg class="i sm"><use href="#x"/></svg></button></div>
+              <div><b>2</b><input class="in" value="Se sotto il 5%, avvisa il responsabile del sistema prima di spostare dati."><button class="icon-btn sm" aria-label="Togli"><svg class="i sm"><use href="#x"/></svg></button></div>
+              <div><b>3</b><input class="in" placeholder="Aggiungi un passo…"><span></span></div>
+            </div>
+          </div>
+          <div><span class="lbl">Comandi e query</span><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="tag lang-ps">Spazio libero sui volumi <svg class="i sm"><use href="#x"/></svg></span><button class="btn sm"><svg class="i sm"><use href="#plus"/></svg>Collega una query</button><button class="btn sm"><svg class="i sm"><use href="#terminal"/></svg>Scrivi un comando</button></div></div>
+        </div>
+      </section>
+      <aside style="display:grid;gap:16px">
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#eye"/></svg>Come la troveranno</h3></header>
+          <div class="preview-mini">
+            <span>Nel percorso: <b>IntelliSpace PACS</b> › <b>Gli studi non arrivano</b></span>
+            <span>Cercando: <b class="mono">storage commitment</b></span>
+            <span>Nella scheda del sistema, tra gli errori noti</span>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#tag"/></svg>Altro</h3></header>
+          <div class="fsec">
+            <label><span class="lbl">Tag</span><input class="in" value="dicom, storage"></label>
+            <label><span class="lbl">Clienti dove è successo <em>· facoltativo</em></span><input class="in" placeholder="Cerca un cliente"></label>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <div class="savebar" role="region" aria-label="Modifiche in sospeso"><span class="d"></span><span class="m"><b>Nuovo errore noto</b> · si pubblica nella scheda di IntelliSpace PACS 4.4</span><button class="btn">Salva come bozza</button><button class="btn btn-primary">Pubblica</button></div>
+  </div>
+</section>
+
+<section class="screen scroll" id="tutte" data-title="Wiki" data-note="Tutte le pagine resta come elenco di Archie (vista non disegnata in questa anteprima).">
+  <div class="wrap"><div class="panel pb" style="color:var(--muted)">L'elenco di tutte le pagine è il solito elenco di Archie, con viste per tipo (Errori noti, Procedure, Checklist, Libere) e filtri dalle intestazioni.</div></div>
+</section>
+
+    </div>
+  </div>
+</div>
+
+<script src="wk.js"></script>
+<script>
+(() => {
+  document.querySelectorAll('.qhead').forEach((h) => h.addEventListener('click', () => h.closest('.qrow').classList.toggle('open')))
+  const pick = (sel) => document.querySelectorAll(sel).forEach((b) => b.addEventListener('click', () => document.querySelectorAll(sel).forEach((x) => x.setAttribute('aria-pressed', String(x === b)))))
+  pick('[data-sys]'); pick('[data-sym]'); pick('.kind')
+})()
+</script>
+</body>
+</html>

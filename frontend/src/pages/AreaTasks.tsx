@@ -1,5 +1,6 @@
+import { giorni, usePublicSettings } from '../features/settings/publicSettings'
 import * as React from 'react'
-import { Box, Button, ButtonBase, Stack, Tooltip, Typography } from '@mui/material'
+import { Box, Button, Stack, Tooltip, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
@@ -18,18 +19,18 @@ import { buildQuery } from '@shared/utils/nav'
 import EntityListCard from '@shared/ui/EntityListCard'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
-import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
+import { columnDateRange, type ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import type { MobileCardRenderFn } from '@shared/ui/MobileCardList'
 import { useExportCsv } from '@shared/ui/useExportCsv'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
-import { IssuePriorityMark } from '../features/issues/IssueBadges'
+import { AreaMenu, PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, DueChip, PersonDot, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
+import { IssuePriorityMark, PriorityChip } from '../features/issues/IssueBadges'
 import AreaTaskDetail from '../features/areatasks/AreaTaskDetail'
 import AreaTaskDialog from '../features/areatasks/AreaTaskDialog'
 import ConvertToIssueDialog from '../features/areatasks/ConvertToIssueDialog'
-import AreaTaskKpis, { useAreaTaskStats } from '../features/areatasks/AreaTaskKpis'
-import { TaskDue, TaskStatusBadge, ddmmyyyy } from '../features/areatasks/taskUi'
+import { AreaTaskStatusAside, useAreaTaskStats } from '../features/areatasks/AreaTaskKpis'
+import { TaskDue, TaskStatusBadge, ddmmyyyy, isOpenTask } from '../features/areatasks/taskUi'
 import {
   NEXT_STATUS, PRIORITY_META, STATUS_META,
   createEmptyTaskForm, extractFieldErrors, formToPayload,
@@ -40,8 +41,8 @@ type AreaOption = { id: number; label: string }
 type RawUser = { id: number; full_name?: string; username?: string }
 type TaskView = 'open' | 'mine' | 'late' | 'nobody' | 'done' | 'all'
 const VIEWS: TaskView[] = ['open', 'mine', 'late', 'nobody', 'done', 'all']
-type ColQ = { title: string; assigned: string }
-const EMPTY_COLQ: ColQ = { title: '', assigned: '' }
+type ColQ = { title: string; assigned: string; created: string; comments: string }
+const EMPTY_COLQ: ColQ = { title: '', assigned: '', created: '', comments: '' }
 type ViewState = { view: TaskView; area: string; priority: string[]; status: string[] }
 
 const VIEW_PARAMS: Record<TaskView, Record<string, string>> = {
@@ -75,6 +76,7 @@ const renderTaskCard: MobileCardRenderFn<AreaTaskRow> = ({ row, onOpen }) => (
 )
 
 export default function AreaTasks() {
+  const hideDays = usePublicSettings().area_tasks_hide_completed_days
   const { me, hasPerm } = useAuth()
   const toast = useToast()
   const undoToast = useUndoToast()
@@ -88,7 +90,7 @@ export default function AreaTasks() {
 
   const grid = useServerGrid({
     defaultOrdering: 'due_date',
-    allowedOrderingFields: ['due_date', 'status', 'title', 'created_at', 'updated_at'],
+    allowedOrderingFields: ['due_date', 'status', 'title', 'created_at', 'updated_at', 'id', 'priority', 'assigned_to_name', 'comments_count'],
     defaultPageSize: 25,
   })
 
@@ -138,6 +140,8 @@ export default function AreaTasks() {
   const listParams = React.useMemo(() => buildDrfListParams({
     search: grid.search,
     ordering: grid.ordering,
+    // Priorità e stato nel loro ordine (non alfabetico); l'assegnatario per cognome.
+    orderingMap: { priority: 'priority_rank', status: 'status_rank', assigned_to_name: 'assigned_to__last_name' },
     page0: grid.paginationModel.page,
     pageSize: grid.paginationModel.pageSize,
     extra: {
@@ -148,6 +152,8 @@ export default function AreaTasks() {
       ...(fAssigned !== '' ? { assigned_to: fAssigned } : {}),
       ...(colQ.title ? { title_q: colQ.title } : {}),
       ...(colQ.assigned ? { assigned_q: colQ.assigned } : {}),
+      ...(colQ.created ? (({ after, before }) => ({ ...(after ? { created_after: after } : {}), ...(before ? { created_before: before } : {}) }))(columnDateRange(colQ.created)) : {}),
+      ...(colQ.comments ? { has_comments: colQ.comments === 'yes' } : {}),
     },
   }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, area, view, fPriority, fStatus, fAssigned, colQ])
 
@@ -294,8 +300,8 @@ export default function AreaTasks() {
 
   // ── Colonne: stessa resa delle Issue ───────────────────────────────────────
   const columns = React.useMemo<GridColDef<AreaTaskRow>[]>(() => [
-    { field: 'id', headerName: 'ID', width: 62, sortable: false, renderCell: ({ row }) => <Typography component="span" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: 'text.secondary' }}>#{row.id}</Typography> },
-    { field: 'priority', headerName: 'Priorità', width: 91, sortable: false, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><IssuePriorityMark priority={row.priority} /></Box> },
+    { field: 'id', headerName: 'ID', width: 62, renderCell: ({ row }) => <Typography component="span" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: 'text.secondary' }}>#{row.id}</Typography> },
+    { field: 'priority', headerName: 'Priorità', width: 108, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><PriorityChip priority={row.priority} /></Box> },
     { field: 'status', headerName: 'Stato', width: 132, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><TaskStatusBadge status={row.status} /></Box> },
     {
       field: 'title', headerName: 'Titolo', flex: 1, minWidth: 240,
@@ -311,13 +317,13 @@ export default function AreaTasks() {
         </Box>
       ),
     },
-    { field: 'area_label', headerName: 'Area', width: 120, sortable: false, renderCell: ({ row }) => <Typography noWrap sx={{ fontSize: 13 }}>{row.area_label}</Typography> },
     {
-      field: 'assigned_to_name', headerName: 'Assegnato a', width: 140, sortable: false,
-      renderCell: ({ row }) => row.assigned_to_name ? <Typography noWrap sx={{ fontSize: 13 }}>{row.assigned_to_name}</Typography> : <Typography sx={{ fontSize: 13, color: 'text.disabled' }}>Da assegnare</Typography>,
+      field: 'assigned_to_name', headerName: 'Assegnato a', width: 150,
+      renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}><PersonDot id={row.assigned_to} name={row.assigned_to_name} emptyLabel="Da assegnare" /></Box>,
     },
-    { field: 'due_date', headerName: 'Scadenza', width: 123, renderCell: ({ row }) => <Typography variant="body2" component="span"><TaskDue task={row} /></Typography> },
-    { field: 'created_at', headerName: 'Creato', width: 110, renderCell: ({ row }) => <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{ddmmyyyy(row.created_at)}</Typography> },
+    { field: 'due_date', headerName: 'Scadenza', width: 150, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}><DueChip date={row.due_date} open={isOpenTask(row)} lateWord="scaduto" /></Box> },
+    { field: 'comments_count', headerName: 'Commenti', width: 104, renderCell: ({ row }) => <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>{row.comments_count ? commentChip(row.comments_count) : <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>}</Box> },
+    { field: 'created_at', headerName: 'Creato', width: 120, renderCell: ({ row }) => <Typography variant="body2" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{ddmmyyyy(row.created_at)}</Typography> },
   ], [])
 
   const filterConfig = React.useMemo<Record<string, ColumnFilterConfig>>(() => {
@@ -366,7 +372,7 @@ export default function AreaTasks() {
     if (view === 'late') return { title: 'Nessun task scaduto', subtitle: 'Tutti i task aperti sono nei tempi.' }
     if (view === 'mine') return { title: 'Nessun task assegnato a te', subtitle: 'Quando qualcuno ti assegna un task lo trovi qui.' }
     if (view === 'nobody') return { title: 'Nessun task da assegnare', subtitle: 'Ogni task aperto ha qualcuno che lo segue.' }
-    if (view === 'done') return { title: 'Nessun task completato di recente', subtitle: 'I completati restano in elenco per 3 giorni dalla chiusura.' }
+    if (view === 'done') return { title: 'Nessun task completato di recente', subtitle: `I completati restano in elenco per ${giorni(hideDays)} dalla chiusura.` }
     return { title: 'Nessun task', subtitle: area === '' ? 'Non ci sono task aperti.' : `Non ci sono task aperti nell'area ${areaLabel(area)}.` }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grid, colQActive, hasActiveFilters, resetFilters, view, area, areaOptions])
@@ -395,57 +401,41 @@ export default function AreaTasks() {
   const canCreate = createAreaId !== null && (area === '' || area === createAreaId)
   const createHint = createAreaId === null ? (isSuperuser ? "Seleziona un'area" : 'Nessuna area assegnata al tuo profilo') : !canCreate ? `Puoi creare task solo nell'area ${createAreaLabel}` : ''
 
-  const areaSwitch = (
-    <Box role="group" aria-label="Area" sx={{ display: 'inline-flex', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'archie.surface2' }}>
-      {[...areaOptions.map((a) => ({ key: String(a.id), label: a.label, mine: a.id === myAreaId })), { key: 'all', label: 'Tutte', mine: false }].map((o) => {
-        const on = o.key === areaKey
-        return (
-          <ButtonBase key={o.key} aria-pressed={on} onClick={() => setArea(o.key)} sx={{
-            height: 28, px: 1.25, gap: 0.75, borderRadius: '6px', fontSize: 13, fontWeight: 550, color: on ? 'text.primary' : 'text.secondary',
-            bgcolor: on ? 'background.paper' : 'transparent', boxShadow: on ? (t) => `0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px ${t.palette.divider}` : 'none',
-            '&:hover': { color: 'text.primary' }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing },
-          }}>
-            {o.label}
-            {o.mine ? <Box component="small" sx={{ fontSize: 10, fontWeight: 600, color: 'primary.main', bgcolor: 'archie.field', borderRadius: '4px', px: 0.625 }}>la tua</Box> : null}
-          </ButtonBase>
-        )
-      })}
-    </Box>
+  const areaMenu = (
+    <AreaMenu<string> value={areaKey} onChange={setArea}
+      options={[...areaOptions.map((a) => ({ key: String(a.id), label: a.label, mine: a.id === myAreaId })), { key: 'all', label: 'Tutte' }]} />
   )
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Task di area"
-        inline={areaSwitch}
-        meta={stats ? <><b>{stats.open}</b> aperti · <Box component="b" sx={{ color: stats.overdue ? 'error.main' : undefined }}>{stats.overdue}</Box> scaduti · <b>{stats.mine}</b> assegnati a te</> : undefined}
-        actions={
+        tab={areaMenu}
+        primary={
           <Tooltip title={createHint}>
             <span><Button startIcon={<AddIcon />} variant="contained" disabled={!canCreate} onClick={() => void openCreate()}>Nuovo task</Button></span>
           </Tooltip>
         }
       />
-      <AreaTaskKpis s={stats} view={view} onView={setView} statusPick={fStatus}
-        onStatusPick={(k) => { setSavedId(null); setViewRaw('', { patch: { page: 1, stato: fStatus.length === 1 && fStatus[0] === k ? '' : k }, keepOpen: true }) }} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={<AreaTaskStatusAside s={stats} statusPick={fStatus}
+            onStatusPick={(k) => { setSavedId(null); setViewRaw('', { patch: { page: 1, stato: fStatus.length === 1 && fStatus[0] === k ? '' : k }, keepOpen: true }) }} />}
           tabs={[
-            { key: 'open', label: 'Aperti', count: stats?.open },
-            { key: 'mine', label: 'I miei', count: stats?.mine },
-            { key: 'late', label: 'Scaduti', count: stats?.overdue, tone: stats?.overdue ? 'alert' : undefined },
-            { key: 'nobody', label: 'Da assegnare', count: stats?.unassigned },
-            { key: 'done', label: 'Completati', count: stats?.done_recent },
-            { key: 'all', label: 'Tutti', count: stats ? stats.open + stats.done_recent : undefined },
+            { key: 'open', label: 'Aperti', state: 'info', icon: 'task', count: stats?.open, ctx: stats ? <><b>{stats.created_week}</b> nuovi in 7 gg</> : null },
+            { key: 'mine', label: 'I miei', icon: 'user', count: stats?.mine, ctx: stats ? <><b>{stats.mine_in_progress}</b> in corso</> : null },
+            { key: 'late', label: 'Scaduti', state: 'error', icon: 'clock', count: stats?.overdue, tone: stats?.overdue ? 'alert' : undefined, ctx: stats ? (stats.due_today ? <><b>{stats.due_today}</b> oggi</> : <><b>{stats.due_week}</b> entro 7 gg</>) : null },
+            { key: 'nobody', label: 'Da assegnare', state: 'warning', icon: 'userPlus', count: stats?.unassigned, ctx: 'nessuno li segue', nudge: stats?.unassigned ? { label: 'assegna', tone: 'warning' } : undefined },
+            { key: 'done', label: 'Completati', state: 'success', icon: 'checkCircle', count: stats?.done_recent, ctx: <>in {giorni(hideDays)}</> },
+            { key: 'all', label: 'Tutti', icon: 'layers', count: stats ? stats.open + stats.done_recent : undefined },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={
-            <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}
-              sx={{ color: 'primary.main', fontWeight: 550, display: { xs: 'none', sm: 'inline-flex' } }}>
-              Salva vista
-            </Button>
+            <SaveViewButton onClick={() => setSaveOpen(true)} />
           }
         />
         <SaveViewDialog open={saveOpen} onClose={() => setSaveOpen(false)}
@@ -484,12 +474,14 @@ export default function AreaTasks() {
             username: me?.username,
             filterConfig,
             emptyState,
-            defaultHiddenColumns: area === '' ? [] : ['area_label'],
+            defaultHiddenColumns: ['comments_count'],
             columnSearch: {
               open: colSearchOpen,
               fields: {
                 title: { value: colQ.title, onChange: setCol('title'), placeholder: 'Titolo' },
                 assigned_to_name: { value: colQ.assigned, onChange: setCol('assigned'), placeholder: 'Nome' },
+                created_at: { value: colQ.created, dateRange: true, onChange: setCol('created') },
+                comments_count: { value: colQ.comments, allLabel: 'Tutti', onChange: setCol('comments'), options: [{ value: 'yes', label: 'Sì' }, { value: 'no', label: 'No' }] },
               },
             },
             rows,

@@ -38,18 +38,6 @@ class LookupBase(TimeStampedModel):
     def __str__(self):
         return self.label
 
-class CustomerStatus(LookupBase):
-    class Meta:
-        verbose_name = "Customer status"
-        verbose_name_plural = "Customer Statuses"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["key"],
-                condition=models.Q(deleted_at__isnull=True),
-                name="ux_customer_statuses_key_active",
-            )
-        ]
-
 class SiteStatus(LookupBase):
     class Meta:
         verbose_name = "Site status"
@@ -91,6 +79,23 @@ class InventoryType(LookupBase):
                 name="ux_inventory_types_key_active",
             )
         ]
+
+class GroupProfile(models.Model):
+    """Impostazioni di un gruppo di utenti (spec 2026-11-23): per ora solo il lato predefinito."""
+    group = models.OneToOneField("auth.Group", on_delete=models.CASCADE, related_name="profile")
+    default_asset_side = models.CharField(
+        max_length=16, blank=True, default="",
+        choices=[("", "Nessuno"), ("inventory", "IT Asset"), ("device", "Device")],
+        verbose_name="Lato predefinito",
+    )
+
+    class Meta:
+        verbose_name = "Impostazioni del gruppo"
+        verbose_name_plural = "Impostazioni dei gruppi"
+
+    def __str__(self):
+        return f"Gruppo {self.group_id}"
+
 
 class AppSetting(TimeStampedModel):
     key = models.CharField(max_length=128, unique=True)
@@ -147,6 +152,13 @@ class UserProfile(models.Model):
         default=False, verbose_name="Segreteria rimborsi spese",
         help_text="Se attivo, l'utente può vedere tutte le note spese dei dipendenti e "
                    "validarle/rifiutarle. Impostabile solo da admin.",
+    )
+    # Lato predefinito di Site Repository e Manutenzione (spec 2026-11-23):
+    # "" = come il gruppo, "inventory" = IT Asset, "device" = Device. Impostabile solo da admin.
+    default_asset_side = models.CharField(
+        max_length=16, blank=True, default="",
+        choices=[("", "Come il gruppo"), ("inventory", "IT Asset"), ("device", "Device")],
+        verbose_name="Lato predefinito",
     )
     birth_date = models.DateField(
         null=True, blank=True, verbose_name="Data di nascita",
@@ -352,7 +364,6 @@ class AreaTask(TimeStampedModel):
     ]
 
     # Nascondi i task completati dalle liste dopo N giorni dal completamento.
-    HIDE_COMPLETED_AFTER_DAYS = 3
 
     area = models.ForeignKey(
         'attendance.LeaveArea',
@@ -366,8 +377,9 @@ class AreaTask(TimeStampedModel):
         max_length=16, choices=STATUS_CHOICES, default=STATUS_DA_FARE, verbose_name='Stato',
     )
     # Stesse causali delle Issue (Philips, Elco, Cliente, Exprivia, Altro).
+    # Dall'elenco «Motivi dell'attesa» delle Impostazioni di Archie (spec 2026-11-23).
     waiting_reason = models.CharField(
-        max_length=20, choices=[('philips', 'Philips'), ('elco', 'Elco'), ('cliente', 'Cliente'), ('exprivia', 'Exprivia'), ('altro', 'Altro')],
+        max_length=64,
         blank=True, default='', verbose_name='In attesa di',
     )
     due_date = models.DateField(null=True, blank=True, verbose_name='Scadenza')

@@ -6,11 +6,10 @@ from crm.models import Customer
 
 
 @pytest.mark.django_db
-def test_audit_detail_normalizes_changes_and_exposes_entity_path(api_client, superuser, customer_status):
+def test_audit_detail_normalizes_changes_and_exposes_entity_path(api_client, superuser):
     customer = Customer.objects.create(
         name="Acme",
         display_name="Acme Srl",
-        status=customer_status,
         created_by=superuser,
         updated_by=superuser,
     )

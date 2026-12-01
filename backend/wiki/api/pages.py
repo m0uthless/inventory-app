@@ -21,13 +21,15 @@ from django.db import models as django_models
 from django.http import HttpResponse
 from django.conf import settings
 from rest_framework.permissions import IsAuthenticated
-from wiki.models import WikiPage, WikiPageFavorite, WikiPageRating, WikiPageRevision
+from wiki.models import WikiPage, WikiPageFavorite, WikiPageKind, WikiPageRating, WikiPageRevision, WikiPageVisit
+from wiki.structure import build_markdown, clean_structure
 from portal.permissions import IsInternalOrPortalDedicatedApp
 from wiki.api.helpers import _markdown_to_html, _markdown_to_plain_text, _slug_is_available, _suggest_available_slug
 from wiki.api.stats import invalidate_wiki_stats_cache
 
 class WikiPageSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
+    system_name = serializers.CharField(source="system.name", read_only=True, default=None)
     average_rating = serializers.SerializerMethodField()
     rating_count = serializers.SerializerMethodField()
     current_user_rating = serializers.SerializerMethodField()
@@ -98,6 +100,24 @@ class WikiPageSerializer(serializers.ModelSerializer):
         full = f"{u.first_name} {u.last_name}".strip()
         return full or u.username
 
+    def validate(self, attrs):
+        # Pagine a modello: si validano i campi e il testo si rigenera da lì.
+        inst = self.instance
+        kind = attrs.get("kind", getattr(inst, "kind", WikiPageKind.LIBERA))
+        if kind != WikiPageKind.LIBERA:
+            touched = {"kind", "structure", "summary"} & set(attrs)
+            if inst is None or touched:
+                structure = clean_structure(kind, attrs.get("structure", getattr(inst, "structure", {}) if inst else {}))
+                attrs["structure"] = structure
+                summary = attrs.get("summary", getattr(inst, "summary", None))
+                attrs["content_markdown"] = build_markdown(kind, summary, structure)
+        else:
+            if "kind" in attrs:
+                attrs["structure"] = {}
+            if inst is None and not (attrs.get("content_markdown") or "").strip():
+                raise serializers.ValidationError({"content_markdown": "Il testo della pagina è obbligatorio."})
+        return attrs
+
     class Meta:
         model = WikiPage
         fields = [
@@ -107,9 +127,13 @@ class WikiPageSerializer(serializers.ModelSerializer):
             "slug",
             "category",
             "category_name",
+            "system",
+            "system_name",
             "summary",
             "tags",
             "content_markdown",
+            "kind",
+            "structure",
             "is_published",
             "view_count",
             "average_rating",
@@ -129,6 +153,7 @@ class WikiPageSerializer(serializers.ModelSerializer):
             "deleted_at",
         ]
         read_only_fields = ["kb_code", "view_count", "created_by"]
+        extra_kwargs = {"content_markdown": {"required": False, "allow_blank": True}}
 
 
 class WikiPageViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewSet):
@@ -139,7 +164,7 @@ class WikiPageViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     serializer_class = WikiPageSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
 
-    filterset_fields = ["category", "is_published", "slug"]
+    filterset_fields = ["category", "is_published", "slug", "kind", "system"]
     search_fields = ["title", "slug", "summary", "content_markdown"]
     ordering_fields = [
         "title",
@@ -156,7 +181,7 @@ class WikiPageViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
     def get_queryset(self):
         qs = (
             WikiPage.objects
-            .select_related("category", "created_by", "updated_by")
+            .select_related("category", "system", "created_by", "updated_by")
             .annotate(
                 average_rating=django_models.Avg("ratings__rating"),
                 rating_count=django_models.Count("ratings", distinct=True),
@@ -315,9 +340,84 @@ class WikiPageViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
 
     @action(detail=True, methods=["post"], url_path="view", permission_classes=[IsAuthenticated, IsInternalOrPortalDedicatedApp])
     def record_view(self, request, pk=None):
-        """Incrementa il contatore visualizzazioni atomicamente."""
-        WikiPage.objects.filter(pk=pk).update(view_count=django_models.F("view_count") + 1)
+        """Incrementa il contatore visualizzazioni e ricorda dove l'utente è arrivato
+        («Riprendi da dove eri»: `section` è il titolo della sezione, facoltativo)."""
+        page = self.get_object()
+        section = request.data.get("section") if isinstance(request.data, dict) else None
+        section = section.strip()[:160] if isinstance(section, str) else ""
+        if not (isinstance(request.data, dict) and request.data.get("section_only")):
+            WikiPage.objects.filter(pk=page.pk).update(view_count=django_models.F("view_count") + 1)
+        WikiPageVisit.objects.update_or_create(
+            page=page, user=request.user, defaults={"visited_at": timezone.now(), "section": section},
+        )
         return Response({"ok": True})
+
+    @action(detail=False, methods=["get"], url_path="recent")
+    def recent(self, request):
+        """Le ultime pagine aperte dall'utente, con la sezione dove era arrivato."""
+        visible = self.get_queryset().values("pk")
+        visits = (
+            WikiPageVisit.objects.filter(user=request.user, page__in=visible, page__deleted_at__isnull=True)
+            .select_related("page", "page__category").order_by("-visited_at")[:5]
+        )
+        return Response([{
+            "id": v.page_id, "title": v.page.title, "kb_code": v.page.kb_code, "kind": v.page.kind,
+            "category_name": v.page.category.name if v.page.category else None,
+            "section": v.section, "visited_at": v.visited_at.isoformat(),
+        } for v in visits])
+
+    @action(detail=False, methods=["get"], url_path="changes")
+    def changes(self, request):
+        """Cosa è cambiato: ultime modifiche e pagine nuove, dal più recente."""
+        visible = self.get_queryset().filter(is_published=True).values("pk")
+        revs = (
+            WikiPageRevision.objects.filter(page__in=visible)
+            .select_related("page", "saved_by").order_by("-saved_at")[:12]
+        )
+        out = []
+        for r in revs:
+            # La revisione è la versione PRIMA del salvataggio: chi ha salvato è updated_by della pagina
+            # solo per l'ultima; per le altre resta saved_by, che coincide con chi ha avviato la modifica.
+            u = r.saved_by
+            name = (f"{u.first_name} {u.last_name}".strip() or u.username) if u else None
+            out.append({"kind": "update", "page_id": r.page_id, "title": r.page.title, "by": name, "at": r.saved_at.isoformat()})
+        news = self.get_queryset().filter(is_published=True).select_related("created_by").order_by("-created_at")[:6]
+        for p in news:
+            u = p.created_by
+            name = (f"{u.first_name} {u.last_name}".strip() or u.username) if u else None
+            out.append({"kind": "create", "page_id": p.id, "title": p.title, "by": name, "at": p.created_at.isoformat()})
+        out.sort(key=lambda x: x["at"], reverse=True)
+        seen, uniq = set(), []
+        for x in out:
+            key = (x["page_id"], x["kind"], x["at"][:16])
+            if key not in seen:
+                seen.add(key)
+                uniq.append(x)
+        return Response(uniq[:8])
+
+    @action(detail=True, methods=["get"], url_path="usage")
+    def usage(self, request, pk=None):
+        """Dove è usata come procedura: issue chiuse grazie alla pagina e issue aperte (solo quelle visibili)."""
+        from issues.models import Issue, IssueStatus
+        from issues.visibility import can_see_all_areas, visible_issues_q
+        from wiki.models import WikiEntityType, WikiLink
+
+        page = self.get_object()
+        ids = WikiLink.objects.filter(page=page, entity_type=WikiEntityType.ISSUE, deleted_at__isnull=True).values("entity_id")
+        issues = Issue.objects.filter(pk__in=ids, deleted_at__isnull=True)
+        if not can_see_all_areas(request.user):
+            issues = issues.filter(visible_issues_q(request.user))
+        done = issues.filter(status__in=[IssueStatus.RESOLVED, IssueStatus.CLOSED])
+        open_ = issues.exclude(status__in=[IssueStatus.RESOLVED, IssueStatus.CLOSED]).select_related("customer").order_by("-updated_at")[:6]
+        last = issues.order_by("-updated_at").values_list("updated_at", flat=True).first()
+        return Response({
+            "resolved_count": done.count(),
+            "last_used_at": last.isoformat() if last else None,
+            "open": [{
+                "id": i.id, "title": i.title, "status": i.status, "status_label": i.get_status_display(),
+                "customer_name": getattr(i.customer, "name", None) if i.customer_id else None,
+            } for i in open_],
+        })
 
     @action(
         detail=True, methods=["post", "delete"], url_path="favorite",
@@ -393,6 +493,8 @@ class WikiPageViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelVi
                 summary=instance.summary,
                 tags=instance.tags,
                 content_markdown=instance.content_markdown or "",
+                kind=instance.kind,
+                structure=instance.structure or {},
                 saved_by=self.request.user,
             )
             updated = serializer.save(updated_by=self.request.user)

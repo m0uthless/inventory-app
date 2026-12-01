@@ -165,7 +165,6 @@ export default function PortalAccess() {
             columns,
             loading,
             rowCount: grid.rowCount,
-            rowHeight: 54,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,

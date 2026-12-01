@@ -71,8 +71,8 @@ def _seed_event(actor, customer):
     )
 
 
-def test_portal_user_cannot_read_audit_events(api_client, customer_status):
-    customer = Customer.objects.create(name="AuditContain1", status=customer_status)
+def test_portal_user_cannot_read_audit_events(api_client):
+    customer = Customer.objects.create(name="AuditContain1")
     portal_user = _make_portal_user(customer)
     _seed_event(portal_user, customer)
 
@@ -82,8 +82,8 @@ def test_portal_user_cannot_read_audit_events(api_client, customer_status):
     assert resp.status_code in (403, 404)
 
 
-def test_internal_user_without_audit_permission_is_denied(api_client, customer_status):
-    customer = Customer.objects.create(name="AuditContain2", status=customer_status)
+def test_internal_user_without_audit_permission_is_denied(api_client):
+    customer = Customer.objects.create(name="AuditContain2")
     internal_user = _make_internal_user(with_audit_perm=False)
     _seed_event(internal_user, customer)
 
@@ -93,11 +93,11 @@ def test_internal_user_without_audit_permission_is_denied(api_client, customer_s
     assert resp.status_code in (403, 404)
 
 
-def test_dual_profile_user_in_portal_ambito_is_denied_even_with_permission(api_client, customer_status):
+def test_dual_profile_user_in_portal_ambito_is_denied_even_with_permission(api_client):
     """Caso VER-001: un utente "duale" con audit.view_auditevent MA loggato
     dal frontend Portal (ambito="portal" in sessione) non deve poter leggere
     l'audit interno nella stessa sessione."""
-    customer = Customer.objects.create(name="AuditContain3", status=customer_status)
+    customer = Customer.objects.create(name="AuditContain3")
     dual_user = _make_internal_user(with_audit_perm=True)
     _seed_event(dual_user, customer)
 
@@ -114,10 +114,10 @@ def test_dual_profile_user_in_portal_ambito_is_denied_even_with_permission(api_c
     assert resp2.status_code == 200
 
 
-def test_internal_user_with_permission_and_no_ambito_is_allowed(api_client, customer_status):
+def test_internal_user_with_permission_and_no_ambito_is_allowed(api_client):
     """Sessioni precedenti a questa modifica, senza SESSION_AMBITO_KEY:
     comportamento invariato, non devono rompersi."""
-    customer = Customer.objects.create(name="AuditContain4", status=customer_status)
+    customer = Customer.objects.create(name="AuditContain4")
     internal_user = _make_internal_user(with_audit_perm=True)
     _seed_event(internal_user, customer)
 
@@ -128,8 +128,8 @@ def test_internal_user_with_permission_and_no_ambito_is_allowed(api_client, cust
     assert resp.status_code == 200
 
 
-def test_superuser_always_allowed_regardless_of_ambito(api_client, superuser, customer_status):
-    customer = Customer.objects.create(name="AuditContain5", status=customer_status)
+def test_superuser_always_allowed_regardless_of_ambito(api_client, superuser):
+    customer = Customer.objects.create(name="AuditContain5")
     _seed_event(superuser, customer)
 
     api_client.force_authenticate(user=superuser)

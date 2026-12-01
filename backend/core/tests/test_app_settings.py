@@ -11,7 +11,7 @@ from django.core import mail
 from rest_framework.test import APIClient
 
 from audit.models import AuditEvent
-from core.app_settings import get_setting, office_emails
+from core.app_settings import get_setting, office_emails, vendor_list
 from core.models import AppSetting
 from core.testing import grant_via_group, make_archie_user
 
@@ -46,9 +46,11 @@ def test_get_requires_permission():
 
 def test_get_returns_defaults_without_rows():
     data = _client(_manager()).get(URL).json()
-    assert [s["key"] for s in data["sections"]] == ["contracts", "maintenance"]
-    assert [s["label"] for s in data["sections"]] == ["Contratti", "Manutenzione"]
-    assert _values(data) == {
+    assert [s["key"] for s in data["sections"]] == ["general", "contracts", "maintenance", "issues", "notifications", "area_tasks", "uploads"]
+    assert [s["label"] for s in data["sections"]] == ["Anagrafiche", "Contratti", "Manutenzione", "Issue", "Notifiche", "Task di area", "Allegati"]
+    # Le voci di prima, con i loro predefiniti (le nuove sono in test_app_settings_more.py).
+    assert {k: v for k, v in _values(data).items() if k in {"general.vendors", "contracts.reminder_emails", "contracts.reminder_default_days", "contracts.reminder_every_days", "maintenance.office_emails"}} == {
+        "general.vendors": ["Biotron", "Philips", "Medical Imaging"],
         "contracts.reminder_emails": "",
         "contracts.reminder_default_days": 90,
         "contracts.reminder_every_days": 10,
@@ -122,3 +124,60 @@ def test_non_archie_user_forbidden_even_with_permission():
     user.user_permissions.add(Permission.objects.get(codename="manage_app_settings"))
     user = User.objects.get(pk=user.pk)
     assert _client(user).get(URL).status_code == 403
+
+
+# ─── Elenco «Vendor» (spec 2026-11-21) ──────────────────────────────────────
+
+VENDORS_URL = "/api/vendors/"
+
+
+def test_vendors_default():
+    assert get_setting("general.vendors") == ["Biotron", "Philips", "Medical Imaging"]
+    assert vendor_list() == ["Biotron", "Philips", "Medical Imaging"]
+
+
+def test_vendors_setting_kind_lines():
+    data = _client(_manager()).get(URL).json()
+    general = next(s for s in data["sections"] if s["key"] == "general")
+    row = next(x for x in general["settings"] if x["key"] == "general.vendors")
+    assert row["kind"] == "lines"
+    assert row["label"] == "Vendor"
+    assert row["default"] == ["Biotron", "Philips", "Medical Imaging"]
+
+
+def test_patch_vendors_normalizes():
+    resp = _client(_manager()).patch(URL, {"general.vendors": "  Philips\n\nphilips\nBiotron \n"}, format="json")
+    assert resp.status_code == 200, resp.json()
+    assert vendor_list() == ["Philips", "Biotron"]
+    assert AppSetting.objects.get(key="general.vendors").value == "Philips\nBiotron"
+
+
+def test_patch_vendors_rejects_empty():
+    resp = _client(_manager()).patch(URL, {"general.vendors": " \n "}, format="json")
+    assert resp.status_code == 400
+    assert resp.json()["general.vendors"] == "Serve almeno una voce."
+
+
+def test_patch_vendors_rejects_long_item():
+    resp = _client(_manager()).patch(URL, {"general.vendors": "A" * 65}, format="json")
+    assert resp.status_code == 400
+    assert resp.json()["general.vendors"] == "Ogni voce al massimo 64 caratteri."
+
+
+def test_patch_vendors_rejects_too_many():
+    resp = _client(_manager()).patch(URL, {"general.vendors": "\n".join(f"V{i}" for i in range(51))}, format="json")
+    assert resp.status_code == 400
+    assert resp.json()["general.vendors"] == "Al massimo 50 voci."
+
+
+def test_vendors_endpoint_any_archie_user():
+    plain = make_archie_user(username=f"v_{uuid.uuid4().hex[:6]}", password="pw")
+    resp = _client(plain).get(VENDORS_URL)
+    assert resp.status_code == 200
+    assert resp.json() == ["Biotron", "Philips", "Medical Imaging"]
+
+
+def test_vendors_endpoint_refuses_non_archie_session():
+    outsider = User.objects.create_user(username=f"o_{uuid.uuid4().hex[:6]}", password="pw")
+    assert _client(outsider).get(VENDORS_URL).status_code == 403
+    assert APIClient().get(VENDORS_URL).status_code in (401, 403)

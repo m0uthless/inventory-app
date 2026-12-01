@@ -2,12 +2,12 @@ import type { AdminGroupRow, AdminUserRow, ModuleRwd, PermissionModule, RwdLevel
 import { rwdLevelIndex, rwdToLevel } from '../../types/adminUsers'
 import { MODULE_LABEL } from '../profile/profileModel'
 import { SHOW_PHILIPS } from './visibleProfiles'
+import { userInitials } from '@shared/utils/initials'
 
 export type LeaveAreaOption = { id: number; label: string }
 
 export const fullName = (u: { first_name?: string; last_name?: string; username: string }) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
-export const initials = (u: { first_name?: string; last_name?: string; username: string }) =>
-  ((u.first_name?.[0] || '') + (u.last_name?.[0] || '')).toUpperCase() || u.username?.[0]?.toUpperCase() || '?'
+export const initials = (u: { first_name?: string; last_name?: string; username: string }) => userInitials(u)
 
 /** Stesso criterio del backend (portal/permissions.py::_can_access_archie). */
 export function hasArchieAccess(u: AdminUserRow): boolean {

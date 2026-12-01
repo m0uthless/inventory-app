@@ -15,20 +15,36 @@ export type DeviceListItem = {
   model: string | null
   serial_number: string | null
   inventario: string | null
+  /** Vendor che segue il device (elenco «Vendor» delle Impostazioni). */
+  vendor: string
+  reparto?: string | null
+  room?: string | null
   updated_at?: string | null
   deleted_at?: string | null
 }
 
-/** Dettaglio `/api/devices/<id>/` — solo i campi base gestiti da Archie. */
+export type DeviceRispacsLink = { id: number; rispacs: number; rispacs_name?: string | null; rispacs_ip?: string | null; rispacs_port?: number | null; rispacs_aetitle?: string | null }
+
+/** Dettaglio `/api/devices/<id>/`: campi di Archie più quelli del Portal (in sola lettura). */
 export type DeviceDetail = DeviceListItem & {
   note: string | null
+  location?: string | null
+  customer_code?: string | null
+  ip?: string | null
+  aetitle?: string | null
+  vlan?: boolean
+  wifi?: boolean
+  rispacs?: boolean
+  dose?: boolean
+  manufacturer_logo_url?: string | null
+  rispacs_links?: DeviceRispacsLink[]
 }
 
 export type DeviceLookup = { id: number; name: string }
 
 /**
- * Form dei soli campi base gestibili da Archie. IP, AE Title, reparto, stanza,
- * posizione, flag VLAN/DoseSR/WiFi/RIS-PACS restano esclusivi del Portal.
+ * Form dei campi gestibili da Archie (spec 2026-11-21). Numero di inventario, IP,
+ * AE Title e i flag VLAN/DoseSR/WiFi/RIS-PACS restano esclusivi del Portal.
  * Le FK usano `''` per "non selezionato".
  */
 export type DeviceBaseForm = {
@@ -38,8 +54,11 @@ export type DeviceBaseForm = {
   manufacturer: number | ''
   model: string
   serial_number: string
-  inventario: string
   note: string
+  vendor: string
+  reparto: string
+  room: string
+  location: string
 }
 
 export const EMPTY_DEVICE_FORM: DeviceBaseForm = {
@@ -49,8 +68,11 @@ export const EMPTY_DEVICE_FORM: DeviceBaseForm = {
   manufacturer: '',
   model: '',
   serial_number: '',
-  inventario: '',
   note: '',
+  vendor: '',
+  reparto: '',
+  room: '',
+  location: '',
 }
 
 export function deviceToForm(d: DeviceDetail): DeviceBaseForm {
@@ -61,8 +83,11 @@ export function deviceToForm(d: DeviceDetail): DeviceBaseForm {
     manufacturer: d.manufacturer ?? '',
     model: d.model ?? '',
     serial_number: d.serial_number ?? '',
-    inventario: d.inventario ?? '',
     note: d.note ?? '',
+    vendor: d.vendor ?? '',
+    reparto: d.reparto ?? '',
+    room: d.room ?? '',
+    location: d.location ?? '',
   }
 }
 

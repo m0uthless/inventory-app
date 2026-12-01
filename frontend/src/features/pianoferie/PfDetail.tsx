@@ -1,13 +1,13 @@
 import * as React from 'react'
 import { Box, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography, type Theme } from '@mui/material'
 import type { CSSObject } from '@mui/material/styles'
-import { BandChip, CampoIcon, RecordGrid, RecordModal, RecordSection, RecordValue, bandButtonSx, bandSolidSx } from '../../ui/campo'
+import { BandProp, CampoIcon, RecordModal, RecordSection, bandButtonSx, bandSolidSx } from '../../ui/campo'
 import {
   PART_LABEL, REASON_LABEL, WD, covLevel, ddmm, ddmmyyyy, eachDay, gg, monthShort, parseIso, presentCount, rangeLabel, swatchKey,
   type HalfCell, type OffCalendar, type PfRequest,
 } from './pfModel'
 import type { RosterRow } from './pianoFerieShared'
-import { Ava, StatusBadge, Swatch } from './pfUi'
+import { Swatch } from './pfUi'
 import { covColors, offStripes } from './pfStyle'
 
 type Props = {
@@ -33,7 +33,7 @@ const BAND_STATUS = { proposta: 'Da validare', validata: 'Validata', rifiutata: 
 /*
  * Finestra della richiesta (anteprima design-previews/rst-base.html › Piano ferie): «Valida» / «Rifiuta» in testata
  * per il coordinatore, «Ritira la richiesta» per chi l'ha fatta; al centro la copertura dell'area giorno per giorno
- * e la nota, a lato la richiesta e l'attività. «Modifica» (⋯) apre il dialogo che c'è già (calendario e fasce).
+ * e la nota, a lato l'attività; stato, motivo, fascia e area nella testata (niente card «Richiesta»). «Modifica» (⋯) apre il dialogo che c'è già (calendario e fasce).
  * Si apre dal calendario o dagli elenchi, quindi senza frecce.
  */
 export default function PfDetail(p: Props) {
@@ -56,21 +56,24 @@ function PfWindow({ req, areaLabel, areaId, areaPeople, cells, cal, canDecide, c
   const withdraw = isMine && req.status === 'proposta' && !canDecide
   const deleteLabel = withdraw ? 'Ritira la richiesta' : 'Elimina'
   const year = req.from.slice(0, 4) === req.to.slice(0, 4) ? ` ${req.to.slice(0, 4)}` : ''
-  const chip = (txt: React.ReactNode, warn?: boolean) => (
-    <Box component="span" sx={{ height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 } }}>{txt}</Box>
-  )
   const onBand = { ...bandButtonSx, color: '#fff', borderColor: 'rgb(255 255 255 / .4)', '&:hover': { borderColor: '#fff', bgcolor: 'rgb(255 255 255 / .1)' } }
 
   return (
     <RecordModal open onClose={onClose} ariaLabel={`Richiesta di ${req.userName}`} compact
       title={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25 }}><Swatch k={k} size={14} />{REASON_LABEL[req.reason]} · {req.userName}</Box>}
-      status={<BandChip>{BAND_STATUS[req.status]}</BandChip>}
-      subtitle={<>{rangeLabel(req.from, req.to)}{year} · {gg(req.days)} lavorativ{req.days === 1 ? 'o' : 'i'} · {PART_LABEL[req.part]}{req.hourly ? ` · ${req.hourly.from}–${req.hourly.to}` : ''}</>}
+      subtitle={<>{rangeLabel(req.from, req.to)}{year} · {gg(req.days)} lavorativ{req.days === 1 ? 'o' : 'i'}</>}
       tags={<>
-        {chip(areaLabel)}
-        {low.length ? chip(<>copertura bassa · <b>{low.length} {low.length === 1 ? 'giorno' : 'giorni'}</b></>, true) : null}
-        {isMine && req.status === 'proposta' && !canDecide ? chip('in attesa del coordinatore') : null}
+        {/* Le proprietà della richiesta stanno qui (niente card «Richiesta»): lo stato al volo per il coordinatore. */}
+        <BandProp label="Stato" disabled={!canDecide || busy} tone={req.status === 'proposta' ? 'warning' : undefined}
+          options={[{ value: 'validata', label: 'Validata', selected: req.status === 'validata' }, { value: 'rifiutata', label: 'Rifiutata', selected: req.status === 'rifiutata' }]}
+          onPick={(s) => { if (s !== req.status) onDecide(s as 'validata' | 'rifiutata') }}>
+          <b>{BAND_STATUS[req.status]}</b>
+        </BandProp>
+        <BandProp label="Motivo"><Swatch k={k} size={10} /><b>{REASON_LABEL[req.reason]}</b></BandProp>
+        <BandProp label="Fascia"><b>{PART_LABEL[req.part]}{req.hourly ? ` · ${req.hourly.from}–${req.hourly.to}` : ''}</b></BandProp>
+        <BandProp label="Area">area <b>{areaLabel}</b></BandProp>
+        {low.length ? <BandProp label="Copertura" tone="warning">copertura bassa · <b>{low.length} {low.length === 1 ? 'giorno' : 'giorni'}</b></BandProp> : null}
+        {isMine && req.status === 'proposta' && !canDecide ? <BandProp label="Attesa">in attesa del coordinatore</BandProp> : null}
       </>}
       actions={<>
         {req.status === 'proposta' && canDecide ? <>
@@ -97,7 +100,7 @@ function PfWindow({ req, areaLabel, areaId, areaPeople, cells, cal, canDecide, c
             </Box>
           ) : null}
 
-          <RecordSection title={`Presenti in ${areaLabel} in quei giorni`}>
+          <RecordSection icon="users" title={`Presenti in ${areaLabel} in quei giorni`}>
             <Box sx={miniSx}>
               {cov.map((c) => (
                 <span key={c.d} className={c.off ? 'is-off' : `cov-${c.level}`} title={c.off ? cal.holiday(c.d) ?? 'Non lavorativo' : `${ddmm(c.d)} · ${c.present}/${total} presenti`}>
@@ -108,22 +111,11 @@ function PfWindow({ req, areaLabel, areaId, areaPeople, cells, cal, canDecide, c
             <Typography sx={{ mt: 1, fontSize: 12, color: 'text.secondary' }}>Su {total} persone dell'area, senza contare {first}.</Typography>
           </RecordSection>
 
-          {req.note ? <RecordSection title="Nota"><Typography sx={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{req.note}</Typography></RecordSection> : null}
+          {req.note ? <RecordSection icon="note" title="Nota"><Typography sx={{ fontSize: 13.5, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{req.note}</Typography></RecordSection> : null}
         </Box>
 
         <Box component="aside" aria-label="Richiesta" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Richiesta">
-            <RecordGrid>
-              <RecordValue label="Persona" wide><Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.875 }}><Ava name={req.userName} size={20} />{req.userName}</Box></RecordValue>
-              <RecordValue label="Area">{areaLabel}</RecordValue>
-              <RecordValue label="Motivo"><Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><Swatch k={k} />{REASON_LABEL[req.reason]}</Box></RecordValue>
-              <RecordValue label="Dal">{ddmmyyyy(req.from)}</RecordValue>
-              <RecordValue label="Al">{ddmmyyyy(req.to)}</RecordValue>
-              <RecordValue label="Fascia" wide>{PART_LABEL[req.part]}{req.hourly ? ` · ${req.hourly.from}–${req.hourly.to}` : ''}</RecordValue>
-              <RecordValue label="Stato"><StatusBadge status={req.status} /></RecordValue>
-            </RecordGrid>
-          </RecordSection>
-          <RecordSection title="Attività">
+          <RecordSection icon="chat" title="Attività">
             <Box sx={{ display: 'grid', gap: 1, fontSize: 13, '& > div': { display: 'grid', gridTemplateColumns: '16px minmax(0,1fr) auto', gap: 1, alignItems: 'start' }, '& svg': { mt: '2px', color: 'text.secondary' }, '& time': { fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }, '& b': { fontWeight: 600 } }}>
               <div><CampoIcon name="plus" size={14} /><span><b>{req.userName}</b>: {REASON_LABEL[req.reason].toLowerCase()} {req.from === req.to ? `il ${ddmm(req.from)}` : `dal ${ddmm(req.from)} al ${ddmm(req.to)}`}</span><time>{when(req.createdAt)}</time></div>
               {req.status !== 'proposta' && req.validatedByName ? (

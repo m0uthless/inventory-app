@@ -21,5 +21,7 @@ export const RecordFrameContext = React.createContext<RecordFrameHost | null>(nu
 export const recordBackdropSx = { bgcolor: 'rgb(10 20 18 / .38)' } as const
 export const recordPaperSx = (phone: boolean) => ({
   width: phone ? '100%' : 'min(1120px, calc(100vw - 48px))', maxWidth: 'none', m: phone ? 0 : '40px auto', p: phone ? 1.25 : 2, borderRadius: phone ? 0 : '16px',
+  // A tutto schermo il foglio è alto quanto lo schermo: le finestre più lunghe devono allungarlo, non uscirne.
+  ...(phone ? { height: 'auto', minHeight: '100%' } : {}),
   bgcolor: 'background.default', backgroundImage: 'none', boxShadow: '0 30px 80px -20px rgb(10 30 25 / .45), 0 4px 14px rgb(10 30 25 / .12)', overflow: 'visible',
 })

@@ -1,4 +1,4 @@
-from django.db.models import Q
+from django.db.models import Case, Exists, IntegerField, OuterRef, Q, When
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -11,6 +11,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
 
+from core.app_settings import label_for_reason, normalize_waiting_reason, reason_labels, upload_max_bytes
 from audit.utils import log_event, to_change_value_for_field
 from core.emails import send_templated_email
 from core.technicians import eligible_issue_assignee_q, is_eligible_issue_assignee
@@ -27,7 +28,6 @@ from core.media import protected_media_response
 from core.uploads import sniff_mime, validate_upload
 
 # Allegati (spec 2026-11-20): 25 MB, tipi d'ufficio e di diagnostica.
-ATTACHMENT_MAX_BYTES = 25 * 1024 * 1024
 ATTACHMENT_EXTENSIONS = ["pdf", "png", "jpg", "jpeg", "gif", "webp", "txt", "log", "csv", "zip", "docx", "xlsx"]
 _ZIPS = {"application/zip", "application/x-zip-compressed",
          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -123,7 +123,10 @@ class IssueSerializer(serializers.ModelSerializer):
     created_by_full_name    = serializers.SerializerMethodField()
     priority_label          = serializers.CharField(source="get_priority_display",       read_only=True)
     status_label            = serializers.CharField(source="get_status_display",         read_only=True)
-    waiting_reason_label    = serializers.CharField(source="get_waiting_reason_display", read_only=True)
+    waiting_reason_label    = serializers.SerializerMethodField()
+
+    def get_waiting_reason_label(self, obj) -> str:
+        return label_for_reason(obj.waiting_reason, reason_labels(self.context))
     comments_count          = serializers.SerializerMethodField()
     attachments_count       = serializers.SerializerMethodField()
     days_open               = serializers.SerializerMethodField()
@@ -194,13 +197,6 @@ class IssueSerializer(serializers.ModelSerializer):
             return current_closed_at or timezone.localdate()
         return None
 
-    def _auto_close_at(self, closed_at):
-        """Restituisce la data di auto-chiusura: 48h (2 giorni) dopo closed_at."""
-        if closed_at is None:
-            return None
-        import datetime
-        return closed_at + datetime.timedelta(hours=48)
-
     def create(self, validated_data):
         status_value = validated_data.get("status", IssueStatus.OPEN)
         validated_data["closed_at"] = self._sync_closed_at(status_value)
@@ -228,6 +224,8 @@ class IssueSerializer(serializers.ModelSerializer):
         status_value = attrs.get("status", getattr(self.instance, "status", None))
         if "waiting_reason" in attrs:
             waiting_reason = attrs["waiting_reason"]
+            waiting_reason = normalize_waiting_reason(waiting_reason, getattr(self.instance, "waiting_reason", ""))
+            attrs["waiting_reason"] = waiting_reason
         else:
             waiting_reason = getattr(self.instance, "waiting_reason", "")
         if status_value == IssueStatus.WAITING:
@@ -374,6 +372,12 @@ class IssueFilter(filters.FilterSet):
     servicenow_q = filters.CharFilter(field_name="servicenow_id", lookup_expr="icontains")
     assigned_q  = filters.CharFilter(method="filter_assigned_q")
     has_due     = filters.BooleanFilter(field_name="due_date", lookup_expr="isnull", exclude=True)
+    # Riga di ricerca: data di apertura e «ha commenti».
+    opened_after  = filters.DateFilter(field_name="opened_at", lookup_expr="gte")
+    opened_before = filters.DateFilter(field_name="opened_at", lookup_expr="lte")
+    has_comments  = filters.BooleanFilter(method="filter_has_comments")
+    # Vista «Senza assegnatario» della pagina Issue.
+    unassigned  = filters.BooleanFilter(field_name="assigned_to", lookup_expr="isnull")
 
     class Meta:
         model  = Issue
@@ -402,6 +406,12 @@ class IssueFilter(filters.FilterSet):
         return queryset.filter(
             Q(assigned_to__first_name__icontains=v) | Q(assigned_to__last_name__icontains=v) | Q(assigned_to__username__icontains=v)
         )
+
+    def filter_has_comments(self, queryset, name, value):
+        if value is None:
+            return queryset
+        cond = Exists(IssueComment.objects.filter(issue=OuterRef("pk")))
+        return queryset.filter(cond) if value else queryset.exclude(cond)
 
     def filter_hide_closed(self, queryset, name, value):
         if value:
@@ -510,6 +520,8 @@ class IssueViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewS
         "opened_at", "customer__name", "category__label",
         "assigned_to__last_name", "comments_count",
         "deleted_at",
+        # id e priorità/stato nel loro ordine (non alfabetico).
+        "id", "priority_rank", "status_rank",
     ]
     ordering = ["-created_at"]
 
@@ -529,6 +541,9 @@ class IssueViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewS
         ).annotate(
             comments_count=Count("comments"),
             servicenow_external_url=Subquery(external_url_sq),
+            priority_rank=Case(When(priority="critical", then=4), When(priority="high", then=3), When(priority="medium", then=2), default=1, output_field=IntegerField()),
+            status_rank=Case(When(status=IssueStatus.OPEN, then=1), When(status=IssueStatus.IN_PROGRESS, then=2), When(status=IssueStatus.WAITING, then=3),
+                             When(status=IssueStatus.RESOLVED, then=4), default=5, output_field=IntegerField()),
             # Sottoquery: un secondo Count sulla stessa join moltiplicherebbe i commenti.
             attachments_count=Subquery(
                 IssueAttachment.objects.filter(issue=OuterRef("pk")).order_by().values("issue")
@@ -975,7 +990,7 @@ class IssueViewSet(RestoreActionMixin, SoftDeleteAuditMixin, viewsets.ModelViewS
         if not files:
             raise serializers.ValidationError({"file": "Scegli almeno un file."})
         for f in files:
-            validate_upload(f, label="file", max_bytes=ATTACHMENT_MAX_BYTES, allowed_extensions=ATTACHMENT_EXTENSIONS,
+            validate_upload(f, label="file", max_bytes=upload_max_bytes("issue"), allowed_extensions=ATTACHMENT_EXTENSIONS,
                             content_validator=_attachment_content_matches)
         created = []
         for f in files:

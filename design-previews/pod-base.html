@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finestre di lavoro · ARCHIE</title>
+<!--
+  Anteprima 26/11/2026: le proprietà nella testata nelle finestre «di lavoro» (famiglia 1 di 3).
+  Esempio completo: il Purchase Order. Sotto, la tabella con le proprietà delle altre otto finestre.
+  - niente card «Dettagli»: stato, seguito da, area, tipo, importo stanno nella testata;
+    stato, seguito da e area al volo, il resto da «Modifica»;
+  - numeri PO e fattura dentro le tappe del «Flusso» (in modifica diventano campi), costi nella card «Importo»;
+  - «Tempo» con la barra dall'ultima tappa e la soglia di sollecito; il flusso fa già da tappe.
+  Caso mostrato: PO inviato, in attesa da 16 giorni, da sollecitare. Oggi: 26/11/2026.
+-->
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-400_600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c; --primary-hover: #18584c; --primary-ink: #fff;
+  --bg: #eef2f1; --surface: #fff; --surface-2: #f5f8f7; --rail: #e3eae8;
+  --border: #d5dedb; --border-strong: #b9c7c3;
+  --text: #15201e; --muted: #5b6b67; --faint: #66766f;
+  --field: #e2f0eb;
+  --band: #17463c; --band-2: #1f5a4d;
+  --success: #2e7d4f; --success-bg: #e3f3e9;
+  --warning: #9a5b00; --warning-bg: #fbefd9;
+  --error: #c2362b;   --error-bg: #fbe5e2;
+  --seq-3: #2f7f6d;
+  --shadow-float: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+  --focus: 0 0 0 3px rgb(31 107 92 / .28);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --primary-hover: #74c6b2; --primary-ink: #0f1615;
+  --bg: #0f1615; --surface: #151e1c; --surface-2: #1a2523; --rail: #121a19;
+  --border: #2a3734; --border-strong: #3a4a46;
+  --text: #e4ecea; --muted: #93a4a0; --faint: #8a9b97;
+  --field: #183a33;
+  --band: #123a32; --band-2: #1a4c41;
+  --success: #6cc48f; --success-bg: #17301f;
+  --warning: #e0a648; --warning-bg: #33260f;
+  --error: #f0786d;   --error-bg: #3a1a17;
+  --seq-3: #6aa898;
+  --shadow-float: 0 16px 40px -12px rgb(0 0 0 / .6);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 400 13px/1.5 Geist, system-ui, sans-serif; color: var(--text); background: var(--bg); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--field); color: var(--text); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: var(--focus); }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+/* ── Barra dell'anteprima ─────────────────────────────── */
+.pv { position: sticky; top: 0; z-index: 30; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 24px; background: var(--rail); border-bottom: 1px solid var(--border); }
+.pv b { font-weight: 650; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; height: 30px; padding: 0 12px; font-weight: 550; font-size: 12px; cursor: pointer; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--field); color: var(--primary); }
+.pv2 { top: 51px; z-index: 29; border-top: 0; padding-top: 0; }
+.pv .note { color: var(--muted); font-size: 12px; flex: 1; min-width: 240px; }
+
+/* ── Finestra ─────────────────────────────────────────── */
+.stage { padding: 40px 24px 60px; background: rgb(16 40 34 / .32); min-height: calc(100vh - 51px); }
+[data-theme="dark"] .stage { background: rgb(0 0 0 / .5); }
+.win { position: relative; width: min(1120px, 100%); margin: 0 auto; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-float); background: var(--bg); }
+
+/* Testata */
+.band { position: relative; isolation: isolate; overflow: hidden; padding: 18px 22px 18px; color: #fff; background: linear-gradient(120deg, var(--band) 0%, var(--band-2) 100%); }
+.band > * { position: relative; z-index: 1; }
+.band .wm-num { position: absolute; z-index: 0; pointer-events: none; right: 20px; bottom: -34px; font: 600 128px/1 "Geist Mono"; letter-spacing: -.04em; color: rgb(255 255 255 / .065); }
+.row1 { display: flex; align-items: flex-start; gap: 12px; }
+.band h1 { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.band h1 .id { font-family: "Geist Mono"; font-weight: 500; font-size: 15px; opacity: .72; }
+.band h1 input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 17px; font-weight: 650; color: #fff; background: rgb(255 255 255 / .1); border: 1px dashed rgb(255 255 255 / .45); border-radius: 6px; }
+.band h1 input:focus { border-style: solid; border-color: #fff; outline: none; }
+[data-mode="edit"] .band h1 #title { flex: 1; min-width: 0; display: flex; }
+.editing { display: none; height: 22px; align-items: center; padding: 0 8px; border-radius: 5px; font-size: 11.5px; font-weight: 650; background: #e0a43a; color: #2b1d00; white-space: nowrap; align-self: center; }
+[data-mode="edit"] .editing { display: inline-flex; }
+.sub { margin-top: 4px; font-size: 12.5px; color: #cfe3dc; }
+.sub a { color: #fff; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .35); text-underline-offset: 3px; cursor: pointer; }
+.actions { display: flex; gap: 6px; align-items: center; }
+.bbtn { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid rgb(255 255 255 / .35); background: #fff; color: #17463c; font-weight: 600; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.bbtn.ghost { background: none; color: #fff; }
+.ibtn { width: 32px; height: 32px; border-radius: 6px; border: 0; background: none; color: rgb(255 255 255 / .85); display: grid; place-items: center; cursor: pointer; }
+.ibtn:hover { background: rgb(255 255 255 / .14); }
+.nav { display: inline-flex; gap: 2px; margin-right: 6px; }
+
+/* Proprietà nella testata (ex card «Dettagli») */
+.props { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; max-width: 860px; }
+.prop { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: #d7e9e3; background: rgb(255 255 255 / .09); border: 1px solid transparent; white-space: nowrap; }
+.prop b { color: #fff; font-weight: 600; }
+.prop .car { width: 12px; height: 12px; opacity: 0; margin-right: -3px; transition: opacity .15s; }
+button.prop { cursor: pointer; }
+button.prop:hover { background: rgb(255 255 255 / .16); }
+button.prop:hover .car, button.prop[aria-expanded="true"] .car { opacity: .8; }
+.prop.late { background: rgb(214 64 52 / .78); color: #ffe7e3; }
+.prop.late b { color: #fff; }
+.prop .sdot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.prop .bars { display: inline-flex; gap: 2px; }
+.prop .bars i { width: 3px; height: 10px; border-radius: 1px; background: rgb(255 255 255 / .3); }
+.prop .bars i.on { background: #fff; }
+.prop.count { background: none; padding: 0 4px; color: #cfe3dc; }
+.prop.count:hover { text-decoration: underline; text-underline-offset: 3px; }
+.prop a { color: #fff; font-family: "Geist Mono"; font-size: 12px; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .35); text-underline-offset: 3px; }
+/* In modifica tutte le proprietà diventano campi */
+[data-mode="edit"] .prop.editable { border: 1px dashed rgb(255 255 255 / .45); cursor: pointer; }
+[data-mode="edit"] .prop.editable .car { opacity: .8; }
+.prop.dirty { border: 1px solid #fff !important; background: rgb(255 255 255 / .2); }
+.prop.dirty::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ffd27a; margin-left: 2px; }
+.sep { width: 1px; height: 18px; background: rgb(255 255 255 / .18); align-self: center; margin: 0 4px; }
+
+/* Menu di scelta */
+.menu { position: absolute; z-index: 40; min-width: 200px; padding: 4px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
+.menu[hidden] { display: none; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; font-size: 13px; }
+.menu button:hover { background: var(--surface-2); }
+.menu button[aria-checked="true"] { background: var(--field); color: var(--primary); font-weight: 550; }
+.menu input { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); }
+.menu .mh { padding: 6px 10px 4px; font-size: 11.5px; font-weight: 550; color: var(--muted); }
+
+/* Corpo */
+.body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px; align-items: start; }
+.col { display: grid; gap: 16px; min-width: 0; }
+.sec { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px 18px; min-width: 0; }
+.sec h2 { margin: 0 0 12px; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.sec h2 .n { font-size: 12px; font-weight: 400; color: var(--muted); }
+.sec h2 .end { margin-left: auto; font-size: 12px; font-weight: 550; color: var(--primary); cursor: pointer; }
+/* Icone colorate e marcate, senza riquadro */
+.hic { color: var(--primary); display: inline-flex; }
+.hic svg.i { width: 16px; height: 16px; }
+
+.next { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--field); border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent); }
+.next .t { flex: 1; min-width: 0; }
+.next .k { font-size: 11.5px; font-weight: 550; color: var(--primary); }
+.next .s { font-weight: 600; }
+.next .p { font-size: 11.5px; color: var(--muted); }
+.btn { height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); font-weight: 550; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn.pri { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+
+.desc { font-size: 13px; line-height: 1.6; white-space: pre-wrap; margin: 0; max-width: 72ch; }
+
+.proc { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.proc li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 7px 0; }
+.proc .ck { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--border-strong); display: grid; place-items: center; }
+.proc li.done .ck { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.proc li.done .tx { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.proc li.cur .ck { border-color: var(--primary); box-shadow: var(--focus); }
+.proc li.cur .tx { font-weight: 600; }
+.prog { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.prog .bar { flex: 1; }
+
+.files { display: flex; gap: 8px; flex-wrap: wrap; }
+.file { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px; border: 1px solid var(--border); border-radius: 8px; min-width: 200px; }
+.file .ft { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font: 600 11px "Geist Mono"; }
+.file small { display: block; color: var(--muted); font-size: 11.5px; }
+
+.feed { display: grid; gap: 14px; }
+.it { display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+.av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 650; background: var(--field); color: var(--primary); }
+.it .h { font-size: 12px; color: var(--muted); }
+.it .h b { color: var(--text); font-weight: 600; }
+.bubble { margin-top: 4px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.ev { font-size: 12px; color: var(--muted); display: flex; gap: 10px; align-items: center; padding-left: 9px; }
+.ev i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); flex-shrink: 0; }
+.ev b { color: var(--text); font-weight: 550; }
+.composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.composer textarea { flex: 1; min-height: 52px; resize: vertical; padding: 8px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; }
+
+/* Tempo */
+.tl { display: grid; gap: 8px; }
+.bar { height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; display: flex; }
+.bar span { height: 100%; }
+.tlrow { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.tlrow b { color: var(--text); font-weight: 600; }
+.tlrow b.late { color: var(--error); }
+
+/* Dove intervenire */
+.rows { position: relative; z-index: 1; display: grid; }
+.r { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.r:first-child { border-top: 0; padding-top: 2px; }
+.r .ri { color: var(--primary); display: inline-flex; }
+.r .ri svg.i { width: 18px; height: 18px; }
+.r .rt { font-weight: 600; }
+.r .rs { font-size: 12px; color: var(--muted); }
+.r:hover .rt { color: var(--primary); }
+.creds { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; font-size: 12px; }
+.creds span:nth-child(3n+1) { color: var(--muted); }
+.creds .cp { border: 0; background: none; color: var(--primary); cursor: pointer; font-size: 12px; font-weight: 550; padding: 0; }
+.foot { font-size: 11px; color: var(--muted); padding: 0 4px; }
+
+/* Barra di salvataggio (solo in modifica) */
+.savebar { position: sticky; bottom: 0; z-index: 5; display: none; align-items: center; gap: 10px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+[data-mode="edit"] .savebar { display: flex; }
+.savebar .msg { flex: 1; font-size: 12.5px; color: var(--muted); }
+.savebar .msg b { color: var(--text); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.2,.8,.2,1); z-index: 50; display: flex; gap: 14px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #15201e; color: #fff; font-size: 12.5px; box-shadow: var(--shadow-float); pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { border: 0; background: none; color: #8fd6c3; font-weight: 600; cursor: pointer; padding: 0; }
+
+
+/* ═══ Idee per le card (si accendono dalla seconda barra) ═══ */
+/* Intestazioni: il titolo della card su una fascia tenue */
+[data-heads] .sec > h2 { margin: -16px -18px 14px; padding: 10px 18px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+/* Percorso del luogo: cliente → sito → inventario uniti da una linea */
+[data-path] .r { border-top: 0; position: relative; padding: 8px 0; }
+[data-path] .r .ri { position: relative; z-index: 1; width: 22px; height: 22px; border-radius: 50%; background: var(--field); justify-content: center; align-items: center; }
+[data-path] .r .ri svg.i { width: 13px; height: 13px; }
+[data-path] .r:not(:last-child)::after { content: ""; position: absolute; left: 10px; top: calc(50% + 11px); height: calc(100% - 22px); width: 2px; border-radius: 1px; background: var(--border-strong); }
+[data-path] .r:last-child .ri { background: var(--primary); color: var(--primary-ink); }
+/* Tempo a tappe */
+.tl2 { display: grid; list-style: none; margin: 0; padding: 16px 0 0; }
+.cbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s cubic-bezier(.2,.8,.2,1); }
+.cbody > div { overflow: hidden; }
+#time[data-open="true"] .cbody { grid-template-rows: 1fr; }
+.tgl { margin-left: auto; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.tgl:hover { background: var(--surface); }
+.tgl svg { transition: transform .2s; }
+#time[data-open="true"] .tgl svg { transform: rotate(180deg); }
+.tl2 li { position: relative; display: grid; grid-template-columns: 12px 1fr; gap: 10px; padding-bottom: 10px; font-size: 12px; }
+.tl2 li:last-child { padding-bottom: 0; }
+.tl2 li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; border-radius: 1px; background: var(--border-strong); }
+.tl2 li i { width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px var(--surface); }
+[data-alarm] .tl2 li i { box-shadow: 0 0 0 3px var(--error-bg); }
+.tl2 li b { display: block; font-weight: 600; }
+.tl2 li span { color: var(--muted); font-size: 11.5px; }
+.tl2 li.late i { background: var(--error); }
+.tl2 li.late b { color: var(--error); }
+.tl2 li.now i { background: var(--surface); border: 2px solid var(--error); }
+/* Tempo in allarme: la card della scaduta prende la tinta d'errore */
+[data-alarm] .sec.time { background: var(--error-bg); border-color: color-mix(in srgb, var(--error) 30%, transparent); }
+[data-alarm] .sec.time .hic { color: var(--error); }
+[data-alarm] .sec.time .bar { background: var(--surface); }
+[data-alarm][data-heads] .sec.time > h2 { background: color-mix(in srgb, var(--error) 10%, var(--error-bg)); border-color: color-mix(in srgb, var(--error) 22%, transparent); }
+/* Miniature allegati */
+.file .shot { display: none; }
+[data-thumbs] .file.img { flex-direction: column; align-items: stretch; padding: 6px 6px 8px; gap: 8px; min-width: 0; width: 200px; }
+[data-thumbs] .file.img > div { padding: 0 4px; }
+[data-thumbs] .file.img .ft { width: 100%; height: 96px; border-radius: 5px; position: relative; overflow: hidden; background: #1b2422; display: block; }
+[data-thumbs] .file.img .lbl { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .55); color: #fff; }
+[data-thumbs] .file.img .shot { display: block; width: 100%; height: 100%; }
+[data-thumbs] .files { align-items: flex-start; }
+/* Commenti a chat: i miei a destra su campo sterile */
+[data-chat] .it.me { grid-template-columns: 1fr 28px; }
+[data-chat] .it.me .av { order: 2; background: var(--primary); color: var(--primary-ink); }
+[data-chat] .it.me > div { justify-self: end; text-align: right; max-width: 85%; }
+[data-chat] .it.me .bubble { text-align: left; background: var(--field); border-color: transparent; }
+[data-chat] .it:not(.me) > div { max-width: 85%; }
+
+@media (max-width: 900px) {
+  .stage { padding: 0; }
+  .win { border-radius: 0; }
+  .body { grid-template-columns: 1fr; padding: 12px; }
+  .band { padding: 14px 16px; }
+  .row1 { flex-wrap: wrap; }
+  .actions { width: 100%; justify-content: flex-end; }
+  .band .wm-num { font-size: 96px; bottom: -26px; }
+  .pv { padding: 10px 16px; }
+  .sep { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.conv { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; width: 100%; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.conv:hover { border-color: var(--primary); }
+.conv .hic { color: var(--primary); display: inline-flex; }
+.conv b { display: block; font-size: 13px; font-weight: 600; }
+.conv small { display: block; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.prop.fixed { opacity: .82; }
+
+/* ── Anteprima PO: flusso, importo, documenti, tabella delle altre finestre ── */
+.prop.warn { background: rgb(224 164 58 / .3); color: #fde9c4; }
+.prop.amt b { font-family: "Geist Mono"; font-weight: 600; }
+.flow { list-style: none; margin: 0; padding: 0; display: grid; }
+.flow li { position: relative; display: grid; grid-template-columns: 24px 1fr auto; gap: 12px; padding-bottom: 14px; }
+.flow li:last-child { padding-bottom: 0; }
+.flow li:not(:last-child)::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--border); }
+.flow li.done:not(:last-child)::before { background: var(--primary); }
+.flow .dot { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--surface); color: var(--muted); box-shadow: inset 0 0 0 2px var(--border-strong); z-index: 1; }
+.flow li.done .dot { background: var(--primary); color: var(--primary-ink); box-shadow: none; }
+.flow li.cur .dot { color: var(--primary); box-shadow: inset 0 0 0 2px var(--primary), 0 0 0 4px var(--field); }
+.flow b { display: block; font-size: 13px; font-weight: 600; line-height: 24px; }
+.flow li:not(.done):not(.cur) b { color: var(--muted); font-weight: 500; }
+.flow small { display: block; font-size: 11.5px; color: var(--muted); }
+.flow li.cur small { color: var(--primary); font-weight: 600; }
+.flow .code { font-family: "Geist Mono"; }
+.flow .code input { font: 12px "Geist Mono"; height: 26px; width: 150px; padding: 0 8px; border: 1px dashed var(--border-strong); border-radius: 5px; background: var(--surface); color: var(--text); }
+.flow .doc { align-self: start; height: 24px; padding: 0 8px; border-radius: 6px; font-size: 11.5px; font-weight: 550; border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent); background: var(--field); color: var(--primary); display: inline-flex; align-items: center; }
+.flow .doc.miss { background: none; border-style: dashed; border-color: var(--border-strong); color: var(--muted); }
+.money { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.money b { font-size: 22px; font-weight: 650; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.money span { font-size: 12px; color: var(--muted); }
+.cost { position: relative; height: 6px; border-radius: 6px; background: var(--surface-2); margin: 6px 0 4px; }
+.cost span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--primary); }
+.margin { margin-top: 12px; padding: 9px 12px; border-radius: 8px; background: var(--surface-2); }
+.margin b { display: block; font-size: 13px; }
+.margin small { font-size: 12px; color: var(--muted); }
+.costin { display: none; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.costin input { font: 13px "Geist Mono"; height: 30px; width: 120px; padding: 0 8px; border: 1px dashed var(--border-strong); border-radius: 6px; background: var(--surface); color: var(--text); }
+[data-mode="edit"] .costin { display: flex; }
+.slot h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--muted); display: flex; align-items: center; }
+.slot h4 .add { margin-left: auto; font-size: 12px; color: var(--primary); font-weight: 550; }
+.slot + .slot { margin-top: 14px; }
+.hist { display: grid; gap: 10px; }
+.hist div { font-size: 12px; color: var(--muted); }
+.hist b { color: var(--text); font-weight: 600; }
+.hist time { display: block; font-size: 11px; }
+.map { max-width: 1180px; margin: 28px auto 60px; padding: 0 16px; }
+.map h2 { font-size: 16px; margin: 0 0 4px; }
+.map p { color: var(--muted); font-size: 13px; margin: 0 0 14px; max-width: 760px; }
+.map .tw { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.map table { border-collapse: collapse; width: 100%; font-size: 12.5px; min-width: 860px; }
+.map th, .map td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--border); }
+.map thead th { border-top: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); background: var(--surface-2); }
+.map td:first-child { font-weight: 600; white-space: nowrap; }
+.map .k { display: inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border-radius: 5px; font-size: 11.5px; white-space: nowrap; }
+.map .q { background: var(--field); color: var(--primary); font-weight: 550; }
+.map .e { border: 1px dashed var(--border-strong); }
+.map .r { background: var(--surface-2); color: var(--muted); }
+.map .legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 12px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ct" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="38" y="26" width="124" height="124" rx="22"/>
+      <circle cx="100" cy="88" r="38"/>
+      <circle cx="100" cy="88" r="24"/>
+      <path d="M8 132h184M30 132v34h140v-34M60 166v18M140 166v18"/>
+      <path d="M150 48h6M150 60h6"/>
+    </symbol>
+    <symbol id="car" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="pv" role="toolbar" aria-label="Anteprima">
+  <b>Finestre di lavoro · Purchase Order</b>
+  <div class="seg" id="mSeg">
+    <button data-m="read" aria-pressed="true">Lettura</button>
+    <button data-m="edit" aria-pressed="false">Modifica</button>
+  </div>
+  <div class="seg" id="tSeg">
+    <button data-t="light" aria-pressed="true">Chiaro</button>
+    <button data-t="dark" aria-pressed="false">Scuro</button>
+  </div>
+  <span class="note" id="note"></span>
+</div>
+
+<div class="stage">
+  <div class="win" role="dialog" aria-label="Purchase Order 212">
+    <header class="band">
+      <div class="wm-num" aria-hidden="true">#212</div>
+      <div class="row1">
+        <h1><span class="id">#212</span><span id="title">Estensione licenze PACS reparto Cardiologia</span><span class="editing">In modifica</span></h1>
+        <div class="actions" id="actions"></div>
+      </div>
+      <div class="sub">Philips → <u>AUSL Romagna</u> · offerta del 03/11/2026</div>
+      <div class="props" id="props" aria-label="Proprietà del Purchase Order"></div>
+    </header>
+
+    <div class="body">
+      <div class="col">
+        <section class="sec">
+          <h2><span class="hic"><svg class="i"><path d="M3 4h4M9 4h4M3 8h10M3 12h10"/></svg></span>Flusso</h2>
+          <ol class="flow" id="flow"></ol>
+        </section>
+
+        <section class="sec">
+          <h2><span class="hic"><svg class="i"><path d="M11.5 4.5A4.5 4.5 0 1 0 11.5 11.5M3 7h6M3 9h6"/></svg></span>Importo<span class="end" style="color:var(--muted);font-weight:500" id="lock"></span></h2>
+          <div class="money"><b id="amount"></b><span>valore fisso</span></div>
+          <div class="cost"><span id="costBar"></span></div>
+          <div class="tlrow" style="font-size:11.5px"><span id="costTxt"></span><span id="amtTxt"></span></div>
+          <div class="margin"><b id="mTitle"></b><small id="mSub"></small></div>
+          <label class="costin">Costi sostenuti <input id="costIn" aria-label="Costi sostenuti"> €</label>
+        </section>
+
+        <section class="sec" id="doc">
+          <h2><span class="hic"><svg class="i"><path d="M2.5 4.5h4l1.5 1.5h5.5v6.5h-11z"/></svg></span>Documenti <span class="n">2</span></h2>
+          <div class="slot"><h4>Offerta <span class="n" style="font-weight:400;margin-left:6px">1</span><span class="add">↑ Aggiungi PDF</span></h4>
+            <div class="files"><div class="file img"><span class="ft"><svg class="shot" viewBox="0 0 188 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="188" height="96" fill="#dfe6e4"/><rect x="54" y="8" width="80" height="100" fill="#fff"/><rect x="62" y="18" width="40" height="5" fill="#1f6b5c"/><rect x="62" y="30" width="62" height="3" fill="#c9d3d0"/><rect x="62" y="37" width="58" height="3" fill="#c9d3d0"/><rect x="62" y="56" width="62" height="18" fill="#edf1f0"/></svg><span class="lbl">PDF</span></span><div>offerta-212.pdf<small>03/11 · 3 pagine</small></div></div></div></div>
+          <div class="slot"><h4>PO <span class="n" style="font-weight:400;margin-left:6px">0</span><span class="add">↑ Aggiungi PDF</span></h4><p class="desc" style="font-size:12px;color:var(--muted);margin:0">Nessun PDF.</p></div>
+          <div class="slot"><h4>Fattura <span class="n" style="font-weight:400;margin-left:6px">0</span><span class="add">↑ Aggiungi PDF</span></h4><p class="desc" style="font-size:12px;color:var(--muted);margin:0">Nessun PDF.</p></div>
+        </section>
+
+        <section class="sec">
+          <h2><span class="hic"><svg class="i"><path d="M3 4h10M3 8h10M3 12h6"/></svg></span>Note</h2>
+          <p class="desc">Il reparto vuole partire a gennaio: sollecitare il PO entro fine mese.</p>
+        </section>
+      </div>
+
+      <aside class="col" aria-label="Purchase Order">
+        <section class="sec" id="time">
+          <h2><span class="hic"><svg class="i"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></span>Tempo</h2>
+          <div class="tl">
+            <div class="tlrow"><span>In attesa del PO da <b>16 giorni</b></span><span><b class="late" style="color:var(--warning)">da sollecitare</b></span></div>
+            <div class="bar"><span style="width:62%;background:var(--primary)"></span><span style="width:38%;background:var(--warning)"></span></div>
+            <div class="tlrow" style="font-size:11.5px"><span>inviata 10/11</span><span style="margin-left:auto;margin-right:30%">sollecito 20/11</span><span>oggi</span></div>
+          </div>
+        </section>
+
+        <section class="sec">
+          <h2><span class="hic"><svg class="i"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9M2.5 3v2.5H5M8 5.5V8l1.8 1.2"/></svg></span>Attività recente</h2>
+          <div class="hist">
+            <div><b>Federico Mutuale</b> ha segnato l'offerta come inviata<time>10/11/2026 15:20</time></div>
+            <div><b>Federico Mutuale</b> ha caricato offerta-212.pdf<time>03/11/2026 11:05</time></div>
+            <div><b>Federico Mutuale</b> ha creato il Purchase Order<time>03/11/2026 11:02</time></div>
+          </div>
+        </section>
+
+        <div class="foot">Creato da Federico Mutuale il 03/11/2026 11:02 · aggiornato il 10/11/2026 15:20</div>
+      </aside>
+    </div>
+
+    <div class="savebar" role="region" aria-label="Modifiche in sospeso">
+      <span class="msg" id="saveMsg"></span>
+      <button class="btn" id="discard">Annulla</button>
+      <button class="btn pri" id="save">Salva</button>
+    </div>
+  </div>
+</div>
+
+<section class="map" aria-labelledby="mapT">
+  <h2 id="mapT">Le altre finestre di lavoro</h2>
+  <p>Stesso schema del PO e della issue: la card «Dettagli» sparisce e le sue proprietà vanno nella testata. Quello che non è una proprietà breve resta nella sua card (periodo, programmazione, rapportino).</p>
+  <div class="legend"><span><span class="k q">al volo</span> un clic sulla testata, salva subito con «Annulla»</span><span><span class="k e">da Modifica</span> tratteggiata in «Modifica»</span><span><span class="k r">sola lettura</span> si legge e basta</span></div>
+  <div class="tw"><table>
+    <thead><tr><th>Finestra</th><th>Proprietà in testata</th><th>Cosa cambia nelle card</th></tr></thead>
+    <tbody>
+      <tr><td>Contratti</td><td><span class="k q">stato</span><span class="k q">venditore</span><span class="k e">tipo</span><span class="k e">società</span><span class="k e">fatturazione</span><span class="k e">avviso di rinnovo</span><span class="k r">scade il… (rossa se scaduto)</span></td><td>Via «Dettagli»; cliente nel sottotitolo; «Periodo» resta la card del tempo; «Importo», «Documento», «Promemoria» restano.</td></tr>
+      <tr><td>Bug e feature</td><td><span class="k q">stato</span><span class="k e">tipo</span><span class="k e">sezione</span><span class="k r">aperta da</span></td><td>Via «Dati»; «Storia» diventa «Tempo» con le tappe (aperta, presa in carico, chiusa); «Rifiuta» resta nel ⋯.</td></tr>
+      <tr><td>Piano di manutenzione</td><td><span class="k q">attivo / non attivo</span><span class="k e">cadenza</span><span class="k e">avviso</span><span class="k r">area</span><span class="k r">prossima scadenza</span></td><td>Via «Dati»; «Programmazione» resta; cliente e copertura nel sottotitolo.</td></tr>
+      <tr><td>Scadenza di manutenzione</td><td><span class="k r">scade il… (rossa se scaduta)</span><span class="k r">piano</span><span class="k r">cadenza</span></td><td>Card «Scadenza» diventa «Tempo» (del piano, dopo questa); «Device» / «Inventario» restano.</td></tr>
+      <tr><td>Intervento</td><td><span class="k r">esito</span><span class="k r">data</span><span class="k r">tecnico</span><span class="k r">registrato da</span></td><td>Via la griglia di «Intervento»; restano «Rapportino firmato» e «Seguito».</td></tr>
+      <tr><td>Caso ServiceNow</td><td><span class="k r">type</span><span class="k r">categoria</span><span class="k r">assegnato a</span><span class="k r">aperto il</span></td><td>Via «Dati» (i casi arrivano dall'import, non si modificano); restano «Descrizione» e «Screenshot».</td></tr>
+      <tr><td>Piano ferie</td><td><span class="k q">stato (per chi approva)</span><span class="k r">motivo</span><span class="k r">fascia</span><span class="k r">area</span></td><td>Via «Richiesta»; persona e date nel titolo; «Approva / Rifiuta» restano nella testata.</td></tr>
+      <tr><td>Monitor</td><td><span class="k q">stato</span><span class="k e">tipo</span><span class="k e">Radinet</span><span class="k r">seriale (con copia)</span></td><td>Via «Dati»; «Workstation» e «Storia» restano.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Annulla</button></div>
+
+<script>
+(() => {
+  const root = document.documentElement
+  const car = '<svg class="i car"><use href="#car"/></svg>'
+  const STATUS = { inserito: 'Inserito', inviato: 'Inviato', ricevuto: 'PO ricevuto', fatturato: 'Fatturato' }
+  const ORDER = ['inserito', 'inviato', 'ricevuto', 'fatturato']
+  const NEXT = { inserito: 'Segna come inviata', inviato: 'PO ricevuto', ricevuto: 'Segna come fatturato' }
+  const PEOPLE = ['Federico Mutuale', 'Marco Bassi', 'Nicole Spazzoli', 'Anna Ferri']
+  const AREAS = ['Romagna', 'Emilia', 'Sistemi']
+  const KIND = { ordinario: 'ordinario', extra: 'extra' }
+  const saved = { title: 'Estensione licenze PACS reparto Cardiologia', status: 'inviato', who: '', area: 'Romagna', kind: 'ordinario', amount: '18400', po: '', invoice: '', costs: '11200' }
+  let v = { ...saved }
+  let mode = 'read'
+  const NOTES = {
+    read: 'Stato (un passo avanti o indietro), «seguito da» e area si cambiano al volo dalla testata. Niente card «Dettagli»: numeri PO e fattura stanno nel Flusso, i costi in Importo.',
+    edit: 'In modifica tipo e importo diventano campi della testata (l\'importo solo in «Inserito»: qui è bloccato); numeri PO e fattura si scrivono nel Flusso, i costi in Importo.',
+  }
+  const QUICK = ['status', 'who', 'area']
+  const LABEL = { status: 'Stato', who: 'Seguito da', area: 'Area', kind: 'Tipo', amount: 'Importo', po: 'Numero PO', invoice: 'Numero fattura', costs: 'Costi', title: 'Descrizione' }
+  const eur = (x) => Number(x || 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
+  const dirty = () => Object.keys(v).filter((k) => v[k] !== saved[k])
+  const locked = () => v.status !== 'inserito'
+
+  const show = (k) => {
+    switch (k) {
+      case 'status': return `<span class="sdot"></span><b>${STATUS[v.status]}</b>`
+      case 'who': return v.who ? `seguito da <b>${v.who}</b>` : '<b>nessuno lo segue</b>'
+      case 'area': return `area <b>${v.area}</b>`
+      case 'kind': return `tipo <b>${KIND[v.kind]}</b>`
+      case 'amount': return `<b>${eur(v.amount)}</b>`
+    }
+  }
+  function renderProps() {
+    const edit = mode === 'edit'
+    const chip = (k) => {
+      const lockedAmt = k === 'amount' && locked()
+      const clickable = (edit && !lockedAmt) || QUICK.includes(k)
+      const cls = ['prop', edit && !lockedAmt ? 'editable' : '', k === 'who' && !v.who ? 'warn' : '', k === 'amount' ? 'amt' : '', edit && v[k] !== saved[k] ? 'dirty' : ''].join(' ')
+      if (!clickable) return `<span class="${cls}"${lockedAmt && edit ? ' title="L\'importo si cambia solo in «Inserito»"' : ''}>${show(k)}${lockedAmt && edit ? ' 🔒' : ''}</span>`
+      return `<button class="${cls}" data-k="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="${LABEL[k]}: cambia">${show(k)}${car}</button>`
+    }
+    const margin = Math.round((1 - v.costs / v.amount) * 100)
+    props.innerHTML = ['status', 'who'].map(chip).join('')
+      + (!v.who && !edit ? '<button class="prop" data-me>Lo seguo io</button>' : '')
+      + ['area', 'kind', 'amount'].map(chip).join('')
+      + `<span class="prop">margine <b>${margin}%</b></span>`
+      + (v.status === 'inviato' ? '<span class="prop warn">da sollecitare · <b>16</b> giorni</span>' : '')
+      + '<span class="sep"></span><button class="prop count" data-go="doc">1 documento</button>'
+    title.innerHTML = edit && !locked() ? `<input aria-label="Descrizione" value="${v.title.replace(/"/g, '&quot;')}">` : v.title
+    actions.innerHTML = `<span class="nav"><button class="ibtn" aria-label="Precedente"><svg class="i"><path d="M10 4 6 8l4 4"/></svg></button><button class="ibtn" aria-label="Successivo"><svg class="i"><path d="m6 4 4 4-4 4"/></svg></button></span>`
+      + (edit ? '<button class="bbtn ghost" data-act="stop">Fine modifica</button>' : NEXT[v.status] ? `<button class="bbtn" data-act="next"><svg class="i"><path d="M3 8h10M9 4l4 4-4 4"/></svg>${NEXT[v.status]}</button>` : '')
+      + '<button class="ibtn" aria-label="Altre azioni"><svg class="i"><circle cx="3.5" cy="8" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="12.5" cy="8" r=".6"/></svg></button><button class="ibtn" aria-label="Chiudi"><svg class="i"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>'
+    renderBody(); renderSave()
+  }
+  function renderBody() {
+    const edit = mode === 'edit'
+    const idx = ORDER.indexOf(v.status)
+    const steps = [['Offerta inserita', '03/11', '', 'Offerta', 1], ['Offerta inviata', '10/11', '', '', 0], ['PO ricevuto', '', 'po', 'PO', 0], ['Fatturato', '', 'invoice', 'Fattura', 0]]
+    flow.innerHTML = steps.map(([l, d, code, slot, n], j) => {
+      const done = j <= idx, cur = j === idx + 1
+      const codeHtml = code ? (edit ? ` · <span class="code"><input data-c="${code}" value="${v[code]}" placeholder="${LABEL[code]}" aria-label="${LABEL[code]}"></span>` : v[code] ? ` · <span class="code">${v[code]}</span>` : '') : ''
+      return `<li class="${done ? 'done' : cur ? 'cur' : ''}"><span class="dot">${done ? '✓' : j + 1}</span><div><b>${l}</b><small>${done ? d || 'oggi' : cur ? 'prossimo passo' : 'da fare'}${codeHtml}</small></div>${slot && done ? `<span class="doc ${n ? '' : 'miss'}">${slot}${n ? '' : ' mancante'}</span>` : '<span></span>'}</li>`
+    }).join('')
+    flow.querySelectorAll('input[data-c]').forEach((i) => i.addEventListener('input', () => { v[i.dataset.c] = i.value; renderSave() }))
+    amount.textContent = eur(v.amount)
+    costBar.style.width = `${Math.min(100, (v.costs / v.amount) * 100)}%`
+    costTxt.textContent = `costi ${eur(v.costs)}`; amtTxt.textContent = `importo ${eur(v.amount)}`
+    const m = v.amount - v.costs
+    mTitle.textContent = `Margine ${eur(m)} · ${Math.round((m / v.amount) * 100)}%`
+    mSub.textContent = `Costi sostenuti ${eur(v.costs)} su ${eur(v.amount)}.`
+    lock.textContent = locked() ? '🔒 bloccato dopo «Inserito»' : ''
+    if (document.activeElement !== costIn) costIn.value = v.costs
+  }
+  costIn.addEventListener('input', () => { v.costs = costIn.value.replace(',', '.'); renderBody(); renderSave(); renderPropsKeepFocus() })
+  function renderPropsKeepFocus() { const f = document.activeElement; renderProps(); f?.focus?.() }
+  function renderSave() {
+    const n = dirty().length
+    saveMsg.innerHTML = n ? `<b>${n} ${n === 1 ? 'modifica' : 'modifiche'}</b> da salvare: ${dirty().map((k) => LABEL[k].toLowerCase()).join(', ')}` : 'Nessuna modifica. Clicca su una proprietà della testata o scrivi nei campi del Flusso.'
+    save.disabled = !n
+  }
+  let openBtn = null
+  function openMenu(btn) {
+    const k = btn.dataset.k
+    closeMenu(); openBtn = btn; btn.setAttribute('aria-expanded', 'true')
+    const idx = ORDER.indexOf(v.status)
+    const opts = {
+      status: ORDER.map((s, j) => [s, STATUS[s], Math.abs(j - idx) > 1]),
+      who: [['', 'Nessuno'], ...PEOPLE.map((p) => [p, p])], area: AREAS.map((a) => [a, a]), kind: Object.entries(KIND),
+    }[k]
+    if (opts) menu.innerHTML = `<div class="mh">${LABEL[k]}${k === 'status' ? ' · un passo alla volta' : ''}</div>` + opts.map(([val, l, dis]) => `<button role="menuitemradio" aria-checked="${v[k] === val}" data-val="${val}"${dis ? ' disabled style="opacity:.45"' : ''}>${l}</button>`).join('')
+    else menu.innerHTML = `<div class="mh">${LABEL[k]}</div><div style="padding:4px 6px 6px"><input class="mono" value="${v[k]}" aria-label="${LABEL[k]}"></div>`
+    const r = btn.getBoundingClientRect()
+    menu.hidden = false
+    menu.style.left = `${Math.min(r.left + scrollX, innerWidth - menu.offsetWidth - 12)}px`
+    menu.style.top = `${r.bottom + scrollY + 6}px`
+    const inp = menu.querySelector('input')
+    if (inp) { inp.focus(); inp.addEventListener('change', () => pick(k, inp.value)); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { pick(k, inp.value); closeMenu() } }) }
+    else menu.querySelector('[aria-checked="true"], button')?.focus()
+  }
+  function closeMenu() { menu.hidden = true; openBtn?.setAttribute('aria-expanded', 'false'); openBtn = null }
+  function pick(k, val) {
+    const before = v[k]
+    if (before === val) return
+    v[k] = val
+    if (mode === 'read') { saved[k] = val; toastShow(`${LABEL[k]} aggiornat${k === 'area' ? 'a' : 'o'}`, () => { v[k] = before; saved[k] = before; renderProps() }) }
+    renderProps()
+  }
+  menu.addEventListener('click', (e) => { const b = e.target.closest('button[data-val]'); if (b && !b.disabled && openBtn) { pick(openBtn.dataset.k, b.dataset.val); closeMenu() } })
+  props.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]'); if (go) { document.getElementById(go.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+    if (e.target.closest('[data-me]')) { pick('who', 'Federico Mutuale'); return }
+    const b = e.target.closest('button[data-k]'); if (!b) return
+    e.stopPropagation(); openBtn === b ? closeMenu() : openMenu(b)
+  })
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target) && !e.target.closest('button[data-k]')) closeMenu() })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu() })
+  actions.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]'); if (!a) return
+    if (a.dataset.act === 'stop') setMode('read')
+    if (a.dataset.act === 'next') pick('status', ORDER[ORDER.indexOf(v.status) + 1])
+  })
+  title.addEventListener('input', (e) => { if (e.target.matches('input')) { v.title = e.target.value; renderSave() } })
+  save.addEventListener('click', () => { Object.assign(saved, v); toastShow('Purchase Order aggiornato'); setMode('read') })
+  discard.addEventListener('click', () => { v = { ...saved }; setMode('read') })
+  let tt
+  function toastShow(msg, undoFn) {
+    toastMsg.textContent = msg; undo.hidden = !undoFn; undo.onclick = () => { undoFn?.(); toast.classList.remove('on') }
+    toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 4000)
+  }
+  const press = (seg, attr, val) => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === val)))
+  function setMode(m) { mode = m; root.dataset.mode = m; press(mSeg, 'm', m); note.textContent = NOTES[m]; closeMenu(); renderProps() }
+  const setT = (t) => { root.dataset.theme = t; press(tSeg, 't', t) }
+  mSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { if (b.dataset.m === 'read') v = { ...saved }; setMode(b.dataset.m) } })
+  tSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setT(b.dataset.t) })
+  const h = location.hash.slice(1).split(',')
+  setT(h.includes('dark') ? 'dark' : h.includes('light') ? 'light' : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  setMode(h.includes('edit') ? 'edit' : 'read')
+  ;['heads', 'thumbs', 'chat'].forEach((k) => root.setAttribute(`data-${k}`, ''))
+})()
+</script>
+</body>
+</html>

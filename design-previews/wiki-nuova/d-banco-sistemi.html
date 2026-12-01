@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wiki · Banco e sistemi</title>
+<link rel="stylesheet" href="wk.css">
+<style>
+/* ── D · Banco e sistemi, con la ricerca per significato ─ */
+.wrap { max-width: 1260px; margin: 0 auto; padding: 18px 24px 40px; }
+.crumbs { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.crumbs a { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.crumbs a:hover { color: var(--primary); }
+.cnt { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cnt b { color: var(--ink); font-weight: 650; }
+.warnc { color: var(--warning); font-weight: 650; }
+
+/* Ricerca: si scrive come si parla */
+.ask { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 12px; }
+.ask .big { height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--paper); color: var(--faint); }
+.ask .big:focus-within { border-color: var(--primary); box-shadow: var(--focus); }
+.ask .big input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--ink); }
+.ask .big input::placeholder { color: var(--faint); }
+.ask .row2 { display: flex; align-items: center; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.ask .row2 .l { font-size: 12px; font-weight: 550; color: var(--muted); margin-right: 4px; }
+.sysc { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); font-size: 12.5px; font-weight: 550; color: var(--ink); cursor: pointer; }
+.sysc .i { color: var(--muted); }
+.sysc:hover { border-color: var(--line-strong); background: var(--paper-2); }
+.sysc[aria-pressed="true"] { background: var(--field); border-color: var(--field-line); }
+.sysc[aria-pressed="true"] .i { color: var(--primary); }
+.ask .mode { margin-left: auto; font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.ask .mode b { color: var(--primary); font-weight: 600; }
+
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; margin-top: 16px; align-items: start; }
+.grid2 .col { display: grid; gap: 16px; min-width: 0; }
+.resume { display: grid; }
+.resume a { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); text-decoration: none; color: inherit; }
+.resume a:last-child { border-bottom: 0; }
+.resume a:hover .t { color: var(--primary); }
+.resume .ix { width: 34px; height: 34px; border-radius: 8px; background: var(--neutral); display: grid; place-items: center; color: var(--muted); }
+.resume .t { font-weight: 600; font-size: 13.5px; }
+.resume .d { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.resume .d b { color: var(--ink); font-weight: 550; }
+.resume .at { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.resume .at b { display: block; color: var(--ink); font-weight: 550; }
+.systable { width: 100%; border-collapse: collapse; }
+.systable th { text-align: left; height: 36px; padding: 0 14px; font-size: 12px; font-weight: 550; color: var(--muted); background: var(--paper-2); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.systable td { height: 54px; padding: 8px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.systable tr:last-child td { border-bottom: 0; }
+.systable tbody tr { cursor: pointer; }
+.systable tbody tr:hover td { background: var(--paper-2); }
+.systable .r { text-align: right; font-variant-numeric: tabular-nums; }
+.sysn { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: center; }
+.sysn .ix { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; color: var(--primary); }
+.sysn b { display: block; font-weight: 650; font-size: 13.5px; }
+.sysn span { font-size: 12px; color: var(--muted); }
+.qlist { display: grid; }
+.qi { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 14px 12px 16px; border-bottom: 1px solid var(--line); }
+.qi:last-child { border-bottom: 0; }
+.qi .t { font-weight: 600; font-size: 13px; }
+.qi .m { grid-column: 1; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--muted); }
+.qi .copy-l { grid-row: 1 / span 2; grid-column: 2; align-self: center; }
+.feed { display: grid; padding: 4px 16px 6px; }
+.fi { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); align-items: start; }
+.fi:last-child { border-bottom: 0; }
+.fi b, .fi a { color: var(--ink); font-weight: 600; text-decoration: none; }
+.fi .sec { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; margin-left: 2px; border-radius: 5px; background: var(--field); color: var(--primary); font-size: 11.5px; font-weight: 550; }
+.fi time { white-space: nowrap; font-size: 11.5px; }
+
+/* Vicinanza di significato: quattro tacche, come la priorità (dato ordinale) */
+.near { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.near .bars { display: inline-flex; gap: 2px; align-items: flex-end; }
+.near .bars i { width: 4px; border-radius: 1px; background: var(--line-strong); }
+.near .bars i:nth-child(1) { height: 6px; } .near .bars i:nth-child(2) { height: 9px; } .near .bars i:nth-child(3) { height: 12px; } .near .bars i:nth-child(4) { height: 15px; }
+.near[data-n="4"] .bars i { background: var(--seq-3); }
+.near[data-n="3"] .bars i:nth-child(-n+3) { background: var(--seq-3); }
+.near[data-n="2"] .bars i:nth-child(-n+2) { background: var(--seq-2); }
+.near b { color: var(--ink); font-weight: 600; }
+
+/* Risultati per significato */
+.understood { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 16px 0 12px; font-size: 13px; color: var(--muted); }
+.understood .tag { background: var(--field); color: var(--primary); }
+.best { display: grid; grid-template-columns: minmax(0, 1fr) 280px; border: 1px solid var(--field-line); border-radius: 12px; background: var(--paper); overflow: hidden; }
+.best .main { padding: 18px 20px 18px; }
+.best .path { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.best .path b { color: var(--primary); font-weight: 600; }
+.best h2 { margin: 6px 0 6px; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.passage { margin: 10px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--paper-2); font-size: 14px; line-height: 1.6; max-width: 72ch; }
+.passage em { font-style: normal; background: var(--mark); border-radius: 2px; padding: 0 1px; }
+.best .why { margin-top: 10px; font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: flex-start; max-width: 72ch; }
+.best .why .i { margin-top: 2px; color: var(--primary); }
+.best .acts { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.best aside { border-left: 1px solid var(--line); background: var(--paper-2); padding: 16px; display: grid; gap: 10px; align-content: start; font-size: 12.5px; }
+.best aside h3 { margin: 0; font-size: 12px; font-weight: 550; color: var(--muted); }
+.best aside .stepmini { display: grid; gap: 6px; }
+.best aside .stepmini div { display: grid; grid-template-columns: 20px 1fr; gap: 8px; line-height: 1.45; }
+.best aside .stepmini b { width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--line-strong); display: grid; place-items: center; font-size: 11px; color: var(--muted); font-weight: 650; }
+.res { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; align-items: start; }
+.hit { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.hit:last-child { border-bottom: 0; }
+.hit .t { font-weight: 600; font-size: 13.5px; }
+.hit .s { grid-column: 1; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.hit .m { grid-column: 1; font-size: 11.5px; color: var(--faint); display: flex; gap: 10px; align-items: center; margin-top: 2px; }
+.hit .near { grid-row: 1; grid-column: 2; }
+.hit:hover .t { color: var(--primary); }
+.hit .s em { font-style: normal; background: var(--mark); border-radius: 2px; padding: 0 1px; }
+
+/* ── Scheda del sistema ─────────────────────────────── */
+.bandrow { display: flex; gap: 16px; align-items: flex-start; }
+.bandrow .acts { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.btile { width: 52px; height: 52px; border-radius: 12px; background: rgb(255 255 255 / .14); display: grid; place-items: center; flex: none; }
+.btile .i { width: 24px; height: 24px; }
+.errt { width: 100%; border-collapse: collapse; }
+.errt th { text-align: left; height: 34px; padding: 0 14px; font-size: 12px; font-weight: 550; color: var(--muted); border-bottom: 1px solid var(--line); }
+.errt td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.errt tr:last-child td { border-bottom: 0; }
+.errt tbody tr { cursor: pointer; }
+.errt tbody tr:hover td { background: var(--paper-2); }
+.errt .msg { font: 500 12.5px/1.45 "Geist Mono", monospace; }
+.errt .fix { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.facts { display: grid; padding: 4px 16px 10px; }
+.fact { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.fact:last-child { border-bottom: 0; }
+.fact > span:first-child { color: var(--muted); }
+
+/* ── Pagina ─────────────────────────────────────────── */
+.doc { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; margin-top: 16px; align-items: start; }
+.doc .reading { padding: 26px 34px 30px; max-width: none; }
+.doc .reading > * { max-width: 70ch; }
+.doc .reading > .tbl, .doc .reading > .code { max-width: 78ch; }
+.lead-q { font-size: 16px; line-height: 1.6; color: var(--muted); margin: 0 0 22px !important; }
+.rail { display: grid; gap: 16px; position: sticky; top: 16px; }
+.toc { display: grid; padding: 8px 8px 10px; }
+.toc a { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; height: 32px; padding: 0 8px; border-radius: 6px; text-decoration: none; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+.toc a:hover { background: var(--paper-2); color: var(--ink); }
+.toc a.on { color: var(--ink); font-weight: 600; background: var(--field); }
+.toc .len { display: block; height: 4px; border-radius: 2px; background: var(--line-strong); }
+.toc a.on .len { background: var(--primary); }
+.solved { display: flex; align-items: center; gap: 12px; margin-top: 28px; padding: 14px 16px; border-radius: 10px; background: var(--paper-2); border: 1px solid var(--line); max-width: 70ch; font-size: 13px; }
+.solved .q { flex: 1; color: var(--muted); }
+.solved .q b { display: block; color: var(--ink); font-weight: 650; }
+
+/* ── Issue: la Wiki risponde mentre si scrive ────────── */
+.under-list { padding: 18px 24px; filter: saturate(.6); }
+.under-list .panel { height: 640px; }
+.ovl { position: absolute; inset: 0; background: rgb(15 22 21 / .45); display: grid; justify-items: center; align-items: start; padding: 28px 24px; overflow: auto; }
+.dlg { width: min(1080px, 100%); background: var(--paper); border-radius: 12px; box-shadow: var(--float); display: grid; grid-template-columns: minmax(0, 1fr) 380px; overflow: hidden; }
+.dlg .f { display: grid; grid-template-rows: auto 1fr auto; min-height: 520px; }
+.dlg .fh { display: flex; align-items: center; gap: 8px; padding: 14px 20px 6px; font-size: 13px; }
+.dlg .fh .crumb { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 6px; background: var(--field); color: var(--primary); font-weight: 600; font-size: 12.5px; }
+.dlg .fb { padding: 4px 20px 16px; display: grid; align-content: start; gap: 6px; }
+.dlg .fb .ti { border: 0; outline: 0; background: transparent; font-size: 22px; font-weight: 650; letter-spacing: -.015em; color: var(--ink); padding: 6px 0; width: 100%; }
+.dlg .fb textarea { border: 0; outline: 0; background: transparent; font-size: 14px; line-height: 1.6; color: var(--ink); resize: none; min-height: 110px; width: 100%; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 7px; font-size: 12.5px; color: var(--muted); background: var(--paper); }
+.pill.set { border-style: solid; color: var(--ink); font-weight: 550; }
+.pill.set .dt { width: 7px; height: 7px; border-radius: 50%; background: var(--info); }
+.pill.wiki { border-style: solid; border-color: var(--field-line); background: var(--field); color: var(--primary); font-weight: 600; }
+.dlg .ff { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--paper-2); }
+.sugg { border-left: 1px solid var(--line); background: var(--paper-2); display: grid; grid-template-rows: auto 1fr auto; min-height: 520px; }
+.sugg .sh { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.sugg .sh h3 { margin: 0; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.sugg .sh h3 .i { color: var(--primary); }
+.sugg .sh p { margin: 4px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.sugg .live { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--primary); font-weight: 550; margin-top: 6px; }
+.sugg .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); animation: pulse 1.6s ease-out 3; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 rgb(31 107 92 / .45); } 100% { box-shadow: 0 0 0 7px rgb(31 107 92 / 0); } }
+.sugg .sb { overflow: auto; padding: 10px; display: grid; gap: 8px; align-content: start; }
+.sgroup { font-size: 11.5px; font-weight: 550; color: var(--muted); margin: 6px 6px 0; }
+.sc { background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 11px 12px; display: grid; gap: 5px; }
+.sc.top { border-color: var(--field-line); }
+.sc .h { display: flex; align-items: flex-start; gap: 8px; }
+.sc .h b { flex: 1; font-size: 13px; font-weight: 650; line-height: 1.35; }
+.sc p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.sc p em { font-style: normal; background: var(--mark); color: var(--ink); border-radius: 2px; padding: 0 1px; }
+.sc .a { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
+.sc .a .linked { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--primary); }
+.sc .m { font-size: 11.5px; color: var(--faint); }
+.sugg .sf { padding: 10px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+
+/* Finestra della issue con la procedura suggerita */
+.iwin { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; margin-top: 16px; align-items: start; }
+.iwin .col { display: grid; gap: 16px; min-width: 0; }
+.suggest-card { border: 1px solid var(--field-line); border-radius: 10px; background: var(--paper); overflow: hidden; }
+.suggest-card header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--field); }
+.suggest-card header h2 { margin: 0; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.suggest-card header .i { color: var(--primary); }
+.suggest-card header .end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.suggest-card .pb { display: grid; gap: 10px; padding: 14px 16px 16px; }
+.suggest-card .pt { font-weight: 650; font-size: 14px; }
+.suggest-card .alts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); padding-top: 10px; border-top: 1px solid var(--line); }
+.suggest-card .alts a { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--neutral); color: var(--ink); text-decoration: none; font-weight: 550; }
+.prop-mini { display: grid; gap: 6px; }
+.prop-mini label { display: grid; grid-template-columns: 22px 1fr; gap: 8px; font-size: 13px; line-height: 1.45; }
+.prop-mini .bx { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line-strong); margin-top: 1px; }
+
+/* Come funziona */
+.how { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 12px; background: var(--paper); overflow: hidden; }
+.how > div { padding: 16px 18px 18px; border-right: 1px solid var(--line); position: relative; }
+.how > div:last-child { border-right: 0; }
+.how .st { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--field); color: var(--primary); font-weight: 700; font-size: 12px; }
+.how h3 { margin: 10px 0 4px; font-size: 14px; font-weight: 650; }
+.how p { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.how .ex { margin-top: 10px; padding: 8px 10px; border-radius: 7px; background: var(--paper-2); border: 1px solid var(--line); font: 500 11.5px/1.5 "Geist Mono", monospace; color: var(--muted); }
+.how > div:not(:last-child)::after { content: ""; position: absolute; right: -6px; top: 26px; width: 10px; height: 10px; border-top: 1px solid var(--line); border-right: 1px solid var(--line); background: var(--paper); transform: rotate(45deg); z-index: 1; }
+.facts2 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.facts2 .pb { font-size: 13px; line-height: 1.6; }
+.facts2 ul { margin: 0; padding-left: 18px; color: var(--muted); }
+.facts2 li { margin: 3px 0; }
+.facts2 li b { color: var(--ink); font-weight: 600; }
+
+/* Query */
+.views { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.vt { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-right: 1px solid var(--line); background: none; font-weight: 550; color: var(--muted); cursor: pointer; position: relative; }
+.vt .c { font-size: 11.5px; padding: 0 6px; border-radius: 10px; background: var(--neutral); }
+.vt[aria-selected="true"] { color: var(--ink); font-weight: 650; }
+.vt[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--primary); }
+.qt { width: 100%; border-collapse: collapse; }
+.qt th { text-align: left; height: 36px; padding: 0 12px; font-size: 12px; font-weight: 550; color: var(--muted); background: var(--paper-2); border-bottom: 1px solid var(--line); }
+.qt td { height: 48px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.qt tbody tr { cursor: pointer; }
+.qt tbody tr:hover td { background: var(--paper-2); }
+.qt tr.sel td { background: var(--field); }
+.qt tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.qt .t { font-weight: 600; } .qt .d { font-size: 12px; color: var(--muted); } .qt .r { text-align: right; font-variant-numeric: tabular-nums; }
+.params { display: grid; gap: 8px; padding: 12px; border-radius: 8px; background: var(--paper-2); border: 1px solid var(--line); }
+.prm { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 12.5px; }
+.prm .field { height: 30px; } .prm .mono { color: var(--primary); }
+.code .pv-p { background: rgb(127 208 187 / .18); color: var(--code-kw); border-radius: 3px; padding: 0 3px; }
+
+@media (max-width: 1180px) { .grid2, .doc, .iwin, .best, .res { grid-template-columns: minmax(0, 1fr); } .best aside { border-left: 0; border-top: 1px solid var(--line); } .rail { position: static; } .dlg { grid-template-columns: 1fr; } .sugg { border-left: 0; border-top: 1px solid var(--line); min-height: 0; } .how { grid-template-columns: 1fr 1fr; } .how > div:nth-child(2) { border-right: 0; } .how > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); } .how > div::after { display: none; } .facts2 { grid-template-columns: 1fr; } }
+@media (max-width: 860px) {
+  .wrap { padding: 14px 14px 32px; } .doc .reading { padding: 20px 18px; }
+  .bandrow { flex-direction: column; gap: 12px; } .bandrow .acts { margin-left: 0; flex-wrap: wrap; }
+  .systable .hide-s, .errt .hide-s, .qt .hide-s { display: none; }
+  .ask .mode { display: none; } .ovl { padding: 0; } .dlg { border-radius: 0; }
+  .how { grid-template-columns: 1fr; } .how > div { border-right: 0 !important; border-bottom: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+
+<div class="pv" role="toolbar" aria-label="Anteprima">
+  <b>D · Banco e sistemi</b>
+  <div class="seg" data-screen-seg>
+    <button data-screen="banco">Banco</button>
+    <button data-screen="cerca">Ricerca</button>
+    <button data-screen="sistema">Sistema</button>
+    <button data-screen="pagina">Pagina</button>
+    <button data-screen="nuova">Nuova issue</button>
+    <button data-screen="issuewin">Issue</button>
+    <button data-screen="query">Query</button>
+    <button data-screen="come">Come funziona</button>
+  </div>
+  <div class="seg" data-theme-seg><button data-theme="light">Chiaro</button><button data-theme="dark">Scuro</button></div>
+  <span class="note"></span>
+  <a href="index.html">Le proposte</a>
+</div>
+
+<div class="shell">
+  <aside class="side" data-side="wiki" data-sub="banco:Banco|query:Query|come:Ricerca e Issue"></aside>
+  <div class="main">
+    <header class="top">
+      <div class="tab"><h1 data-title>Wiki</h1></div>
+      <div class="gsearch" role="search"><svg class="i"><use href="#search"/></svg><span>Cerca clienti, siti, inventari, issue…</span><kbd>Ctrl K</kbd></div>
+      <div class="top-end"><button class="btn btn-primary" data-new><svg class="i"><use href="#plus"/></svg>Nuova pagina</button><button class="icon-btn" aria-label="Notifiche"><svg class="i"><use href="#bell"/></svg><span class="dot"></span></button><span class="av">FM</span></div>
+    </header>
+    <div class="sheet">
+
+<!-- ═════════════ BANCO ═════════════ -->
+<section class="screen scroll" id="banco" data-title="Wiki" data-note="Da A: il banco del tecnico (riprendi, query da copiare, cosa è cambiato). Da B: i sistemi come filtri sotto la ricerca e come elenco. La ricerca capisce le frasi: prova «la tac non manda le immagini».">
+  <div class="wrap">
+    <section class="ask" aria-label="Cerca nella Wiki">
+      <label class="big"><svg class="i lg"><use href="#search"/></svg><input id="q" placeholder="Scrivi cosa succede: «la TAC di Lugo non manda le immagini al PACS»" aria-label="Cerca nella Wiki" autocomplete="off"><button class="btn btn-primary" data-go-screen="cerca">Cerca</button></label>
+      <div class="row2">
+        <span class="l">Sistema</span>
+        <button class="sysc" aria-pressed="false"><svg class="i sm"><use href="#server"/></svg>IntelliSpace PACS</button>
+        <button class="sysc" aria-pressed="false"><svg class="i sm"><use href="#db"/></svg>RIS e worklist</button>
+        <button class="sysc" aria-pressed="false"><svg class="i sm"><use href="#pulse"/></svg>Modalità e DICOM</button>
+        <button class="sysc" aria-pressed="false"><svg class="i sm"><use href="#lock"/></svg>Accessi e VPN</button>
+        <button class="sysc" aria-pressed="false"><svg class="i sm"><use href="#image"/></svg>Workstation</button>
+        <span class="mode"><svg class="i sm"><use href="#sparkle"/></svg>Cerca per <b>significato</b>, non solo per parole</span>
+      </div>
+    </section>
+
+    <div class="grid2">
+      <div class="col">
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#history"/></svg>Riprendi da dove eri</h2></header>
+          <div class="resume">
+            <a href="#" data-go-screen="pagina"><span class="ix"><svg class="i"><use href="#file"/></svg></span><span><div class="t">Errore DICOM send dalla modalità</div><div class="d">eri a <b>Procedura · passo 3 di 5</b> · per la issue #1041</div></span><span class="at"><b>oggi 9:42</b>da telefono</span></a>
+            <a href="#"><span class="ix"><svg class="i"><use href="#lock"/></svg></span><span><div class="t">Accesso VPN clienti: regole operative</div><div class="d">eri a <b>AUSL Romagna · FortiClient</b></div></span><span class="at"><b>ieri</b>da ufficio</span></a>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#server"/></svg>Sistemi</h2><span class="n">6</span></header>
+          <table class="systable">
+            <thead><tr><th>Sistema</th><th class="r">Errori noti</th><th class="r hide-s">Procedure</th><th class="r hide-s">Query</th><th class="r">Issue aperte</th></tr></thead>
+            <tbody>
+              <tr data-go-screen="sistema"><td><div class="sysn"><span class="ix"><svg class="i"><use href="#server"/></svg></span><span><b>IntelliSpace PACS 4.4</b><span>Philips · 14 clienti</span></span></div></td><td class="r"><b>6</b></td><td class="r hide-s">3</td><td class="r hide-s">4</td><td class="r"><span class="warnc">3</span></td></tr>
+              <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#db"/></svg></span><span><b>RIS e worklist</b><span>Elefante · 11 clienti</span></span></div></td><td class="r"><b>3</b></td><td class="r hide-s">2</td><td class="r hide-s">3</td><td class="r"><span class="warnc">1</span></td></tr>
+              <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#pulse"/></svg></span><span><b>Modalità e DICOM</b><span>multivendor · 17 clienti</span></span></div></td><td class="r"><b>4</b></td><td class="r hide-s">2</td><td class="r hide-s">2</td><td class="r">—</td></tr>
+              <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#lock"/></svg></span><span><b>Accessi e VPN</b><span>FortiClient, AnyConnect · 19 clienti</span></span></div></td><td class="r"><b>2</b></td><td class="r hide-s">2</td><td class="r hide-s">—</td><td class="r">—</td></tr>
+              <tr><td><div class="sysn"><span class="ix"><svg class="i"><use href="#image"/></svg></span><span><b>Workstation di refertazione</b><span>Barco, Dell · 9 clienti</span></span></div></td><td class="r"><b>1</b></td><td class="r hide-s">2</td><td class="r hide-s">1</td><td class="r"><span class="warnc">1</span></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#terminal"/></svg>Query a portata di mano</h2><span class="end"><a class="btn btn-ghost sm" href="#" data-go-screen="query">Tutte</a></span></header>
+          <div class="qlist">
+            <div class="qi"><span class="t">Ordini RIS senza studio</span><span class="m"><span class="tag lang-sql">SQL Oracle</span>RIS · 40 volte</span><button class="copy-l" data-copy="SELECT accession_no, patient_id, sched_date FROM ris_orders o WHERE NOT EXISTS (SELECT 1 FROM pacs_studies s WHERE s.accession_no = o.accession_no) AND sched_date > SYSDATE - 2" data-say="Query copiata"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div>
+            <div class="qi"><span class="t">Servizi Philips fermi</span><span class="m"><span class="tag lang-ps">PowerShell</span>PACS · 33 volte</span><button class="copy-l" data-copy='Get-Service -Name "Philips*" | Where-Object Status -ne Running' data-say="Comando copiato"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div>
+            <div class="qi"><span class="t">Coda DICOM in errore</span><span class="m"><span class="tag lang-sql">SQL Oracle</span>PACS · 28 volte</span><button class="copy-l" data-copy="SELECT job_id, called_ae, status, err_msg FROM dicom_send_queue WHERE status = 'ERROR'" data-say="Query copiata"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#users"/></svg>Cosa è cambiato</h2></header>
+          <div class="feed">
+            <div class="fi"><span class="av s" style="background:var(--seq-3)">VO</span><span><b>Valentina Orsi</b> ha aggiornato <a href="#">Accesso VPN clienti</a> <span class="sec">FortiClient 7.2</span></span><time>2 ore fa</time></div>
+            <div class="fi"><span class="av s" style="background:var(--seq-4)">MC</span><span><b>Michele Casadei</b> ha aggiunto il passo 5 a <a href="#" data-go-screen="pagina">Errore DICOM send</a></span><time>ieri</time></div>
+            <div class="fi"><span class="av s" style="background:var(--seq-3)">AP</span><span><b>La issue #1029</b> si è chiusa con <a href="#">Riavvio servizio MWL</a></span><time>25 nov</time></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ RICERCA PER SIGNIFICATO ═════════════ -->
+<section class="screen scroll" id="cerca" data-title="Wiki" data-note="La ricerca per significato trova la pagina anche se le parole sono diverse: «TAC» non compare mai, «non manda le immagini» diventa «Send failed». Sopra la risposta più vicina con il passaggio che risponde e i passi; sotto pagine, issue già risolte e query.">
+  <div class="wrap">
+    <section class="ask" aria-label="Cerca nella Wiki">
+      <label class="big"><svg class="i lg"><use href="#search"/></svg><input value="la TAC di Lugo non manda le immagini al PACS" aria-label="Cerca nella Wiki"><button class="btn">Cerca</button></label>
+    </section>
+    <div class="understood"><svg class="i sm"><use href="#sparkle"/></svg>Ho cercato pagine che parlano di <span class="tag">modalità CT</span><span class="tag">invio DICOM fallito</span><span class="tag">AUSL Romagna · Lugo</span><span style="margin-left:auto">5 risultati · per parole: 0</span></div>
+
+    <article class="best">
+      <div class="main">
+        <div class="path"><svg class="i sm"><use href="#server"/></svg>IntelliSpace PACS 4.4 <svg class="i sm"><use href="#chevR"/></svg>Errore DICOM send dalla modalità <svg class="i sm"><use href="#chevR"/></svg><b>Note per sito</b></div>
+        <h2>Su Lugo le modalità passano dal router DICOM</h2>
+        <span class="near" data-n="4"><span class="bars"><i></i><i></i><i></i><i></i></span><b>Molto vicina</b> alla tua domanda</span>
+        <p class="passage">Su AUSL Romagna Adriatica <em>le modalità di Lugo</em> passano dal router DICOM: l'AE title da chiamare è ROUTER_LUGO, non quello della modalità. Se <em>l'invio fallisce</em> con «Association rejected», controlla prima il nodo del router.</p>
+        <div class="why"><svg class="i sm"><use href="#arrowR"/></svg>Trovata perché parla di invii falliti dalle modalità e di Lugo, anche se la pagina non usa la parola «TAC».</div>
+        <div class="acts"><a class="btn btn-primary" href="#" data-go-screen="pagina">Apri la pagina<svg class="i sm"><use href="#arrowR"/></svg></a><button class="btn"><svg class="i sm"><use href="#issue"/></svg>Apri una issue con questa procedura</button></div>
+      </div>
+      <aside>
+        <h3>I passi, se hai fretta</h3>
+        <div class="stepmini">
+          <div><b>1</b><span>Annota AE title, IP e porta della modalità.</span></div>
+          <div><b>2</b><span>Echo DICOM dal server PACS verso <code style="font:500 11.5px 'Geist Mono',monospace">ROUTER_LUGO</code>.</span></div>
+          <div><b>3</b><span>Se fallisce, controlla il nodo in Nodi DICOM.</span></div>
+        </div>
+        <button class="copy-l" style="justify-self:start" data-copy="echoscu -v -aet PACS_SRV -aec ROUTER_LUGO 10.20.9.4 104" data-say="Comando copiato"><svg class="i sm"><use href="#copy"/></svg>Copia l'echo per Lugo</button>
+      </aside>
+    </article>
+
+    <div class="res">
+      <section class="panel">
+        <header><h2><svg class="i"><use href="#file"/></svg>Altre pagine</h2><span class="n">3</span></header>
+        <div class="hit" data-go-screen="pagina"><span class="t">Errore DICOM send dalla modalità</span><span class="near" data-n="4"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="s">«La modalità segnala <em>Send failed</em> e gli studi <em>non arrivano al PACS</em>…»</span><span class="m"><span class="kb">KB0000103</span>errore noto · IntelliSpace</span></div>
+        <div class="hit"><span class="t">Coda DICOM piena dopo un fermo</span><span class="near" data-n="3"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="s">«…gli invii ripartono ma <em>le immagini restano in coda</em>…»</span><span class="m"><span class="kb">KB0000111</span>errore noto · IntelliSpace</span></div>
+        <div class="hit"><span class="t">Studi non visibili in refertazione</span><span class="near" data-n="2"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="s">«Se lo studio <em>è arrivato</em> ma non compare…» · utile solo se l'invio riesce</span><span class="m"><span class="kb">KB0000102</span>procedura · RIS</span></div>
+      </section>
+      <section class="panel">
+        <header><h2><svg class="i"><use href="#issue"/></svg>Issue già risolte, simili</h2><span class="n">2</span></header>
+        <div class="hit"><span class="t">#998 RM di Lugo non invia al PACS</span><span class="near" data-n="4"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="s">Risolta in 40 minuti da Valentina Orsi: «nodo del router ricreato con AE in maiuscolo».</span><span class="m">AUSL Romagna · chiusa 3 ott · procedura KB0000103</span></div>
+        <div class="hit"><span class="t">#951 CT di Faenza: Association rejected</span><span class="near" data-n="3"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="s">Risolta da Michele Casadei dopo l'aggiornamento della modalità.</span><span class="m">AUSL Romagna · chiusa 12 ago</span></div>
+        <div class="hit"><span class="t"><span class="tag lang-sql" style="margin-right:6px">Query</span>Coda DICOM in errore</span><span class="near" data-n="3"><span class="bars"><i></i><i></i><i></i><i></i></span></span><span class="s">Per vedere gli invii rifiutati dal PACS.</span><span class="m">copiata 28 volte</span></div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ SCHEDA SISTEMA ═════════════ -->
+<section class="screen scroll" id="sistema" data-title="Wiki" data-note="Da B: la scheda del sistema con errori noti, query, dati da copiare, issue aperte. In più, per ogni errore noto, quante issue ha aiutato a chiudere (lo dice «Mi ha risolto» e il collegamento dalle issue).">
+  <div class="wrap">
+    <nav class="crumbs"><a href="#" data-go-screen="banco"><svg class="i sm"><use href="#chevL"/></svg>Banco</a><span>/</span><span>Sistemi</span></nav>
+    <header class="band">
+      <div class="wm" aria-hidden="true">ISP 4.4</div>
+      <div class="bandrow">
+        <span class="btile"><svg class="i"><use href="#server"/></svg></span>
+        <div style="min-width:0"><h1>IntelliSpace PACS 4.4</h1><div class="sub">Philips · archivio e refertazione · responsabile <b>Michele Casadei</b></div></div>
+        <div class="acts"><button class="bbtn solid"><svg class="i"><use href="#plus"/></svg>Aggiungi un errore noto</button><button class="bicon" aria-label="Altre azioni"><svg class="i"><use href="#more"/></svg></button></div>
+      </div>
+      <div class="bprops"><span class="bp"><b>6</b> errori noti</span><span class="bp"><b>3</b> procedure</span><span class="bp"><b>4</b> query</span><span class="bp">usato da <b>14 clienti</b></span><span class="bp warn"><b>3</b> issue aperte</span><span class="bp">ha chiuso <b>31 issue</b> quest'anno</span></div>
+    </header>
+    <div class="grid2">
+      <div class="col">
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#warn"/></svg>Errori noti</h2><span class="n">6</span><span class="end"><label class="field" style="height:30px;width:250px"><svg class="i sm"><use href="#search"/></svg><input placeholder="Incolla il messaggio o descrivi" aria-label="Cerca un errore"></label></span></header>
+          <table class="errt">
+            <thead><tr><th>Messaggio o sintomo</th><th class="hide-s">Come si risolve</th><th>Issue chiuse</th></tr></thead>
+            <tbody>
+              <tr data-go-screen="pagina"><td class="msg">Association rejected</td><td class="fix hide-s">Nodo DICOM mancante o AE title diverso · KB0000103</td><td class="cnt"><b>14</b></td></tr>
+              <tr><td class="msg">Storage commitment failed</td><td class="fix hide-s">Volume di archivio pieno · query «Spazio libero»</td><td class="cnt"><b>6</b></td></tr>
+              <tr><td class="msg">Studio presente, assente in refertazione</td><td class="fix hide-s">Riconciliazione con il RIS · KB0000102</td><td class="cnt"><b>5</b></td></tr>
+              <tr><td class="msg">Viewer lento sulle CT</td><td class="fix hide-s">Prefetch disattivato · KB0000112</td><td class="cnt"><b>2</b></td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section class="panel">
+          <header><h2><svg class="i"><use href="#list"/></svg>Procedure</h2><span class="n">3</span></header>
+          <div class="pb rows" style="padding-top:2px;padding-bottom:4px">
+            <a class="row"><span class="lead"><svg class="i"><use href="#task"/></svg></span><span><div class="t">Riavvio ordinato dei servizi PACS</div><div class="d">fuori orario di refertazione · 8 passi</div></span><span class="kb">KB0000105</span></a>
+            <a class="row"><span class="lead"><svg class="i"><use href="#file"/></svg></span><span><div class="t">Architettura IntelliSpace PACS 4.4</div><div class="d">nodi, porte, servizi</div></span><span class="kb">KB0000106</span></a>
+          </div>
+        </section>
+      </div>
+      <div class="col">
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#copy"/></svg>Da copiare</h3></header>
+          <div class="facts">
+            <div class="fact"><span>Porta DICOM</span><span class="mono">104</span><button class="icon-btn sm" aria-label="Copia la porta" data-copy="104"><svg class="i sm"><use href="#copy"/></svg></button></div>
+            <div class="fact"><span>AE del PACS</span><span class="mono">PACS_SRV</span><button class="icon-btn sm" aria-label="Copia l'AE title" data-copy="PACS_SRV"><svg class="i sm"><use href="#copy"/></svg></button></div>
+            <div class="fact"><span>Servizio</span><span class="mono">PhilipsDicomReceiver</span><button class="icon-btn sm" aria-label="Copia il servizio" data-copy="PhilipsDicomReceiver"><svg class="i sm"><use href="#copy"/></svg></button></div>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#terminal"/></svg>Query</h3><span class="end"><span class="n">4</span></span></header>
+          <div class="qlist">
+            <div class="qi"><span class="t">Coda DICOM in errore</span><span class="m"><span class="tag lang-sql">SQL Oracle</span>28 volte</span><button class="copy-l" data-copy="SELECT job_id, called_ae, status, err_msg FROM dicom_send_queue WHERE status = 'ERROR'" data-say="Query copiata"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div>
+            <div class="qi"><span class="t">Servizi Philips fermi</span><span class="m"><span class="tag lang-ps">PowerShell</span>33 volte</span><button class="copy-l" data-copy='Get-Service -Name "Philips*" | Where-Object Status -ne Running' data-say="Comando copiato"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div>
+          </div>
+        </section>
+        <section class="panel">
+          <header><h3><svg class="i"><use href="#issue"/></svg>Issue aperte</h3><span class="end"><span class="n">3</span></span></header>
+          <div class="pb rows" style="padding-top:2px;padding-bottom:4px">
+            <a class="row" data-go-screen="issuewin"><span class="lead mono" style="font-size:11px">#1041</span><span><div class="t">Worklist vuota sulla CT 2</div><div class="d">AUSL Imola · procedura suggerita</div></span><span class="badge info">Aperta</span></a>
+            <a class="row"><span class="lead mono" style="font-size:11px">#1038</span><span><div class="t">Invii lenti dalla RM di Lugo</div><div class="d">AUSL Romagna</div></span><span class="badge neutral">In attesa</span></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ PAGINA ═════════════ -->
+<section class="screen scroll" id="pagina" data-title="Wiki" data-note="La pagina di A con il sistema di B nel percorso. In fondo «Ti ha risolto?»: se rispondi sì da una issue, la pagina diventa la sua procedura e la ricerca impara che quella pagina risponde a quel problema.">
+  <div class="wrap">
+    <nav class="crumbs"><a href="#" data-go-screen="banco"><svg class="i sm"><use href="#chevL"/></svg>Banco</a><span>/</span><a href="#" data-go-screen="sistema">IntelliSpace PACS 4.4</a><span>/</span><span>Errori noti</span></nav>
+    <header class="band">
+      <div class="wm" aria-hidden="true">KB103</div>
+      <div class="bandrow">
+        <div style="min-width:0"><h1>Errore DICOM send dalla modalità</h1><div class="sub"><span class="mono" style="color:#fff">KB0000103</span> · errore noto di <b>IntelliSpace PACS 4.4</b> · aggiornata il 25 nov da <b>Michele Casadei</b></div></div>
+        <div class="acts"><button class="bbtn solid"><svg class="i"><use href="#pencil"/></svg>Modifica</button><button class="bicon" aria-label="Nei preferiti"><svg class="i" style="fill:#f3c55b;stroke:#f3c55b"><use href="#star"/></svg></button><button class="bicon" aria-label="Scarica il PDF"><svg class="i"><use href="#download"/></svg></button><button class="bicon" aria-label="Altre azioni"><svg class="i"><use href="#more"/></svg></button></div>
+      </div>
+      <div class="bprops"><span class="bp">ha chiuso <b>14 issue</b></span><span class="bp">ultima volta <b>ieri</b> su #1041</span><span class="bp"><svg class="i sm"><use href="#star"/></svg><b>4,6</b> su 12 voti</span><span class="bp">tag <b>dicom</b></span><span class="bp"><b>modalità</b></span></div>
+    </header>
+    <div class="doc">
+      <article class="panel reading prose">
+        <p class="lead-q">La modalità segnala «Send failed» o «Association rejected» e gli studi non arrivano al PACS. In refertazione il paziente risulta senza immagini.</p>
+        <div class="note warn"><svg class="i"><use href="#warn"/></svg><div><b>Prima di tutto</b>Non riavviare il servizio di ricezione del PACS in orario di refertazione: si fermano tutte le modalità del sito.</div></div>
+        <h2>Procedura</h2>
+        <ol class="steps">
+          <li class="done"><span class="ck"></span><span class="tx">Annota AE title, IP e porta della modalità dalla schermata di configurazione.</span></li>
+          <li class="done"><span class="ck"></span><span class="tx">Dal server PACS verifica la raggiungibilità con un echo DICOM.</span></li>
+          <li><span class="ck"></span><span class="tx">Se l'echo fallisce, controlla il nodo in <b>IntelliSpace › Configurazione › Nodi DICOM</b>, maiuscole comprese.</span></li>
+          <li><span class="ck"></span><span class="tx">Se l'echo riesce, guarda la coda con la query «Coda DICOM in errore».</span></li>
+          <li><span class="ck"></span><span class="tx">Rimanda gli studi e verifica in refertazione che compaiano entro 2 minuti.</span></li>
+        </ol>
+        <div class="code"><div class="ch"><svg class="i sm"><use href="#terminal"/></svg>Bash · dal server PACS<button class="copy" data-copy data-say="Comando copiato"><svg class="i sm"><use href="#copy"/></svg>Copia</button></div><pre><span class="k">echoscu</span> -v -aet <span class="s">PACS_SRV</span> -aec <span class="s">CT_SIEMENS_2</span> 10.20.4.31 104</pre></div>
+        <h2>Note per sito</h2>
+        <p>Su <a href="#">AUSL Romagna Adriatica</a> le modalità di Lugo passano dal router DICOM: l'AE title da chiamare è <code>ROUTER_LUGO</code>.</p>
+        <div class="solved"><span class="q"><b>Ti ha risolto?</b>Stai lavorando sulla issue #1041 · Worklist vuota sulla CT 2</span><button class="btn btn-primary sm"><svg class="i sm"><use href="#check"/></svg>Sì, collegala alla #1041</button><button class="btn sm">No</button></div>
+      </article>
+      <aside class="rail">
+        <section class="panel"><header><h3><svg class="i"><use href="#list"/></svg>In questa pagina</h3></header>
+          <nav class="toc"><a href="#"><span>Procedura</span><span class="len" style="width:64px"></span></a><a href="#" class="on"><span>Comandi</span><span class="len" style="width:30px"></span></a><a href="#"><span>Note per sito</span><span class="len" style="width:14px"></span></a></nav></section>
+        <section class="panel"><header><h3><svg class="i"><use href="#link"/></svg>Issue che l'hanno usata</h3><span class="end"><span class="n">14</span></span></header>
+          <div class="pb rows" style="padding-top:2px;padding-bottom:4px">
+            <a class="row" data-go-screen="issuewin"><span class="lead mono" style="font-size:11px">#1041</span><span><div class="t">Worklist vuota sulla CT 2</div><div class="d">aperta · AUSL Imola</div></span><span class="badge info">Aperta</span></a>
+            <a class="row"><span class="lead mono" style="font-size:11px">#998</span><span><div class="t">RM di Lugo non invia al PACS</div><div class="d">risolta in 40 minuti</div></span><span class="badge ok">Risolta</span></a>
+          </div></section>
+        <section class="panel"><header><h3><svg class="i"><use href="#sparkle"/></svg>Pagine vicine</h3></header>
+          <div class="pb rows" style="padding-top:2px;padding-bottom:4px">
+            <a class="row"><span class="lead"><span class="near" data-n="3"><span class="bars"><i></i><i></i><i></i><i></i></span></span></span><span><div class="t">Coda DICOM piena dopo un fermo</div><div class="d">IntelliSpace · errore noto</div></span><span></span></a>
+            <a class="row"><span class="lead"><span class="near" data-n="2"><span class="bars"><i></i><i></i><i></i><i></i></span></span></span><span><div class="t">Studi non visibili in refertazione</div><div class="d">RIS · procedura</div></span><span></span></a>
+          </div></section>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ NUOVA ISSUE ═════════════ -->
+<section class="screen" id="nuova" data-title="Issue" data-note="Il modulo «Nuova issue» di oggi, con a destra la Wiki che risponde mentre scrivi: pagine e issue già risolte vicine per significato. «Collega» porta la procedura nella issue già alla creazione.">
+  <div class="under-list" aria-hidden="true"><div class="panel"></div></div>
+  <div class="ovl">
+    <div class="dlg" role="dialog" aria-label="Nuova issue">
+      <div class="f">
+        <div class="fh"><span class="crumb"><svg class="i sm"><use href="#issue"/></svg>Issue</span><svg class="i sm" style="color:var(--faint)"><use href="#chevR"/></svg><b>Nuova</b><button class="icon-btn sm" aria-label="Chiudi" style="margin-left:auto"><svg class="i"><use href="#x"/></svg></button></div>
+        <div class="fb">
+          <input class="ti" value="La TAC di Lugo non manda gli studi al PACS" aria-label="Titolo della issue">
+          <textarea aria-label="Descrizione" id="desc">Da stamattina gli esami della CT di Lugo non arrivano in refertazione. Sulla console compare un errore di invio. La RM dello stesso sito funziona.</textarea>
+          <div class="pills">
+            <span class="pill set"><svg class="i sm"><use href="#building"/></svg>AUSL Romagna Adriatica</span>
+            <span class="pill set"><svg class="i sm"><use href="#pin"/></svg>Ospedale di Lugo</span>
+            <span class="pill set"><span class="dt"></span>Aperta</span>
+            <span class="pill set">priorità alta</span>
+            <span class="pill"><svg class="i sm"><use href="#users"/></svg>Area</span>
+            <span class="pill wiki"><svg class="i sm"><use href="#book"/></svg>Procedura: Errore DICOM send</span>
+          </div>
+        </div>
+        <div class="ff"><kbd>Ctrl</kbd><kbd>Invio</kbd><button class="btn btn-ghost">Annulla</button><button class="btn btn-primary">Crea issue</button></div>
+      </div>
+      <aside class="sugg" aria-label="Dalla Wiki">
+        <div class="sh"><h3><svg class="i"><use href="#book"/></svg>Dalla Wiki</h3><p>Pagine e issue che parlano dello stesso problema, anche con parole diverse.</p><span class="live">si aggiorna mentre scrivi</span></div>
+        <div class="sb">
+          <div class="sgroup">Probabile soluzione</div>
+          <div class="sc top">
+            <div class="h"><b>Errore DICOM send dalla modalità</b><span class="near" data-n="4"><span class="bars"><i></i><i></i><i></i><i></i></span></span></div>
+            <p>«…le modalità di Lugo passano dal router DICOM: l'AE title da chiamare è <em>ROUTER_LUGO</em>…»</p>
+            <div class="m">errore noto · IntelliSpace PACS · ha chiuso 14 issue</div>
+            <div class="a"><span class="linked"><svg class="i sm"><use href="#check"/></svg>Collegata come procedura</span><button class="btn btn-ghost sm" style="margin-left:auto">Togli</button><button class="btn sm" data-go-screen="pagina">Apri</button></div>
+          </div>
+          <div class="sc">
+            <div class="h"><b>Coda DICOM piena dopo un fermo</b><span class="near" data-n="3"><span class="bars"><i></i><i></i><i></i><i></i></span></span></div>
+            <p>«…gli invii ripartono ma <em>le immagini restano in coda</em>…»</p>
+            <div class="a"><button class="btn sm"><svg class="i sm"><use href="#link"/></svg>Collega</button><button class="btn btn-ghost sm">Apri</button></div>
+          </div>
+          <div class="sgroup">Issue simili già risolte</div>
+          <div class="sc">
+            <div class="h"><b>#998 RM di Lugo non invia al PACS</b><span class="near" data-n="4"><span class="bars"><i></i><i></i><i></i><i></i></span></span></div>
+            <p>Valentina Orsi, in 40 minuti: «nodo del router ricreato con AE in maiuscolo».</p>
+            <div class="m">chiusa il 3 ott · stesso cliente</div>
+          </div>
+          <div class="sc">
+            <div class="h"><b>Potrebbe essere già aperta?</b></div>
+            <p>#1038 Invii lenti dalla RM di Lugo · in attesa · assegnata a Valentina Orsi</p>
+            <div class="a"><button class="btn btn-ghost sm">Aggiungi un commento lì invece</button></div>
+          </div>
+        </div>
+        <div class="sf"><svg class="i sm"><use href="#lock"/></svg>Tutto resta in Archie: il testo non esce dai nostri server.</div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ ISSUE ═════════════ -->
+<section class="screen scroll" id="issuewin" data-title="Issue" data-note="Nella finestra della issue, sopra la Procedura di oggi, la proposta della Wiki: «Usa questa procedura» porta i passi da spuntare nella issue. Se la issue cambia (nuovi commenti), il suggerimento si aggiorna.">
+  <div class="wrap">
+    <header class="band">
+      <div class="wm" aria-hidden="true">#1041</div>
+      <div class="bandrow">
+        <div style="min-width:0"><h1><span class="mono" style="font-size:15px;opacity:.75;margin-right:8px">#1041</span>Worklist vuota sulla CT 2</h1><div class="sub"><b>AUSL Imola</b> · Ospedale S. Maria della Scaletta · CT 2</div></div>
+        <div class="acts"><button class="bbtn solid"><svg class="i"><use href="#check"/></svg>Segna come risolta</button><button class="bicon" aria-label="Altre azioni"><svg class="i"><use href="#more"/></svg></button></div>
+      </div>
+      <div class="bprops"><span class="bp"><b>In lavorazione</b></span><span class="bp">priorità <b>alta</b></span><span class="bp">assegnata a <b>Federico Mutuale</b></span><span class="bp">area <b>Romagna</b></span><span class="bp">3 commenti</span></div>
+    </header>
+    <div class="iwin">
+      <div class="col">
+        <section class="suggest-card" aria-label="Suggerita dalla Wiki">
+          <header><h2><svg class="i"><use href="#sparkle"/></svg>La Wiki suggerisce una procedura</h2><span class="end"><span class="near" data-n="4"><span class="bars"><i></i><i></i><i></i><i></i></span><b>molto vicina</b></span></span></header>
+          <div class="pb">
+            <span class="pt">Errore DICOM send dalla modalità <span class="kb" style="margin-left:6px">KB0000103</span></span>
+            <span style="font-size:12.5px;color:var(--muted)">Perché: la descrizione parla di «esami che non arrivano» e il commento di Federico cita «errore di associazione».</span>
+            <div class="prop-mini"><label><span class="bx"></span>Annota AE title, IP e porta della modalità.</label><label><span class="bx"></span>Echo DICOM dal server PACS verso la modalità.</label><label><span class="bx"></span>Controlla il nodo in Nodi DICOM, maiuscole comprese.</label></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary sm"><svg class="i sm"><use href="#check"/></svg>Usa questa procedura</button><button class="btn sm" data-go-screen="pagina">Apri la pagina</button><button class="btn btn-ghost sm">Non c'entra</button></div>
+            <div class="alts">Altre: <a href="#">Riavvio servizio MWL</a><a href="#">Studi non visibili in refertazione</a></div>
+          </div>
+        </section>
+        <section class="panel"><header><h2><svg class="i"><use href="#file"/></svg>Descrizione</h2></header><div class="pb" style="font-size:13px;line-height:1.55">La worklist della CT 2 è vuota da stamattina, gli esami prenotati non compaiono sulla console. Riavviare la console non ha cambiato niente.</div></section>
+        <section class="panel"><header><h2><svg class="i"><use href="#message"/></svg>Attività</h2><span class="n">4</span></header><div class="pb" style="font-size:12.5px;color:var(--muted)">… commenti e modifiche come oggi …</div></section>
+      </div>
+      <aside class="col">
+        <section class="panel"><header><h3><svg class="i"><use href="#clock"/></svg>Tempo</h3></header><div class="pb" style="font-size:12.5px;color:var(--muted)">Aperta da 3 ore · scade domani</div></section>
+        <section class="panel"><header><h3><svg class="i"><use href="#pin"/></svg>Dove intervenire</h3></header><div class="pb" style="font-size:12.5px;color:var(--muted)">AUSL Imola · CT 2 · credenziali dall'inventario</div></section>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ QUERY ═════════════ -->
+<section class="screen scroll" id="query" data-title="Query" data-note="Da A l'elenco con i parametri da compilare; da B il sistema di ogni query, che fa da vista e da filtro.">
+  <div class="wrap">
+    <div class="grid2" style="grid-template-columns:minmax(0,1fr) 440px;margin-top:0">
+      <section class="panel">
+        <div class="views" role="tablist"><button class="vt" role="tab" aria-selected="true">Tutte <span class="c">8</span></button><button class="vt" role="tab" aria-selected="false">IntelliSpace <span class="c">4</span></button><button class="vt" role="tab" aria-selected="false">RIS <span class="c">3</span></button><button class="vt" role="tab" aria-selected="false">Rete <span class="c">1</span></button></div>
+        <table class="qt">
+          <thead><tr><th>Query</th><th class="hide-s">Sistema</th><th class="hide-s">Linguaggio</th><th class="r">Copiata</th></tr></thead>
+          <tbody>
+            <tr class="sel"><td><div class="t">Ordini RIS senza studio</div><div class="d">Ordini senza immagini nel PACS</div></td><td class="hide-s">RIS e worklist</td><td class="hide-s"><span class="tag lang-sql">SQL Oracle</span></td><td class="r">40</td></tr>
+            <tr><td><div class="t">Servizi Philips fermi</div><div class="d">Servizi PACS non in esecuzione</div></td><td class="hide-s">IntelliSpace</td><td class="hide-s"><span class="tag lang-ps">PowerShell</span></td><td class="r">33</td></tr>
+            <tr><td><div class="t">Ping dei nodi del sito</div><div class="d">Raggiungibilità rapida</div></td><td class="hide-s">Rete del sito</td><td class="hide-s"><span class="tag lang-sh">Bash</span></td><td class="r">32</td></tr>
+            <tr><td><div class="t">Coda DICOM in errore</div><div class="d">Ultimi 50 invii in errore</div></td><td class="hide-s">IntelliSpace</td><td class="hide-s"><span class="tag lang-sql">SQL Oracle</span></td><td class="r">28</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="panel">
+        <header><h3><span class="tag lang-sql">SQL Oracle</span><span class="tag">RIS e worklist</span></h3></header>
+        <div class="pb" style="display:grid;gap:12px">
+          <h2 style="margin:0;font-size:18px;font-weight:650">Ordini RIS senza studio</h2>
+          <div class="params"><label class="prm"><span class="mono">:giorni</span><span class="field"><input value="2" aria-label="giorni"></span></label></div>
+          <div class="code" style="margin:0"><div class="ch">Oracle · database RIS<button class="copy" data-copy data-say="Query copiata"><svg class="i sm"><use href="#copy"/></svg>Copia la query</button></div><pre><span class="k">SELECT</span> accession_no, patient_id, sched_date
+  <span class="k">FROM</span> ris_orders o
+ <span class="k">WHERE NOT EXISTS</span> (<span class="k">SELECT</span> 1 <span class="k">FROM</span> pacs_studies s
+         <span class="k">WHERE</span> s.accession_no = o.accession_no)
+   <span class="k">AND</span> sched_date &gt; SYSDATE - <span class="pv-p">2</span></pre></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════════ COME FUNZIONA ═════════════ -->
+<section class="screen scroll" id="come" data-title="Ricerca e Issue" data-note="Come funzionerebbe la ricerca per significato in Archie: sulla stessa macchina Ollama del Generatore SQL e dentro Postgres, senza servizi esterni. È una proposta da valutare, non qualcosa che esiste già.">
+  <div class="wrap">
+    <div class="how">
+      <div><span class="st">1</span><h3>La pagina si spezza in sezioni</h3><p>Ogni volta che una pagina o una query si salva, Archie la divide per titoli: «Cause frequenti», «Procedura», «Note per sito».</p><div class="ex">KB0000103 › Note per sito</div></div>
+      <div><span class="st">2</span><h3>Ogni sezione diventa un'impronta</h3><p>Un modello di Ollama trasforma il testo in una sequenza di numeri che ne descrive il significato. Si salva in Postgres, accanto alla pagina.</p><div class="ex">[0.021, -0.113, 0.087, …] · 1024 numeri</div></div>
+      <div><span class="st">3</span><h3>La domanda fa lo stesso</h3><p>Ricerca o titolo e descrizione di una issue diventano un'impronta; Postgres trova le sezioni più vicine in pochi millisecondi, insieme alla ricerca per parole.</p><div class="ex">«la TAC non manda…» → Note per sito</div></div>
+      <div><span class="st">4</span><h3>Chi lavora insegna</h3><p>«Usa questa procedura», «Mi ha risolto» e «Non c'entra» spingono in alto o in basso una pagina per quel tipo di problema.</p><div class="ex">#998 chiusa con KB0000103 → +1</div></div>
+    </div>
+    <div class="facts2">
+      <section class="panel"><header><h3><svg class="i"><use href="#lock"/></svg>Dati e riservatezza</h3></header><div class="pb"><ul><li><b>Niente cloud</b>: il modello gira su Ollama, la stessa macchina del Generatore SQL.</li><li>Si indicizzano <b>solo pagine e query della Wiki</b> e titolo, descrizione e commenti delle issue; mai le credenziali.</li><li>Rispetta i permessi: chi non vede una pagina non la riceve tra i suggerimenti.</li></ul></div></section>
+      <section class="panel"><header><h3><svg class="i"><use href="#server"/></svg>Cosa serve</h3></header><div class="pb"><ul><li>Estensione <b>pgvector</b> su Postgres 16.</li><li>Un modello di embedding multilingue su Ollama (per esempio <b>bge-m3</b>).</li><li>Un lavoro in coda, come il worker del Generatore SQL, che aggiorna le impronte quando una pagina cambia.</li><li>Se Ollama non c'è, resta la ricerca per parole di oggi.</li></ul></div></section>
+      <section class="panel"><header><h3><svg class="i"><use href="#route"/></svg>A tappe</h3></header><div class="pb"><ul><li><b>1.</b> Ricerca per significato nella Wiki.</li><li><b>2.</b> Suggerimenti nella nuova issue e nella finestra della issue.</li><li><b>3.</b> Issue simili già risolte e «Mi ha risolto».</li><li><b>4.</b> Schede di sistema e modelli di pagina.</li></ul></div></section>
+    </div>
+  </div>
+</section>
+
+    </div>
+  </div>
+</div>
+
+<script src="wk.js"></script>
+<script>
+(() => {
+  const newBtn = document.querySelector('[data-new]')
+  const setNew = (id) => { const issue = id === 'nuova' || id === 'issuewin'; newBtn.innerHTML = `${WK.ic('plus')}${issue ? 'Nuova issue' : 'Nuova pagina'}` }
+  document.addEventListener('wk:screen', (e) => setNew(e.detail))
+  setNew(document.querySelector('.screen.on')?.id)
+  document.querySelectorAll('.sysc').forEach((b) => b.addEventListener('click', () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'))))
+  document.getElementById('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') WK.setScreen('cerca') })
+  document.querySelectorAll('.qt tbody tr').forEach((r) => r.addEventListener('click', () => { document.querySelectorAll('.qt tr').forEach((x) => x.classList.remove('sel')); r.classList.add('sel') }))
+})()
+</script>
+</body>
+</html>

@@ -18,7 +18,7 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Contact, Customer, Site
 
 pytestmark = pytest.mark.django_db
@@ -40,10 +40,7 @@ def _auth_client(user):
 
 
 def _make_customer(user, suffix: str):
-    status = CustomerStatus.objects.get_or_create(
-        key=f"active_primary_{suffix}", defaults={"label": "Active"}
-    )[0]
-    return Customer.objects.create(name=f"Customer_{suffix}", status=status, created_by=user, updated_by=user)
+    return Customer.objects.create(name=f"Customer_{suffix}", created_by=user, updated_by=user)
 
 
 def _make_site(user, customer, suffix: str):

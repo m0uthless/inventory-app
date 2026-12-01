@@ -7,7 +7,7 @@ import { useToast } from '@shared/ui/toast'
 import { isRecord } from '@shared/utils/guards'
 import { useAuth, type Me } from '../../auth/AuthProvider'
 import {
-  BandChip, BandEditing, CampoIcon, DetailSection, QuickField, RecordField, RecordGrid, RecordModal, RecordSection, RecordValue, bandButtonSx, bandSolidSx,
+  BandChip, BandEditing, BandTag, CampoIcon, DetailSection, QuickField, RecordField, RecordGrid, RecordModal, RecordSection, RecordValue, bandButtonSx, bandSolidSx,
 } from '../../ui/campo'
 import { useList } from '../../ui/campo/ListRows'
 import { THEME_REGISTRY, resolveColorModePref, resolveThemeKey, type ColorModePref, type ThemeKey } from '../../theme/themeRegistry'
@@ -67,7 +67,7 @@ function DatiRail({ me, form, editing }: { me: Me; form: DatiForm; editing: bool
   }, [custQ, editing])
   const custDirty = (v.cust?.id ?? null) !== (me.profile?.preferred_customer ?? null)
   return (
-    <RecordSection title="Dati personali">
+    <RecordSection icon="user" title="Dati personali">
       <RecordGrid>
         <RecordField editing={editing} label="Nome" value={v.first} onChange={(x) => set('first', x)} dirty={v.first !== (me.first_name || '')} />
         <RecordField editing={editing} label="Cognome" value={v.last} onChange={(x) => set('last', x)} dirty={v.last !== (me.last_name || '')} />
@@ -251,7 +251,7 @@ function PermessiTab({ me }: { me: Me }) {
 // ── Gruppi (colonna laterale) ───────────────────────────────────────────
 function GruppiBlock({ me }: { me: Me }) {
   return (
-    <RecordSection title="Gruppi">
+    <RecordSection icon="users" title="Gruppi">
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
           {me.is_superuser ? <Box component="span" sx={{ ...tag, bgcolor: (t) => t.palette.archie.tints.sand.bg, color: (t) => t.palette.archie.tints.sand.ink }}>Superuser · accesso completo</Box> : null}
           {(me.groups ?? []).map((g) => <Box key={g} component="span" sx={{ ...tag, borderRadius: '11px', border: '1px solid', borderColor: 'divider', fontWeight: 550 }}>{g}</Box>)}
@@ -304,9 +304,6 @@ export default function ProfileCard({ onClose }: { onClose: () => void }) {
   const v = form.v
   const changed = [v.first !== (me.first_name || ''), v.last !== (me.last_name || ''), v.email !== (me.email || ''), (v.cust?.id ?? null) !== (me.profile?.preferred_customer ?? null)].filter(Boolean).length
   const role = me.is_superuser ? 'Superuser' : me.is_staff ? 'Staff' : null
-  const chip = (txt: React.ReactNode) => (
-    <Box component="span" sx={{ height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap', bgcolor: 'rgb(255 255 255 / .12)', color: '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 } }}>{txt}</Box>
-  )
   const openAudit = () => { onClose(); navigate(`/audit?actor=${me.id}`) }
   return (
     <RecordModal open onClose={onClose} ariaLabel="Profilo"
@@ -326,10 +323,10 @@ export default function ProfileCard({ onClose }: { onClose: () => void }) {
       status={<>{role ? <BandChip>{role}</BandChip> : null}{editing ? <BandEditing /> : null}</>}
       subtitle={<><Box component="span" sx={{ fontFamily: '"Geist Mono", ui-monospace, monospace', fontSize: 12 }}>@{me.username}</Box>{me.email ? ` · ${me.email}` : ''}</>}
       tags={<>
-        {(me.groups ?? []).map((g) => <React.Fragment key={g}>{chip(g)}</React.Fragment>)}
-        {me.last_login ? chip(<>ultimo accesso <b>{agoLabel(me.last_login)}</b></>) : null}
-        {me.date_joined ? chip(<>in Archie da <b>{monthYear(me.date_joined)}</b></>) : null}
-        {me.profile?.leave_area_label ? chip(<>area ferie <b>{me.profile.leave_area_label}</b></>) : null}
+        {(me.groups ?? []).map((g) => <BandTag key={g}>{g}</BandTag>)}
+        {me.last_login ? <BandTag>ultimo accesso <b>{agoLabel(me.last_login)}</b></BandTag> : null}
+        {me.date_joined ? <BandTag>in Archie da <b>{monthYear(me.date_joined)}</b></BandTag> : null}
+        {me.profile?.leave_area_label ? <BandTag>area ferie <b>{me.profile.leave_area_label}</b></BandTag> : null}
       </>}
       actions={<>
         {!editing ? <Button variant="outlined" onClick={() => setEditing(true)} startIcon={<CampoIcon name="columns" size={15} />} sx={{ ...bandButtonSx, ...bandSolidSx }}>Modifica i dati</Button> : null}
@@ -345,10 +342,10 @@ export default function ProfileCard({ onClose }: { onClose: () => void }) {
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Aspetto"><AspettoTab me={me} onSaved={refreshMe} /></RecordSection>
-          <RecordSection title="Sicurezza"><SicurezzaTab /></RecordSection>
-          <RecordSection title="Cosa puoi fare"><PermessiTab me={me} /></RecordSection>
-          <RecordSection title="Attività recente"><AttivitaTab me={me} onOpenAudit={openAudit} /></RecordSection>
+          <RecordSection icon="sun" title="Aspetto"><AspettoTab me={me} onSaved={refreshMe} /></RecordSection>
+          <RecordSection icon="lock" tone="safe" title="Sicurezza"><SicurezzaTab /></RecordSection>
+          <RecordSection icon="key" title="Cosa puoi fare"><PermessiTab me={me} /></RecordSection>
+          <RecordSection icon="history" title="Attività recente"><AttivitaTab me={me} onOpenAudit={openAudit} /></RecordSection>
         </Box>
         <Box component="aside" aria-label="Dati personali" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
           <DatiRail key={me.id} me={me} form={form} editing={editing} />

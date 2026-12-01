@@ -53,7 +53,7 @@ export default function ServiceNowCases() {
   const canCreate = hasPerm(PERMS.servicenow.case.add)
   const canIssue = hasPerm(PERMS.issues.issue.add)
 
-  const grid = useServerGrid({ defaultOrdering: '-created_at', allowedOrderingFields: ['number', 'account', 'category', 'case_type__name', 'opened_date', 'assigned_to__last_name', 'created_at', 'updated_at', 'deleted_at'] })
+  const grid = useServerGrid({ defaultOrdering: '-created_at', allowedOrderingFields: ['number', 'account', 'category', 'case_type__name', 'opened_date', 'assigned_to__last_name', 'created_at', 'updated_at', 'deleted_at', 'external_url', 'short_description'] })
   const [vista, setVista] = useUrlStringParam('vista')
   const view: View = VIEWS.find((v) => v.key === vista)?.key ?? 'all'
   const viewParams = React.useCallback((v: View): Record<string, string | number> => (
@@ -191,7 +191,7 @@ export default function ServiceNowCases() {
     { field: 'category', headerName: 'Categoria', width: 100, renderCell: (p) => <Box sx={{ ...cell, fontSize: 13, color: 'text.secondary' }}>{p.row.category_label}</Box> },
     { field: 'case_type__name', headerName: 'Type', width: 110, renderCell: (p) => <Box sx={cell}>{typeTag(p.row)}</Box> },
     { field: 'opened_date', headerName: 'Aperto il', width: 150, renderCell: (p) => <Box sx={{ ...cell, fontSize: 12.5, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{formatOpenedAt(p.row) ?? '—'}</Box> },
-    { field: 'external_url', headerName: 'Link', width: 60, sortable: false, renderCell: (p) => p.row.external_url ? (
+    { field: 'external_url', headerName: 'Link', width: 60, renderCell: (p) => p.row.external_url ? (
       <Box sx={cell}><Tooltip title="Apri in ServiceNow"><IconButton size="small" component="a" href={p.row.external_url} target="_blank" rel="noopener noreferrer" onClick={(e: React.MouseEvent) => e.stopPropagation()} aria-label="Apri in ServiceNow" sx={{ width: 26, height: 26 }}><CampoIcon name="arrowR" size={13} /></IconButton></Tooltip></Box>
     ) : null },
     { field: 'assigned_to__last_name', headerName: 'Assegnato a', width: 160, renderCell: (p) => (
@@ -202,7 +202,7 @@ export default function ServiceNowCases() {
         </>) : <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: 'warning.main' }}>Da assegnare</Typography>}
       </Box>
     ) },
-    { field: 'short_description', headerName: 'Descrizione', flex: 1.4, minWidth: 200, sortable: false, renderCell: (p) => <Box sx={cell}><Typography noWrap sx={{ fontSize: 12.5, color: 'text.secondary' }}>{p.row.short_description || '—'}</Typography></Box> },
+    { field: 'short_description', headerName: 'Descrizione', flex: 1.4, minWidth: 200, renderCell: (p) => <Box sx={cell}><Typography noWrap sx={{ fontSize: 12.5, color: 'text.secondary' }}>{p.row.short_description || '—'}</Typography></Box> },
   ]
 
   const mobileCard: MobileCardRenderFn<ServiceNowCaseRow> = ({ row, onOpen }) => (
@@ -220,10 +220,9 @@ export default function ServiceNowCases() {
   const [importOpen, setImportOpen] = React.useState(false)
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title="ServiceNow" actions={<>
-        {canCreate ? <Tooltip title="Importa lo storico da CSV"><IconButton aria-label="Importa lo storico da CSV" onClick={() => setImportOpen(true)} sx={{ width: 36, height: 36 }}><CampoIcon name="upload" /></IconButton></Tooltip> : null}
-        {canCreate ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => openForm(null)}>Nuovo caso</Button> : null}
-      </>} />
+      <PageHead title="ServiceNow"
+        actions={canCreate ? <Tooltip title="Importa lo storico da CSV"><IconButton aria-label="Importa lo storico da CSV" onClick={() => setImportOpen(true)} sx={{ width: 36, height: 36 }}><CampoIcon name="upload" /></IconButton></Tooltip> : null}
+        primary={canCreate ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => openForm(null)}>Nuovo caso</Button> : null} />
       <TodayPanel refreshKey={tick} canManage={canChange} onUnassigned={() => setVista('unassigned', { patch: { page: 1 }, keepOpen: true })} />
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs value={view} onChange={(k) => setVista(k === 'all' ? '' : k, { patch: { page: 1 }, keepOpen: true })}
@@ -243,7 +242,6 @@ export default function ServiceNowCases() {
             columns,
             loading,
             rowCount,
-            rowHeight: 48,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,

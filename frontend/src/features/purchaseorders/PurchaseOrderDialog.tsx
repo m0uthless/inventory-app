@@ -18,6 +18,7 @@ type PurchaseOrderDialogProps = {
   saving: boolean
   errors: Record<string, string>
   customers: CustomerItem[]
+  areas?: { id: number; label: string }[]
   form: PurchaseOrderForm
   isEditable: boolean
   onClose: () => void
@@ -35,7 +36,7 @@ const FIELD_LABEL: Record<string, string> = {
  * Nuovo / modifica Purchase Order con l'inserimento rapido standard (QuickForm, anteprima fm-base variante C):
  * la descrizione come titolo, le note sotto, il resto in pillole. Dopo l'invio descrizione e importo restano bloccati.
  */
-export default function PurchaseOrderDialog({ open, mode, saving, errors, customers, form, isEditable, onClose, onSave, onFormChange }: PurchaseOrderDialogProps) {
+export default function PurchaseOrderDialog({ open, mode, saving, errors, customers, areas = [], form, isEditable, onClose, onSave, onFormChange }: PurchaseOrderDialogProps) {
   // Cliente dall'anagrafica oppure, se manca, nome libero (customer_placeholder): mutuamente esclusivi (validate() del backend).
   const [freeCustomer, setFreeCustomer] = React.useState(false)
   React.useEffect(() => { if (open) setFreeCustomer(Boolean(form.customer_placeholder)) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,6 +84,11 @@ export default function PurchaseOrderDialog({ open, mode, saving, errors, custom
           )}
           <SelectPill placeholder="Tipo" value={form.kind} options={[{ value: 'ordinario', label: 'Ordinario' }, { value: 'extra', label: 'Extra' }]}
             onChange={(v) => v && set('kind', v as PurchaseOrderForm['kind'])} />
+          {areas.length ? (
+            <SelectPill placeholder="Area" title="Area" value={form.area} emptyLabel="Senza area"
+              options={areas.map((a) => ({ value: a.id, label: a.label }))}
+              onChange={(v) => set('area', v === '' ? '' : Number(v))} />
+          ) : null}
           <DatePill icon={<EventOutlinedIcon />} placeholder="Data offerta" value={form.offer_date} onChange={(v) => set('offer_date', v)} clearable={false}
             quick={[[0, 'Oggi'], [-1, 'Ieri']]} error={Boolean(errors.offer_date)} />
           <SelectPill icon={<CalculateOutlinedIcon />} placeholder="Calcolo" title="Calcolo dell'importo" value={form.amount_mode} disabled={locked}

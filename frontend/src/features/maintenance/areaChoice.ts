@@ -7,12 +7,20 @@ export const mtAreaParams = (c: MtAreaChoice): Record<string, string | number> =
 /** Si parte dalla propria area se c'è, altrimenti da tutte (come le Issue). */
 export const defaultMtArea = (myArea: number | null): MtAreaChoice => (myArea != null ? myArea : 'all')
 
-const KEY = 'mt_area_choice'
-export function readMtArea(): MtAreaChoice | null {
-  try {
-    const v = localStorage.getItem(KEY)
-    if (v === 'all' || v === 'none') return v
-    return v && /^\d+$/.test(v) ? Number(v) : null
-  } catch { return null }
+/** Lettura/scrittura della scelta nel browser, con una chiave per pagina (Manutenzione, Purchase Order). */
+export function makeAreaChoice(key: string) {
+  return {
+    read(): MtAreaChoice | null {
+      try {
+        const v = localStorage.getItem(key)
+        if (v === 'all' || v === 'none') return v
+        return v && /^\d+$/.test(v) ? Number(v) : null
+      } catch { return null }
+    },
+    save(c: MtAreaChoice) { try { localStorage.setItem(key, String(c)) } catch { /* solo in memoria */ } },
+  }
 }
-export function saveMtArea(c: MtAreaChoice) { try { localStorage.setItem(KEY, String(c)) } catch { /* solo in memoria */ } }
+
+const mt = makeAreaChoice('mt_area_choice')
+export const readMtArea = mt.read
+export const saveMtArea = mt.save

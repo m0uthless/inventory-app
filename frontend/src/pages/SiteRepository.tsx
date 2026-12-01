@@ -14,21 +14,24 @@ import { copyToClipboard } from '@shared/utils/clipboard'
 import { buildQuery } from '@shared/utils/nav'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import RowContextMenu, { type RowContextMenuItem } from '@shared/ui/RowContextMenu'
+import { useMtTarget } from '../features/maintenance/mtTarget'
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { useOwnPageHeader } from '../layout/PageHeaderContext'
-import { useStatusTokens } from '../theme/AppThemeProvider'
-import { CampoIcon } from '../ui/campo'
+import { CampoIcon, PageHead, ScopeSwitch } from '../ui/campo'
 import { resolveItalianProvince } from '../data/italianProvinces'
 import type { RegionId } from '../data/italianRegions'
 import VpnModal from '../features/customers/VpnModal'
-import { vendorColorOf } from '../features/customers/customerUi'
 import InventoryDetailModal, { type InventoryModalDetail as InventoryCardDetail } from '../features/inventory/InventoryDetailModal'
 import RecordStackHost from '../features/records/RecordStackHost'
 import { AssetTypeIcon } from '../features/inventory/inventoryUi'
 import { PROVINCE_NAME, REGION_NAME, RepoMap, regionOf } from '../features/siterepo/RepoMap'
 import { AssetHead, AssetRow, Chevron, CustomerBlock, focusInset, Highlight, NameCell, numSx, PrioMark } from '../features/siterepo/RepoTree'
 import type { RepoAsset, RepoCustomer, RepoCustomerContent, RepoSite } from '../features/siterepo/types'
+import DeviceDetailModal from '../features/devices/DeviceDetailModal'
+import type { DeviceDetail, DeviceListItem } from '../features/devices/types'
+import { groupDevicesByCustomer, matchDevice, vendorCounts } from '../features/siterepo/deviceRepo'
+import { DeviceCustomerBlock, DeviceHead, DeviceRow, VendorPanel, useVendorColor } from '../features/siterepo/DeviceTree'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 // ─── Dati ────────────────────────────────────────────────────────────────────
 
@@ -54,18 +57,18 @@ type MenuState =
 
 const panelSx = { border: '1px solid', borderColor: 'divider', borderRadius: '10px', bgcolor: 'background.paper' } as const
 const provCols = { display: 'grid', alignItems: 'center', gap: 1.5, gridTemplateColumns: '20px minmax(0,1fr) 70px 56px 60px 76px', '@media (max-width: 760px)': { gridTemplateColumns: '20px minmax(0,1fr) 50px 56px', '& > :nth-of-type(4), & > :nth-of-type(6)': { display: 'none' } } } as const
+const provColsDev = { display: 'grid', alignItems: 'center', gap: 1.5, gridTemplateColumns: '20px minmax(0,1fr) 70px 56px 76px', '@media (max-width: 760px)': { gridTemplateColumns: '20px minmax(0,1fr) 50px 56px', '& > :nth-of-type(4)': { display: 'none' } } } as const
+type RepoMode = 'it' | 'dev'
 const groupTitleSx = { fontSize: 11, fontWeight: 600, color: 'text.disabled', display: 'flex', alignItems: 'center', gap: 0.75 } as const
 const cntSx = { fontSize: 11, fontWeight: 600, color: 'text.secondary', bgcolor: 'archie.neutralBg', borderRadius: '5px', px: 0.75, lineHeight: '18px', fontVariantNumeric: 'tabular-nums' } as const
 
 // ─── Pagina ──────────────────────────────────────────────────────────────────
 
 export default function SiteRepository() {
-  useOwnPageHeader()
   const { hasPerm } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
   const location = useLocation()
-  const tokens = useStatusTokens()
 
   const canViewSecrets = hasPerm(PERMS.inventory.inventory.view_secrets)
   const canChange = hasPerm(PERMS.inventory.inventory.change)
@@ -79,6 +82,19 @@ export default function SiteRepository() {
   const canDeleteSite = hasPerm(PERMS.crm.site.delete)
   const returnTo = location.pathname + location.search
 
+  // ── IT Asset o Device (mai insieme): si parte sempre dal lato predefinito dell'utente
+  //    (o da ?lato=), il cambio vale per la visita (spec 2026-11-23) ──
+  const canViewDevices = hasPerm(PERMS.device.device.view)
+  // Stessa regola della Manutenzione: ?lato= (seguito anche a pagina aperta, tolto al cambio a mano),
+  // altrimenti il predefinito dell'utente; senza permesso sui device resta IT Asset.
+  const [side, setSide] = useMtTarget()
+  const mode: RepoMode = canViewDevices && side === 'device' ? 'dev' : 'it'
+  const dev = mode === 'dev'
+  const setMode = (m: RepoMode) => {
+    setSide(m === 'dev' ? 'device' : 'inventory')
+    setOpenProv(new Set()); setOpenCust(new Set()); setOpenSite(new Set()); setVendor(null); setQ('')
+  }
+
   // ── Clienti (tutti: i conteggi per provincia nascono da qui) ──
   const [customers, setCustomers] = React.useState<RepoCustomer[] | null>(null)
   const [reloadKey, setReloadKey] = React.useState(0)
@@ -90,17 +106,30 @@ export default function SiteRepository() {
     return () => { alive = false }
   }, [reloadKey, toast])
 
-  const [vendors, setVendors] = React.useState<Lookup[]>([])
   const [statuses, setStatuses] = React.useState<Lookup[]>([])
   const [types, setTypes] = React.useState<Lookup[]>([])
   React.useEffect(() => {
     const list = <T,>(d: T[] | Page<T>) => (Array.isArray(d) ? d : d.results ?? [])
-    api.get('/customer-statuses/').then((r) => setVendors(list<Lookup>(r.data))).catch(() => {})
     Promise.all([api.get('/inventory-statuses/'), api.get('/inventory-types/')])
       .then(([s, t]) => { setStatuses(list<Lookup>(s.data)); setTypes(list<Lookup>(t.data)) }).catch(() => {})
   }, [])
-  const vendorOrder = React.useMemo(() => [...vendors].sort((a, b) => a.id - b.id).map((v) => v.label), [vendors])
-  const vendorColor = React.useCallback((l?: string | null) => vendorColorOf(l ?? '', tokens.clientChipPalette, vendorOrder), [tokens.clientChipPalette, vendorOrder])
+
+  // ── Device seguiti (modalità Device) ──
+  const [devices, setDevices] = React.useState<DeviceListItem[] | null>(null)
+  const [vendors, setVendors] = React.useState<string[]>([])
+  const [vendor, setVendor] = React.useState<string | null>(null)
+  const [devReload, setDevReload] = React.useState(0)
+  React.useEffect(() => {
+    if (!dev) return
+    let alive = true
+    fetchAll<DeviceListItem>('/devices/', { ordering: 'customer__name' })
+      .then((rows) => { if (alive) setDevices(rows) })
+      .catch((e) => { if (alive) { setDevices([]); toast.error(apiErrorToMessage(e)) } })
+    api.get<string[]>('/vendors/').then((r) => { if (alive) setVendors(Array.isArray(r.data) ? r.data : []) }).catch(() => {})
+    return () => { alive = false }
+  }, [dev, devReload, toast])
+  const vendorColor = useVendorColor(vendors)
+  const devGroups = React.useMemo(() => groupDevicesByCustomer(devices ?? [], vendor), [devices, vendor])
 
   // ── Sistemi con issue aperte (riquadro sotto la cartina) ──
   const [hot, setHot] = React.useState<RepoAsset[] | null>(null)
@@ -180,30 +209,34 @@ export default function SiteRepository() {
 
   // ── Aggregati ──
   const byId = React.useMemo(() => new Map((customers ?? []).map((c) => [c.id, c])), [customers])
+  // In modalità Device solo i clienti con device seguiti (del vendor scelto, se c'è il filtro).
+  const shownCustomers = React.useMemo(() => (dev ? (customers ?? []).filter((c) => devGroups.has(c.id)) : customers ?? []), [dev, customers, devGroups])
+  const countOf = React.useCallback((c: RepoCustomer) => (dev ? devGroups.get(c.id)?.count ?? 0 : c.assets_count ?? 0), [dev, devGroups])
+  const sitesOf = React.useCallback((c: RepoCustomer) => (dev ? devGroups.get(c.id)?.sites.length ?? 0 : c.sites_with_assets_count ?? 0), [dev, devGroups])
   const provinces = React.useMemo(() => {
     const m = new Map<string, RepoCustomer[]>()
-    ;(customers ?? []).forEach((c) => { const k = provKey(c); m.set(k, [...(m.get(k) ?? []), c]) })
+    shownCustomers.forEach((c) => { const k = provKey(c); m.set(k, [...(m.get(k) ?? []), c]) })
     return m
-  }, [customers])
+  }, [shownCustomers])
   const assetCounts = React.useMemo(() => {
     const m: Record<string, number> = {}
-    provinces.forEach((cs, k) => { if (k) m[k] = cs.reduce((n, c) => n + (c.assets_count ?? 0), 0) })
+    provinces.forEach((cs, k) => { if (k) m[k] = cs.reduce((n, c) => n + countOf(c), 0) })
     return m
-  }, [provinces])
+  }, [provinces, countOf])
   const totals = React.useMemo(() => {
-    const cs = customers ?? []
+    const cs = shownCustomers
     return {
       customers: cs.length,
-      sites: cs.reduce((n, c) => n + (c.sites_with_assets_count ?? 0), 0),
-      assets: cs.reduce((n, c) => n + (c.assets_count ?? 0), 0),
+      sites: cs.reduce((n, c) => n + sitesOf(c), 0),
+      assets: cs.reduce((n, c) => n + countOf(c), 0),
       provinces: [...provinces.keys()].filter(Boolean).length,
     }
-  }, [customers, provinces])
+  }, [shownCustomers, provinces, countOf, sitesOf])
   // Raggruppamento dell'elenco: per provincia (predefinito) o per città del cliente.
   const [groupBy, setGroupBy] = React.useState<'prov' | 'city'>('prov')
   const cities = React.useMemo(() => {
     const m = new Map<string, RepoCustomer[]>()
-    for (const c of customers ?? []) {
+    for (const c of shownCustomers) {
       if (region && regionOf(provKey(c)) !== region) continue
       const k = (c.city ?? '').trim()
       // Stessa città scritta con maiuscole diverse: un solo gruppo.
@@ -211,7 +244,7 @@ export default function SiteRepository() {
       m.set(key, [...(m.get(key) ?? []), c])
     }
     return m
-  }, [customers, region])
+  }, [shownCustomers, region])
   const groups = groupBy === 'city' ? cities : provinces
   const list = React.useMemo(() => {
     if (groupBy === 'city') {
@@ -227,9 +260,9 @@ export default function SiteRepository() {
   const provStats = (k: string) => {
     const cs = groups.get(k) ?? []
     return {
-      cs, sites: cs.reduce((n, c) => n + (c.sites_with_assets_count ?? 0), 0),
-      assets: cs.reduce((n, c) => n + (c.assets_count ?? 0), 0),
-      issues: cs.reduce((n, c) => n + (c.active_issue_count ?? 0), 0),
+      cs, sites: cs.reduce((n, c) => n + sitesOf(c), 0),
+      assets: cs.reduce((n, c) => n + countOf(c), 0),
+      issues: dev ? 0 : cs.reduce((n, c) => n + (c.active_issue_count ?? 0), 0),
     }
   }
   const hotHere = React.useMemo(() => (hot ?? [])
@@ -237,6 +270,12 @@ export default function SiteRepository() {
     .sort((x, y) => (PRIO_ORDER[y.active_issue_priority ?? ''] ?? 0) - (PRIO_ORDER[x.active_issue_priority ?? ''] ?? 0) || x.name.localeCompare(y.name, 'it')),
   [hot, region, byId])
   const [hotAll, setHotAll] = React.useState(false)
+  // Device per vendor del territorio (senza il filtro, che si sceglie proprio da qui).
+  const vendorHere = React.useMemo(() => vendorCounts((devices ?? []).filter((d) => {
+    if (!region) return true
+    const c = byId.get(d.customer)
+    return c ? regionOf(provKey(c)) === region : false
+  }), vendors), [devices, vendors, region, byId])
 
   // ── Navigazione dalla cartina e dai risultati ──
   const listRef = React.useRef<HTMLDivElement>(null)
@@ -279,6 +318,12 @@ export default function SiteRepository() {
     void loadDetail(id)
   }
   const closeAsset = React.useCallback(() => { setSelectedId(null); setDetail(null) }, [])
+  const [devDetail, setDevDetail] = React.useState<DeviceDetail | null>(null)
+  const loadDevice = React.useCallback(async (id: number) => {
+    try { const r = await api.get<DeviceDetail>(`/devices/${id}/`); setDevDetail(r.data) }
+    catch (e) { toast.error(apiErrorToMessage(e)); setDevDetail(null) }
+  }, [toast])
+  const openDevice = (d: DeviceListItem) => { void loadDevice(d.id) }
   const refreshCustomer = (cid: number) => { if (cid in content) void loadCustomer(cid); setReloadKey((k) => k + 1) }
 
   const openIssueFor = (a: { id: number; name: string; hostname?: string | null; knumber?: string | null; serial_number?: string | null; customer: number; customer_name?: string; site?: number | null }) => {
@@ -360,38 +405,46 @@ export default function SiteRepository() {
   // ─── Render ────────────────────────────────────────────────────────────────
 
   const searching = q.trim().length >= 2
-  const meta = customers ? (
+  const meta = !customers || (dev && !devices) ? null : dev ? (
+    <><b>{totals.customers}</b> clienti · <b>{totals.assets}</b> device seguiti in <b>{totals.provinces}</b> province</>
+  ) : (
     <><b>{totals.customers}</b> clienti · <b>{totals.sites}</b> siti · <b>{totals.assets}</b> asset in <b>{totals.provinces}</b> province</>
-  ) : null
+  )
+  const unit = dev ? 'device' : 'asset'
+  // Ricerca del Repository sopra i risultati (anteprima th-base, «ricerca nella colonna»): nel verde
+  // della selezione, con HCIS/MI come prefisso, così non si confonde con la ricerca globale in alto.
+  const searchInput = (
+    <Box component="label" sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, pl: canViewDevices ? 1.5 : 0.75, color: 'primary.main', cursor: 'text' }}>
+      <CampoIcon name="search" size={16} />
+      <InputBase inputRef={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)}
+        placeholder={dev ? `Cerca in ${TARGET_LABEL.device}: seriale, modello, reparto, cliente o sito` : `Cerca in ${TARGET_LABEL.inventory}: hostname, IP, K-Number, seriale, cliente o sito`}
+        inputProps={{ 'aria-label': 'Cerca nel repository' }} sx={{ flex: 1, fontSize: 13, color: 'text.primary', '& input::placeholder': { color: 'text.secondary', opacity: 1 } }}
+        onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); (e.target as HTMLInputElement).blur() } }} />
+      <Box component="kbd" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, fontWeight: 650, color: 'primary.main' }}>/</Box>
+    </Box>
+  )
+  const searchBar = (
+    <ScopeSwitch<RepoMode> label="Cosa mostrare" value={mode} onChange={setMode}
+      options={canViewDevices ? [{ key: 'it', label: TARGET_LABEL.inventory, icon: 'server' }, { key: 'dev', label: TARGET_LABEL.device, icon: 'activity' }] : []}>
+      {searchInput}
+    </ScopeSwitch>
+  )
 
   return (
     <Box sx={{ pb: 2 }}>
-      {/* Testata: titolo e conteggi, ricerca sulla stessa riga */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.5, mb: 2, flexWrap: 'wrap' }}>
-        <Box sx={{ display: 'grid', gap: '2px', flex: 'none' }}>
-          <Typography variant="h4" component="h1">Site Repository</Typography>
-          <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary', minHeight: 18, '& b': { color: 'text.primary', fontWeight: 600, fontVariantNumeric: 'tabular-nums' } }}>{meta}</Typography>
-        </Box>
-        <Box component="label" sx={{
-          flex: '1 1 360px', maxWidth: 560, ml: { md: 1 }, display: 'flex', alignItems: 'center', gap: 1, height: 38, px: 1.25,
-          border: '1px solid', borderColor: 'archie.borderStrong', borderRadius: '8px', bgcolor: 'background.paper', color: 'text.secondary',
-          '&:focus-within': { borderColor: 'primary.main', boxShadow: (t) => t.palette.archie.focusRing },
-        }}>
-          <CampoIcon name="search" size={16} />
-          <InputBase inputRef={searchRef} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cerca hostname, IP, K-Number, seriale, cliente o sito"
-            inputProps={{ 'aria-label': 'Cerca nel repository' }} sx={{ flex: 1, fontSize: 13, '& input::placeholder': { color: 'text.disabled', opacity: 1 } }}
-            onKeyDown={(e) => { if (e.key === 'Escape') { setQ(''); (e.target as HTMLInputElement).blur() } }} />
-          <Box component="kbd" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 11, px: 0.625, borderRadius: '4px', border: '1px solid', borderColor: 'divider', color: 'text.disabled' }}>/</Box>
-        </Box>
-      </Box>
+      <PageHead title="Site Repository" />
 
-      {searching ? (
-        <SearchResults q={q.trim()} found={found} customers={customers ?? []} selectedId={selectedId} vendorColor={vendorColor}
-          onOpenAsset={openAsset} onReveal={reveal} onClear={() => setQ('')} onAssetMenu={openMenu('asset')} />
-      ) : (
-        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0,1fr)' }, gap: 1.5, alignItems: 'start' }}>
+        <Box sx={{
+          display: 'grid', gap: 1.5, alignItems: 'start',
+          gridTemplateColumns: { xs: '1fr', lg: '320px minmax(0,1fr)' },
+          gridTemplateAreas: { xs: '"search" "map" "list"', lg: '"map search" "map list"' },
+          gridTemplateRows: { lg: 'auto 1fr' },
+        }}>
+          {/* Destra in alto: la ricerca del Repository; resta montata mentre si scrive */}
+          <Box sx={{ gridArea: 'search', display: 'flex', minWidth: 0 }}>{searchBar}</Box>
+
           {/* Sinistra: cartina e sistemi con issue aperte */}
-          <Box component="aside" sx={{ ...panelSx, p: 1.5, display: 'grid', gap: 1.25, position: { lg: 'sticky' }, top: { lg: 0 } }}>
+          <Box component="aside" sx={{ ...panelSx, gridArea: 'map', p: 1.5, display: 'grid', gap: 1.25, position: { lg: 'sticky' }, top: { lg: 0 } }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minHeight: 28, fontSize: 13 }}>
               {region ? (
                 <>
@@ -402,16 +455,20 @@ export default function SiteRepository() {
                 </>
               ) : <><b>Italia</b><Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>scegli una regione</Typography></>}
             </Box>
+            {meta ? <Typography component="span" sx={{ mt: -1, fontSize: 12, color: 'text.secondary', '& b': { color: 'text.primary', fontWeight: 600, fontVariantNumeric: 'tabular-nums' } }}>{meta}</Typography> : null}
             <Box sx={{ px: 1, py: 0.5, borderRadius: '8px', bgcolor: 'archie.surface2' }}>
               {customers ? <RepoMap counts={assetCounts} region={region} selectedProvince={mapProv} onRegion={(r) => { setRegion(r); setMapProv(null) }} onProvince={pickProvince} />
                 : <Skeleton variant="rounded" height={300} />}
             </Box>
             <Box aria-hidden sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 11, color: 'text.secondary', px: '2px' }}>
-              <span>meno asset</span>
+              <span>meno {unit}</span>
               <Box sx={(t) => ({ flex: 1, height: 6, borderRadius: '3px', background: `linear-gradient(90deg, color-mix(in oklab, ${t.palette.primary.main} 18%, ${t.palette.archie.surface2}), ${t.palette.primary.main})` })} />
-              <span>più asset</span>
+              <span>più {unit}</span>
             </Box>
-            <Box sx={{ display: 'grid', gap: '1px', borderTop: '1px solid', borderColor: 'divider', pt: 0.5 }}>
+            {dev ? (
+              <VendorPanel title={<>Device per vendor · {region ? REGION_NAME[region] : 'Italia'}</>} counts={vendorHere} vendor={vendor} vendorColor={vendorColor}
+                onPick={(v) => { setVendor(v); setOpenProv(new Set()) }} />
+            ) : <Box sx={{ display: 'grid', gap: '1px', borderTop: '1px solid', borderColor: 'divider', pt: 0.5 }}>
               <Typography component="h2" sx={{ ...groupTitleSx, p: '8px 4px 2px' }}>
                 Sistemi con issue aperte · {region ? REGION_NAME[region] : 'Italia'} <Box component="span" sx={cntSx}>{hot ? hotHere.length : '…'}</Box>
               </Typography>
@@ -440,15 +497,27 @@ export default function SiteRepository() {
                     ) : null}
                   </>
                 ) : <Typography sx={{ m: 0.5, fontSize: 12, color: 'text.secondary' }}>Nessuna issue aperta sui sistemi di questo territorio.</Typography>}
-            </Box>
+            </Box>}
           </Box>
 
-          {/* Destra: province in ordine alfabetico, si aprono sul posto */}
-          <Box sx={{ display: 'grid', gap: 1.25, minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2, px: '2px', pt: 0.5, flexWrap: 'wrap' }}>
-              <Box>
-                <Typography component="h2" sx={{ fontSize: 18, fontWeight: 650, letterSpacing: '-.01em' }}>{groupBy === 'city' ? (region ? `Città · ${REGION_NAME[region]}` : 'Tutte le città') : region ? `Province · ${REGION_NAME[region]}` : 'Tutte le province'}</Typography>
-                <Typography component="span" sx={{ fontSize: 12, color: 'text.secondary' }}>{list.filter(Boolean).length} {groupBy === 'city' ? 'città' : 'province'} con clienti, in ordine alfabetico · clic per vedere i clienti</Typography>
+          {/* Destra: risultati della ricerca, oppure province in ordine alfabetico che si aprono sul posto */}
+          {searching && dev ? (
+            <Box sx={{ gridArea: 'list', minWidth: 0 }}><DeviceSearchResults q={q.trim()} devices={devices} vendor={vendor} vendorColor={vendorColor} onOpen={openDevice} onClear={() => setQ('')} /></Box>
+          ) : searching ? (
+            <Box sx={{ gridArea: 'list', minWidth: 0 }}><SearchResults q={q.trim()} found={found} customers={customers ?? []} selectedId={selectedId}
+              onOpenAsset={openAsset} onReveal={reveal} onClear={() => setQ('')} onAssetMenu={openMenu('asset')} /></Box>
+          ) : (
+          <Box sx={{ gridArea: 'list', display: 'grid', gap: 1, minWidth: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, px: '2px', flexWrap: 'wrap' }}>
+              <Box sx={{ fontSize: 12, color: 'text.secondary' }}>
+                <Typography component="h2" sx={{ display: 'inline', fontSize: 12.5, fontWeight: 650, color: 'text.primary' }}>{groupBy === 'city' ? (region ? `Città · ${REGION_NAME[region]}` : 'Tutte le città') : region ? `Province · ${REGION_NAME[region]}` : 'Tutte le province'}</Typography>
+                {' · '}{list.filter(Boolean).length} con {dev ? 'device seguiti' : 'clienti'}, in ordine alfabetico · clic per vedere i clienti
+                {dev && vendor ? (
+                  <Box component="span" sx={{ ml: 1, display: 'inline-flex', alignItems: 'center', gap: 0.5, pl: 1, pr: 0.25, height: 22, borderRadius: 999, bgcolor: 'archie.field', fontSize: 12, fontWeight: 550, verticalAlign: 'middle' }}>
+                    {vendor}
+                    <ButtonBase aria-label="Togli il filtro vendor" onClick={() => setVendor(null)} sx={{ width: 18, height: 18, borderRadius: 999 }}><CampoIcon name="x" size={12} /></ButtonBase>
+                  </Box>
+                ) : null}
               </Box>
               <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
                 <Box role="group" aria-label="Raggruppa per" sx={{ display: 'inline-flex', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'archie.surface2' }}>
@@ -463,17 +532,17 @@ export default function SiteRepository() {
             </Box>
 
             <Box ref={listRef} sx={{ ...panelSx, overflow: 'hidden' }}>
-              <Box aria-hidden sx={{ ...provCols, minHeight: 34, px: 1.75, bgcolor: 'archie.surface2', borderBottom: '1px solid', borderColor: 'divider', fontSize: 12, fontWeight: 550, color: 'text.secondary', '& > :nth-of-type(n+3)': { textAlign: 'right' } }}>
-                <span /><span>{groupBy === 'city' ? 'Città' : 'Provincia'}</span><span>Clienti</span><span>Siti</span><span>Asset</span><span>Con issue</span>
+              <Box aria-hidden sx={{ ...(dev ? provColsDev : provCols), minHeight: 34, px: 1.75, bgcolor: 'archie.surface2', borderBottom: '1px solid', borderColor: 'divider', fontSize: 12, fontWeight: 550, color: 'text.secondary', '& > :nth-of-type(n+3)': { textAlign: 'right' } }}>
+                <span /><span>{groupBy === 'city' ? 'Città' : 'Provincia'}</span><span>Clienti</span><span>Siti</span>{dev ? <span>{TARGET_LABEL.device}</span> : <><span>Asset</span><span>Con issue</span></>}
               </Box>
-              {!customers ? [0, 1, 2, 3].map((i) => <Box key={i} sx={{ px: 1.75, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}><Skeleton width="40%" /><Skeleton width="20%" /></Box>)
-                : !list.length ? <Typography sx={{ p: 3, fontSize: 13, color: 'text.secondary' }}>Nessun cliente in questo territorio.</Typography>
+              {!customers || (dev && !devices) ? [0, 1, 2, 3].map((i) => <Box key={i} sx={{ px: 1.75, py: 1.25, borderBottom: '1px solid', borderColor: 'divider' }}><Skeleton width="40%" /><Skeleton width="20%" /></Box>)
+                : !list.length ? <Typography sx={{ p: 3, fontSize: 13, color: 'text.secondary' }}>{dev ? (vendor ? `Nessun device ${vendor} seguito in questo territorio.` : 'Nessun device seguito in questo territorio. I device del Portal si seguono assegnando il vendor dall\'admin.') : 'Nessun cliente in questo territorio.'}</Typography>
                 : list.map((p) => {
                   const st = provStats(p)
                   const open = openProv.has(p)
                   return (
                     <Box key={p || '-'} data-prov={p} sx={{ borderBottom: '1px solid', borderColor: 'divider', '&:last-of-type': { borderBottom: 0 }, scrollMarginTop: 12 }}>
-                      <ButtonBase onClick={() => (groupBy === 'city' ? toggle(setOpenProv, p) : toggleProvince(p))} aria-expanded={open} sx={[provCols, {
+                      <ButtonBase onClick={() => (groupBy === 'city' ? toggle(setOpenProv, p) : toggleProvince(p))} aria-expanded={open} sx={[dev ? provColsDev : provCols, {
                         width: '100%', minHeight: 52, px: 1.75, py: 0.75, textAlign: 'left', '&:hover': { bgcolor: 'archie.surface2' }, ...(open && { bgcolor: 'archie.surface2' }),
                       }, focusInset]}>
                         <Chevron open={open} />
@@ -483,12 +552,16 @@ export default function SiteRepository() {
                         <Box component="span" sx={numSx}>{st.cs.length}</Box>
                         <Box component="span" sx={numSx}>{st.sites}</Box>
                         <Box component="span" sx={numSx}>{st.assets}</Box>
-                        <Box component="span" sx={numSx}>{st.issues ? <Box component="span" sx={{ color: 'info.main', fontWeight: 600 }}>{st.issues}</Box> : <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>}</Box>
+                        {dev ? null : <Box component="span" sx={numSx}>{st.issues ? <Box component="span" sx={{ color: 'info.main', fontWeight: 600 }}>{st.issues}</Box> : <Box component="span" sx={{ color: 'text.disabled' }}>—</Box>}</Box>}
                       </ButtonBase>
                       {open ? (
                         <Box sx={{ display: 'grid', gap: 1, pt: 0.5, pr: 1.5, pb: 1.5, pl: { xs: 1, sm: 4.25 }, bgcolor: 'archie.surface2' }}>
-                          {st.cs.map((c) => (
-                            <CustomerBlock key={c.id} c={c} vendorColor={vendorColor(c.status_label)} open={openCust.has(c.id)} onToggle={() => toggleCustomer(c.id)}
+                          {st.cs.map((c) => dev ? (
+                            <DeviceCustomerBlock key={c.id} c={c} group={devGroups.get(c.id)!} open={openCust.has(c.id)} onToggle={() => toggle(setOpenCust, c.id)}
+                              openSites={openSite} onToggleSite={(id) => toggle(setOpenSite, id)} selectedId={devDetail?.id ?? null} vendorColor={vendorColor}
+                              onOpenDevice={openDevice} onOpenCustomer={(x) => goCustomer(x.id)} />
+                          ) : (
+                            <CustomerBlock key={c.id} c={c} open={openCust.has(c.id)} onToggle={() => toggleCustomer(c.id)}
                               content={content[c.id]} openSites={openSite} onToggleSite={(id) => toggle(setOpenSite, id)} selectedId={selectedId} onOpenAsset={openAsset}
                               actions={{ onVpn: setVpn, onOpenCustomer: (x) => goCustomer(x.id), onExport: (x) => void exportCustomer(x) }}
                               onCustomerMenu={openMenu('customer')} onSiteMenu={openMenu('site')} onAssetMenu={openMenu('asset')} />
@@ -500,8 +573,8 @@ export default function SiteRepository() {
                 })}
             </Box>
           </Box>
+          )}
         </Box>
-      )}
 
       {/* L'inventario si apre nella finestra dei record, con cliente e sito nella stessa finestra. */}
       {selectedId != null && detail ? (
@@ -526,6 +599,14 @@ export default function SiteRepository() {
         </RecordStackHost>
       ) : null}
 
+      {devDetail ? (
+        <DeviceDetailModal detail={devDetail} canChange={hasPerm(PERMS.device.device.change)} canDelete={hasPerm(PERMS.device.device.delete)}
+          canViewContracts={hasPerm(PERMS.contracts.contract.view)} canViewMaintenance={hasPerm(PERMS.maintenance.plan.view)} onClose={() => setDevDetail(null)}
+          onSaved={() => { void loadDevice(devDetail.id); setDevReload((n) => n + 1) }}
+          onDelete={async () => { try { await api.delete(`/devices/${devDetail.id}/`); toast.success('Device spostato nel cestino'); setDevDetail(null); setDevReload((n) => n + 1) } catch (e) { toast.error(apiErrorToMessage(e)) } }}
+          onRestore={async () => { try { await api.post(`/devices/${devDetail.id}/restore/`); toast.success('Device ripristinato'); await loadDevice(devDetail.id); setDevReload((n) => n + 1) } catch (e) { toast.error(apiErrorToMessage(e)) } }} />
+      ) : null}
+
       {vpn ? <VpnModal open onClose={() => setVpn(null)} customerId={vpn.id} customerName={vpn.display_name || vpn.name} /> : null}
 
       <RowContextMenu open={Boolean(menu)} anchorPosition={menu ? { top: menu.y, left: menu.x } : undefined} onClose={() => setMenu(null)} items={menuItems} />
@@ -536,12 +617,11 @@ export default function SiteRepository() {
 
 // ─── Risultati di ricerca ────────────────────────────────────────────────────
 
-function SearchResults({ q, found, customers, selectedId, vendorColor, onOpenAsset, onReveal, onClear, onAssetMenu }: {
+function SearchResults({ q, found, customers, selectedId, onOpenAsset, onReveal, onClear, onAssetMenu }: {
   q: string
   found: { q: string; assets: RepoAsset[]; sites: (RepoSite & { customer_name?: string })[] } | null
   customers: RepoCustomer[]
   selectedId: number | null
-  vendorColor: (l?: string | null) => string
   onOpenAsset: (a: RepoAsset) => void
   onReveal: (customerId: number, siteId?: number | null) => void
   onClear: () => void
@@ -601,7 +681,7 @@ function SearchResults({ q, found, customers, selectedId, vendorColor, onOpenAss
                 <ButtonBase key={c.id} onClick={() => onReveal(c.id)} sx={rowSx}>
                   <Box component="span" sx={{ color: 'primary.main', display: 'grid', placeItems: 'center' }}><CampoIcon name="building" size={17} /></Box>
                   <NameCell title={<Highlight text={c.display_name || c.name} q={q} />}
-                    sub={c.status_label ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.625 }}><Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: vendorColor(c.status_label) }} />{c.status_label}</Box> : undefined} />
+                    sub={c.primary_contact_name || undefined} />
                   <Box component="span" sx={{ fontSize: 11, color: 'text.disabled' }}>{provOf(c.id) || 'Senza provincia'}</Box>
                   <Box component="span" sx={{ fontSize: 12, color: 'text.secondary', whiteSpace: 'nowrap' }}>{c.sites_with_assets_count ?? 0} siti · {c.assets_count ?? 0} asset</Box>
                   <Box component="span" sx={{ color: 'text.disabled', display: 'inline-flex' }}><CampoIcon name="chevR" size={14} /></Box>
@@ -612,6 +692,36 @@ function SearchResults({ q, found, customers, selectedId, vendorColor, onOpenAss
           {!total && !stale ? <Typography sx={{ px: 1.75, py: 3, fontSize: 13, color: 'text.secondary' }}>Nessun sistema, sito o cliente corrisponde a «{q}». Prova con parte dell'hostname o dell'IP.</Typography> : null}
         </Box>
       ) : null}
+    </Box>
+  )
+}
+
+// ─── Risultati di ricerca: device ────────────────────────────────────────────
+
+function DeviceSearchResults({ q, devices, vendor, vendorColor, onOpen, onClear }: {
+  q: string
+  devices: DeviceListItem[] | null
+  vendor: string | null
+  vendorColor: (v: string) => string
+  onOpen: (d: DeviceListItem) => void
+  onClear: () => void
+}) {
+  const hits = (devices ?? []).filter((d) => (!vendor || d.vendor === vendor) && matchDevice(d, q))
+  return (
+    <Box component="section" aria-label="Risultati della ricerca" sx={{ ...panelSx, overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.75, py: 1.5, borderBottom: '1px solid', borderColor: 'divider', fontSize: 13, color: 'text.secondary' }}>
+        {devices ? <><Box component="b" sx={{ color: 'text.primary' }}>{hits.length}</Box> device per «{q}»</> : <><CircularProgress size={14} /> Cerco «{q}»…</>}
+        <Button size="small" variant="text" onClick={onClear} sx={{ ml: 'auto' }}>Cancella ricerca</Button>
+      </Box>
+      {hits.length ? (
+        <>
+          <DeviceHead />
+          {hits.map((d) => (
+            <DeviceRow key={d.id} d={d} q={q} vendorColor={vendorColor} selected={false} onOpen={onOpen}
+              sub={[d.type_name, d.customer_name, d.site_display_name || d.site_name].filter(Boolean).join(' · ')} />
+          ))}
+        </>
+      ) : devices ? <Typography sx={{ px: 1.75, py: 3, fontSize: 13, color: 'text.secondary' }}>Nessun device seguito corrisponde a «{q}». Prova con il seriale, il modello o il reparto.</Typography> : null}
     </Box>
   )
 }

@@ -12,7 +12,6 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Contact, Customer, CustomerVpnAccess
 
 pytestmark = pytest.mark.django_db
@@ -32,21 +31,15 @@ def client():
     return c
 
 
-@pytest.fixture
-def status():
-    s, _ = CustomerStatus.objects.get_or_create(key=_uid("cs_"), defaults={"label": "Active"})
-    return s
-
-
 def _ids(res):
     data = res.json()
     return {r["id"] for r in data.get("results", data)}
 
 
-def test_has_vpn_filter(client, status):
-    with_vpn = Customer.objects.create(name=_uid("co_"), status=status)
+def test_has_vpn_filter(client):
+    with_vpn = Customer.objects.create(name=_uid("co_"))
     CustomerVpnAccess.objects.create(customer=with_vpn, utenza="tech")
-    without_vpn = Customer.objects.create(name=_uid("co_"), status=status)
+    without_vpn = Customer.objects.create(name=_uid("co_"))
 
     yes = _ids(client.get("/api/customers/?has_vpn=true"))
     no = _ids(client.get("/api/customers/?has_vpn=false"))
@@ -55,10 +48,10 @@ def test_has_vpn_filter(client, status):
     assert without_vpn.id in no and with_vpn.id not in no
 
 
-def test_has_contact_filter(client, status):
-    with_contact = Customer.objects.create(name=_uid("co_"), status=status)
+def test_has_contact_filter(client):
+    with_contact = Customer.objects.create(name=_uid("co_"))
     Contact.objects.create(customer=with_contact, name="Mario Rossi", is_primary=True)
-    without_contact = Customer.objects.create(name=_uid("co_"), status=status)
+    without_contact = Customer.objects.create(name=_uid("co_"))
 
     yes = _ids(client.get("/api/customers/?has_contact=true"))
     no = _ids(client.get("/api/customers/?has_contact=false"))
@@ -67,9 +60,9 @@ def test_has_contact_filter(client, status):
     assert without_contact.id in no and with_contact.id not in no
 
 
-def test_filters_absent_return_all(client, status):
-    a = Customer.objects.create(name=_uid("co_"), status=status)
-    b = Customer.objects.create(name=_uid("co_"), status=status)
+def test_filters_absent_return_all(client):
+    a = Customer.objects.create(name=_uid("co_"))
+    b = Customer.objects.create(name=_uid("co_"))
     CustomerVpnAccess.objects.create(customer=b, utenza="tech")
 
     ids = _ids(client.get("/api/customers/"))

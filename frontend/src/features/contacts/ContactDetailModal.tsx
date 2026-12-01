@@ -12,6 +12,7 @@ import { AuditFeedPanel } from '../customers/CustomerTabs'
 import { PeopleList, type LinkedPerson } from '../records/linked'
 import { RecordStackContext } from '../records/recordStack'
 import { useOpenRecord } from '../records/recordStack'
+import { nameInitials } from '@shared/utils/initials'
 
 /*
  * Finestra del contatto (DESIGN.md › Record window, anteprima design-previews/core-base.html, pagina Contatti):
@@ -42,7 +43,7 @@ const toDraft = (d: ContactModalDetail): Draft => ({
   name: d.name ?? '', department: d.department ?? '', phone: d.phone ?? '', email: d.email ?? '', site: d.site ? String(d.site) : '',
   is_primary: d.is_primary ? 'true' : '', notes: d.notes ?? '',
 })
-const initials = (n: string) => n.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('') || '?'
+const initials = (n: string) => nameInitials(n)
 
 export type ContactDetailModalProps = {
   detail: ContactModalDetail | null
@@ -178,12 +179,12 @@ export function ContactWindow(p: ContactDetailModalProps & { detail: ContactModa
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 320px' }, gap: 2, alignItems: 'start' }}>
         {/* ── Colonna principale ── */}
         <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Recapiti">
+          <RecordSection icon="phone" title="Recapiti">
             {reach('phone', 'Telefono', phone, phone ? `tel:${phone.replace(/\s/g, '')}` : null, 'Copia il telefono')}
             {reach('mail', 'Email', email, email ? `mailto:${email}` : null, "Copia l'email")}
           </RecordSection>
 
-          <RecordSection title="Dove lavora">
+          <RecordSection icon="pin" title="Dove lavora">
             <RecordRows>
               {d.customer ? (
                 <RecordRow lead={<CampoIcon name="building" size={18} />} title={customerLabel} sub="Cliente"
@@ -199,7 +200,7 @@ export function ContactWindow(p: ContactDetailModalProps & { detail: ContactModa
             {!siteId ? <RecordEmpty>Lavora nella sede del cliente, non su un sito.</RecordEmpty> : null}
           </RecordSection>
 
-          <RecordSection title={<>{siteId ? 'Altri contatti dello stesso sito' : 'Altri contatti della sede'}<SectionCount n={mates?.length} /></>}>
+          <RecordSection icon="users" title={<>{siteId ? 'Altri contatti dello stesso sito' : 'Altri contatti della sede'}<SectionCount n={mates?.length} /></>}>
             {!mates ? <RecordLoader /> : mates.length
               ? <PeopleList people={mates} go={go} onOpen={openContact} showSite={false} />
               : <RecordEmpty>Nessun altro contatto.</RecordEmpty>}
@@ -208,7 +209,7 @@ export function ContactWindow(p: ContactDetailModalProps & { detail: ContactModa
 
         {/* ── Colonna laterale ── */}
         <Box component="aside" aria-label="Contatto" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Anagrafica">
+          <RecordSection icon="info" title="Anagrafica">
             <RecordGrid>
               {field('Nome e cognome', 'name', { wide: true })}
               {field('Reparto e ruolo', 'department', { wide: true, placeholder: 'es. Radiologia · TSRM' })}
@@ -232,12 +233,12 @@ export function ContactWindow(p: ContactDetailModalProps & { detail: ContactModa
             </RecordGrid>
           </RecordSection>
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.notes} onChange={set('notes')} dirty={isDirty('notes')} placeholder="Note interne sul contatto" />
               : d.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="crm" model="contact" objectId={d.id} fields={CONTACT_FIELDS} noun="il contatto" limit={5} reloadKey={d} />
           </RecordSection>
         </Box>

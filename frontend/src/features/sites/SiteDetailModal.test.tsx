@@ -57,6 +57,14 @@ describe('SiteDetailModal', () => {
     expect(navigate).toHaveBeenCalledWith('/customers?open=2')
   })
 
+  it('lo stato si cambia al volo dalla testata', async () => {
+    const { onSaved } = show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Stato: cambia' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /Chiuso temporaneamente/ }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/sites/10/', { status: 2 }))
+    expect(onSaved).toHaveBeenCalled()
+  })
+
   it("salva insieme anagrafica e note, solo i campi cambiati", async () => {
     const { onSaved } = show()
     expect(await screen.findByText('40026')).toBeInTheDocument()

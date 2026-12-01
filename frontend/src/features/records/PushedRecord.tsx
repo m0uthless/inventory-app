@@ -7,9 +7,7 @@ import { copyToClipboard } from '@shared/utils/clipboard'
 import { isRecord } from '@shared/utils/guards'
 import { useAuth } from '../../auth/AuthProvider'
 import { PERMS } from '../../auth/perms'
-import { useStatusTokens } from '../../theme/AppThemeProvider'
 import { CustomerWindow, type CustomerModalDetail } from '../customers/CustomerDetailModal'
-import { vendorColorOf } from '../customers/customerUi'
 import { SiteWindow, type SiteModalDetail } from '../sites/SiteDetailModal'
 import { ContactWindow, type ContactModalDetail } from '../contacts/ContactDetailModal'
 import { InventoryWindow, type InventoryModalDetail } from '../inventory/InventoryDetailModal'
@@ -47,7 +45,6 @@ export default function PushedRecord({ r, onClose, onLabel }: { r: StackRef; onC
   const { hasPerm } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
-  const tokens = useStatusTokens()
   const [detail, setDetail] = React.useState<Record<string, unknown> | null>(null)
   const load = React.useCallback(() => {
     api.get(`${URL[r.kind]}${r.id}/`, { params: { include_deleted: 1 } })
@@ -58,11 +55,9 @@ export default function PushedRecord({ r, onClose, onLabel }: { r: StackRef; onC
   const label = detail ? String(detail.display_name || detail.name || '') : ''
   React.useEffect(() => { if (label) onLabel(label) }, [label, onLabel])
 
-  const customerStatuses = useLookup(r.kind === 'customer' ? '/customer-statuses/' : null)
   const siteStatuses = useLookup(r.kind === 'site' ? '/site-statuses/' : null)
   const invStatuses = useLookup(r.kind === 'inventory' ? '/inventory-statuses/' : null)
   const invTypes = useLookup(r.kind === 'inventory' ? '/inventory-types/' : null)
-  const vendorOrder = React.useMemo(() => customerStatuses.map((x) => x.label), [customerStatuses])
 
   if (!detail) return null
   const toPage = () => navigate(recordPath(r))
@@ -74,11 +69,10 @@ export default function PushedRecord({ r, onClose, onLabel }: { r: StackRef; onC
   if (r.kind === 'customer') {
     const d = detail as unknown as CustomerModalDetail
     return (
-      <CustomerWindow {...common} detail={d} loading={false} statuses={customerStatuses}
-        vendorColor={(l) => vendorColorOf(l, tokens.clientChipPalette, vendorOrder)}
+      <CustomerWindow {...common} detail={d} loading={false}
         canChange={hasPerm(PERMS.crm.customer.change)} canDelete={hasPerm(PERMS.crm.customer.delete)}
         canEditVpn={hasPerm(PERMS.crm.vpn.change) || hasPerm(PERMS.crm.vpn.add)} showContracts={hasPerm(PERMS.contracts.contract.view)}
-        showDevices={hasPerm(PERMS.device.device.view)} canEditDevices={hasPerm(PERMS.device.device.change)} address={customerAddress(detail)}
+        showDevices={hasPerm(PERMS.device.device.view)} canAddDevices={hasPerm(PERMS.device.device.add)} address={customerAddress(detail)}
         onEditVpn={toPage}
         onNewIssue={() => navigate('/issues', { state: { createForCustomer: { customerId: d.id, customerName: d.display_name || d.name } } })} />
     )

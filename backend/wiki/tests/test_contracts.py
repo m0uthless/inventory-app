@@ -7,7 +7,6 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from wiki.models import WikiAttachment, WikiLink, WikiPage, WikiPageRevision
 
@@ -41,9 +40,6 @@ def _make_page(user, *, slug: str | None = None) -> WikiPage:
     )
 
 
-def _make_customer_status() -> CustomerStatus:
-    suffix = uuid.uuid4().hex[:6]
-    return CustomerStatus.objects.create(key=f"active-{suffix}", label="Active")
 
 
 def test_slug_availability_returns_suggested_slug_and_honors_exclude_id():
@@ -127,8 +123,7 @@ def test_wiki_related_lists_filter_with_page_id_without_colliding_with_paginatio
 
 def test_wiki_link_serializer_exposes_entity_label_and_path_for_customers():
     user = _make_superuser()
-    status = _make_customer_status()
-    customer = Customer.objects.create(name="Acme Srl", status=status, created_by=user, updated_by=user)
+    customer = Customer.objects.create(name="Acme Srl", created_by=user, updated_by=user)
     page = _make_page(user)
     link = WikiLink.objects.create(page=page, entity_type="customer", entity_id=customer.id)
     client = _auth_client(user)

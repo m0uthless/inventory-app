@@ -6,10 +6,10 @@ import { formatEuro } from '../purchaseorders/types'
 import { daysLabel, dShort } from './contractModel'
 import { PeriodBar } from './contractUi'
 import {
-  DURATIONS, REMINDER_PRESETS, TYPE_CARDS, addDays, endOf, invoiceCount, isIsoDate, monthsBetween, parseMoney,
+  DURATIONS, REMINDER_PRESETS, companyOptions, TYPE_CARDS, addDays, endOf, invoiceCount, isIsoDate, monthsBetween, parseMoney,
   type ContractForm, type FormErrors,
 } from './contractForm'
-import { BILLING_FREQ_OPTIONS, CONTRACT_STATUS_OPTIONS, type CompanyOption, type CustomerOption, type ExpiryState, type Seller } from './types'
+import { BILLING_FREQ_OPTIONS, CONTRACT_STATUS_OPTIONS, type CustomerOption, type ExpiryState, type Seller } from './types'
 
 export type PartProps = {
   f: ContractForm
@@ -82,7 +82,7 @@ export function CustomerField({ f, set, errors, customers, fallbackName, autoFoc
       <Autocomplete
         id="ct-customer" size="small" options={options} disabled={disabled}
         value={options.find((c) => c.id === f.customer) ?? null}
-        onChange={(_e, c) => { set('customer', c?.id ?? null); set('company', null); set('devices', []) }}
+        onChange={(_e, c) => { set('customer', c?.id ?? null); set('devices', []) }}
         getOptionLabel={custLabel} isOptionEqualToValue={(a, b) => a.id === b.id} noOptionsText="Nessun cliente"
         renderOption={(props, c) => <li {...props} key={c.id}><Box component="span" sx={{ display: 'inline-flex', mr: 1, color: 'text.secondary' }}><CampoIcon name="building" size={15} /></Box>{custLabel(c)}</li>}
         renderInput={(p) => <TextField {...p} autoFocus={autoFocus} placeholder="Cerca il cliente…" error={Boolean(errors.customer)} />}
@@ -140,10 +140,9 @@ export function StatusChips({ f, set }: PartProps) {
   )
 }
 
-export function SellerCompany({ f, set, errors, sellers, companies, customers }: PartProps & { sellers: Seller[]; companies: CompanyOption[]; customers: CustomerOption[] }) {
+export function SellerCompany({ f, set, errors, sellers, companies }: PartProps & { sellers: Seller[]; companies: string[] }) {
   const sellerOptions = sellers.filter((s) => s.is_active || s.id === f.seller)
-  const proposed = customers.find((c) => c.id === f.customer)?.status ?? null
-  const company = f.company ?? proposed
+  const options = companyOptions(companies, f.company)
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 1.25, alignItems: 'start' }}>
       <Box>
@@ -156,12 +155,12 @@ export function SellerCompany({ f, set, errors, sellers, companies, customers }:
         {help(errors.seller, true)}
       </Box>
       <Box>
-        <FieldLabel htmlFor="ct-company">Società</FieldLabel>
-        <TextField id="ct-company" select size="small" fullWidth value={company ?? ''} onChange={(e) => set('company', e.target.value === '' ? null : Number(e.target.value))} error={Boolean(errors.company)}
-          slotProps={{ select: { displayEmpty: true, renderValue: (v) => (v === '' ? <Box component="span" sx={{ color: 'text.secondary' }}>Dal cliente</Box> : companies.find((c) => c.id === v)?.label ?? '') } }}>
-          {companies.map((c) => <MenuItem key={c.id} value={c.id}>{c.label}</MenuItem>)}
+        <FieldLabel required htmlFor="ct-company">Società</FieldLabel>
+        <TextField id="ct-company" data-testid="ct-company" select size="small" fullWidth value={f.company} onChange={(e) => set('company', e.target.value)} error={Boolean(errors.company)}
+          slotProps={{ select: { displayEmpty: true, renderValue: (v) => (v === '' ? <Box component="span" sx={{ color: 'text.secondary' }}>Scegli…</Box> : String(v)) } }}>
+          {options.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
         </TextField>
-        {errors.company ? help(errors.company, true) : f.company == null && proposed != null ? help('Proposta dal cliente') : null}
+        {help(errors.company, true)}
       </Box>
     </Box>
   )

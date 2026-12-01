@@ -104,7 +104,7 @@ function Spark({ values, labels, format }: { values: number[]; labels?: string[]
 }
 
 /** Barra segmentata sottile + legenda (es. attive per priorità). Scala sequenziale a una tinta. */
-export function SegmentBar({ parts, onPick, dimmed, darkFirst }: {
+export function SegmentBar({ parts, onPick, dimmed, darkFirst, compact }: {
   /** `color`: colore di riconoscimento (categorie non ordinate, es. vendor); altrimenti scala sequenziale. */
   parts: { key: string; label: string; value: number; display?: string; color?: string }[]
   onPick?: (key: string) => void
@@ -112,12 +112,14 @@ export function SegmentBar({ parts, onPick, dimmed, darkFirst }: {
   dimmed?: Set<string>
   /** Il primo segmento è il più scuro (es. priorità dalla più urgente). */
   darkFirst?: boolean
+  /** Più bassa, per la riga delle viste. */
+  compact?: boolean
 }) {
   const seqIdx = (i: number) => { const k = Math.min(3, Math.round((i / Math.max(1, parts.length - 1)) * 3)); return darkFirst ? 3 - k : k }
   const total = parts.reduce((s, p) => s + p.value, 0) || 1
   return (
     <>
-      <Box aria-hidden sx={{ display: 'flex', gap: '2px', height: 8, mt: '10px', mb: '8px' }}>
+      <Box aria-hidden sx={{ display: 'flex', gap: '2px', height: compact ? 6 : 8, mt: compact ? '6px' : '10px', mb: compact ? '4px' : '8px' }}>
         {parts.map((p, i) => (
           <Tooltip key={p.key} title={`${p.label} · ${p.display ?? p.value}`} placement="top">
             <Box sx={{
@@ -128,10 +130,10 @@ export function SegmentBar({ parts, onPick, dimmed, darkFirst }: {
           </Tooltip>
         ))}
       </Box>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 12, color: 'text.secondary' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: compact ? '0 10px' : '2px 12px', fontSize: 12, color: 'text.secondary' }}>
         {parts.map((p, i) => (
           <ButtonBase key={p.key} disabled={!onPick} onClick={() => onPick?.(p.key)} sx={{
-            gap: 0.75, py: '2px', borderRadius: '4px', fontSize: 12, color: 'inherit', whiteSpace: 'nowrap', '&:hover': { color: 'text.primary' },
+            gap: 0.75, py: compact ? 0 : '2px', borderRadius: '4px', fontSize: compact ? 11.5 : 12, color: 'inherit', whiteSpace: 'nowrap', '&:hover': { color: 'text.primary' },
           }}>
             <Box component="i" sx={{ width: 8, height: 8, borderRadius: '2px', opacity: dimmed?.has(p.key) ? 0.3 : 1, bgcolor: (t) => p.color ?? t.palette.archie.seq[seqIdx(i)] }} />
             {p.label}

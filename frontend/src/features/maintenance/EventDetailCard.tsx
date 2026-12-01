@@ -1,9 +1,10 @@
+import { mtTargetQuery } from './mtTarget'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, Button, CircularProgress, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import { buildQuery } from '@shared/utils/nav'
-import { CampoIcon, RecordEmpty, RecordGrid, RecordLink, RecordModal, RecordSection, RecordValue, bandButtonSx, bandSolidSx } from '../../ui/campo'
-import { daysLabel, dShort } from '../contracts/contractModel'
+import { BandProp, CampoIcon, RecordEmpty, RecordModal, RecordRow, RecordRows, RecordSection, bandButtonSx, bandSolidSx, recordMono } from '../../ui/campo'
+import { daysLabel } from '../contracts/contractModel'
 import { FileIcon } from '../drive/DriveIcons'
 import type { EventRow } from '../../pages/maintenanceTypes'
 import { RESULT_LABEL, type Result } from './mtModel'
@@ -22,12 +23,17 @@ type Props = {
   onClose: () => void
   canChange: boolean
   canReset: boolean
+  /** Ripristino dal Cestino (permesso di modifica, come `restore` nel backend). */
+  canRestore?: boolean
   canAddIssue: boolean
   pdfBusy: boolean
   onUploadPdf: (f: File) => void
   onDeletePdf: () => void
   onNotPlanned: () => void
   onReset: () => void
+  /** Rapportino firmato: sposta nel Cestino (soft delete). */
+  onTrash?: () => void
+  onRestore?: () => void
   onOpenIssue: () => void
 }
 
@@ -46,41 +52,48 @@ export default function EventDetailCard(p: Props) {
   const r = (e.result as Result) ?? 'ok'
   const o = OUT[r] ?? OUT.ok
   const np = r === 'not_planned'
+  const signed = e.report ?? null
+  const trashed = Boolean(e.deleted_at)
   const bad = r === 'ko' || r === 'partial'
   const fileRef = React.useRef<HTMLInputElement | null>(null)
   const [menu, setMenu] = React.useState<HTMLElement | null>(null)
   React.useEffect(() => { setMenu(null) }, [e.id])
   const pick = <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={(x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) p.onUploadPdf(f) }} />
   const go = (path: string) => { p.onClose(); navigate(path) }
-  const chip = (txt: React.ReactNode, warn?: boolean) => (
-    <Box component="span" sx={{ height: 20, px: 0.9, borderRadius: '5px', fontSize: 11.5, fontWeight: 550, display: 'inline-flex', alignItems: 'center', gap: 0.5, whiteSpace: 'nowrap',
-      bgcolor: warn ? 'rgb(224 164 58 / .28)' : 'rgb(255 255 255 / .12)', color: warn ? '#fde9c4' : '#e6f2ee', '& b': { color: '#fff', fontWeight: 700 } }}>{txt}</Box>
-  )
+  const planPath = `/maintenance/plans?apri=${e.plan}&${mtTargetQuery(e.device ? 'device' : 'inventory')}`
   const primary = bad && p.canAddIssue
     ? <Button variant="outlined" startIcon={<CampoIcon name="alert" size={15} />} onClick={p.onOpenIssue} sx={{ ...bandButtonSx, ...bandSolidSx }}>Apri issue</Button>
-    : !np && !e.pdf_url && p.canChange
+    : !np && !signed && !e.pdf_url && p.canChange
       ? <Button variant="outlined" startIcon={<CampoIcon name="upload" size={15} />} disabled={p.pdfBusy} onClick={() => fileRef.current?.click()} sx={{ ...bandButtonSx, ...bandSolidSx }}>Carica il PDF</Button>
       : null
 
   return (
-    <RecordModal open onClose={p.onClose} ariaLabel={`Rapportino ${e.inventory_name ?? ''}`} compact
-      title={e.inventory_name ?? 'Rapportino'}
-      status={<Box component="span" sx={{ fontSize: 11.5, fontWeight: 650, px: 1, py: '2px', borderRadius: '5px', ...o.band }}>{LABEL[r]}</Box>}
+    <RecordModal open onClose={p.onClose} ariaLabel={`Rapportino ${(e.device ? e.device_label : e.inventory_name) ?? ''}`} compact
+      title={(e.device ? e.device_label : e.inventory_name) ?? 'Rapportino'}
       subtitle={<>{e.customer_name}{e.site_name ? ` · ${e.site_name}` : ''}{e.plan_title ? ` · ${e.plan_title}` : ''}</>}
       tags={<>
-        {chip(<>del <b>{dIt(e.performed_at)}</b></>)}
-        {e.tech_name && !np ? chip(<>tecnico <b>{e.tech_name}</b></>) : null}
-        {np ? null : chip(e.pdf_url ? 'PDF firmato' : 'PDF mancante', !e.pdf_url)}
+        {/* Le proprietà dell'intervento stanno qui (niente card «Intervento»): si leggono, il rapportino non si modifica. */}
+        <BandProp label="Esito" tone={r === 'ko' ? 'error' : r === 'partial' ? 'warning' : undefined}>esito <b>{LABEL[r].toLowerCase()}</b></BandProp>
+        <BandProp label="Data">del <b>{dIt(e.performed_at)}</b> · {daysLabel(e.performed_at)}</BandProp>
+        {e.tech_name && !np ? <BandProp label="Tecnico">tecnico <b>{e.tech_name}</b></BandProp> : null}
+        {e.created_by_username ? <BandProp label="Registrato da">registrato da <b>{e.created_by_username}</b></BandProp> : null}
+        {trashed ? <BandProp label="Cestino" tone="warning">Nel Cestino</BandProp> : null}
+        {signed ? <BandProp label="Firmato"><b>{`Firmato · ${signed.company_label} n. ${signed.number}`}</b></BandProp> : null}
+        {np || signed ? null : <BandProp label="PDF" tone={e.pdf_url ? undefined : 'warning'}>{e.pdf_url ? 'PDF firmato' : 'PDF mancante'}</BandProp>}
       </>}
       position={p.position} onPrev={p.onPrev} onNext={p.onNext}
       actions={<>
         {primary}
         <Tooltip title="Altre azioni"><IconButton aria-label="Altre azioni" onClick={(x) => setMenu(x.currentTarget)} sx={{ color: 'rgb(255 255 255 / .85)', '&:hover': { bgcolor: 'rgb(255 255 255 / .14)' } }}><CampoIcon name="more" /></IconButton></Tooltip>
         <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}>
-          {!np ? <MenuItem disabled={!p.canChange} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Segna come non prevista</MenuItem> : null}
-          <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>
-          <MenuItem onClick={() => { setMenu(null); go(`/maintenance/plans?apri=${e.plan}`) }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
-          <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem>
+          {!np && !signed && !trashed ? <MenuItem disabled={!p.canChange} onClick={() => { setMenu(null); p.onNotPlanned() }}><ListItemIcon><CampoIcon name="x" size={16} /></ListItemIcon>Segna come non prevista</MenuItem> : null}
+          {e.device
+            ? <MenuItem onClick={() => { setMenu(null); go(`/devices${buildQuery({ open: e.device })}`) }}><ListItemIcon><CampoIcon name="activity" size={16} /></ListItemIcon>Apri la scheda del device</MenuItem>
+            : <MenuItem onClick={() => { setMenu(null); go(`/inventory${buildQuery({ open: e.inventory })}`) }}><ListItemIcon><CampoIcon name="server" size={16} /></ListItemIcon>Apri l'inventario</MenuItem>}
+          <MenuItem onClick={() => { setMenu(null); go(planPath) }}><ListItemIcon><CampoIcon name="wrench" size={16} /></ListItemIcon>Apri il piano</MenuItem>
+          {trashed ? <MenuItem disabled={!p.canRestore} onClick={() => { setMenu(null); p.onRestore?.() }}><ListItemIcon><CampoIcon name="restore" size={16} /></ListItemIcon>Ripristina</MenuItem> : null}
+          {signed && !trashed && p.onTrash ? <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onTrash?.() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Sposta nel Cestino</MenuItem> : null}
+          {!signed && !trashed ? <MenuItem disabled={!p.canReset} onClick={() => { setMenu(null); p.onReset() }} sx={{ color: 'error.main' }}><ListItemIcon sx={{ color: 'error.main' }}><CampoIcon name="trash" size={16} /></ListItemIcon>Elimina il rapportino</MenuItem> : null}
         </Menu>
       </>}>
 
@@ -92,7 +105,7 @@ export default function EventDetailCard(p: Props) {
           </Box>
 
           {np ? null : (
-            <RecordSection title="Rapportino firmato">
+            <RecordSection icon="file" title="Rapportino firmato">
               {e.pdf_url ? (
                 <>
                   <Box sx={{ position: 'relative', height: 280, borderRadius: '8px', overflow: 'hidden', border: '1px solid', borderColor: 'divider', bgcolor: 'archie.surface2' }}>
@@ -100,13 +113,16 @@ export default function EventDetailCard(p: Props) {
                   </Box>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
                     <FileIcon kind="pdf" size={24} />
-                    <Typography sx={{ flex: 1, fontSize: 12.5, fontWeight: 550 }}>PDF del rapportino</Typography>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontSize: 12.5, fontWeight: 550 }}>PDF del rapportino</Typography>
+                      {signed ? <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>firmato da {signed.customer_signer_name}</Typography> : null}
+                    </Box>
                     <Tooltip title="Apri in una nuova scheda"><IconButton size="small" aria-label="Apri il PDF" onClick={() => window.open(e.pdf_url ?? '', '_blank', 'noopener')}><CampoIcon name="eye" size={16} /></IconButton></Tooltip>
-                    {p.canChange ? <Tooltip title="Sostituisci"><IconButton size="small" aria-label="Sostituisci il PDF" disabled={p.pdfBusy} onClick={() => fileRef.current?.click()}><CampoIcon name="upload" size={16} /></IconButton></Tooltip> : null}
-                    {p.canChange ? <Tooltip title="Rimuovi"><IconButton size="small" aria-label="Rimuovi il PDF" disabled={p.pdfBusy} onClick={p.onDeletePdf}>{p.pdfBusy ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={16} />}</IconButton></Tooltip> : null}
+                    {p.canChange && !signed ? <Tooltip title="Sostituisci"><IconButton size="small" aria-label="Sostituisci il PDF" disabled={p.pdfBusy} onClick={() => fileRef.current?.click()}><CampoIcon name="upload" size={16} /></IconButton></Tooltip> : null}
+                    {p.canChange && !signed ? <Tooltip title="Rimuovi"><IconButton size="small" aria-label="Rimuovi il PDF" disabled={p.pdfBusy} onClick={p.onDeletePdf}>{p.pdfBusy ? <CircularProgress size={14} /> : <CampoIcon name="trash" size={16} />}</IconButton></Tooltip> : null}
                   </Box>
                 </>
-              ) : p.canChange ? (
+              ) : p.canChange && !signed ? (
                 <Box component="button" type="button" disabled={p.pdfBusy} onClick={() => fileRef.current?.click()}
                   onDragOver={(x: React.DragEvent) => x.preventDefault()} onDrop={(x: React.DragEvent) => { x.preventDefault(); const f = x.dataTransfer.files?.[0]; if (f) p.onUploadPdf(f) }}
                   sx={{
@@ -123,7 +139,7 @@ export default function EventDetailCard(p: Props) {
           )}
 
           {bad && p.canAddIssue ? (
-            <RecordSection title="Seguito">
+            <RecordSection icon="arrowR" title="Seguito">
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, p: '10px 12px', border: '1px solid', borderColor: 'warning.main', bgcolor: 'warning.light', borderRadius: '8px' }}>
                 <Box sx={{ color: 'warning.main', display: 'inline-flex' }}><CampoIcon name="alert" size={16} /></Box>
                 <Typography sx={{ flex: 1, minWidth: 0, fontSize: 13 }}><b>Il ripasso va seguito.</b> Apri una issue collegata all'inventario per non perderlo.</Typography>
@@ -134,16 +150,13 @@ export default function EventDetailCard(p: Props) {
         </Box>
 
         <Box component="aside" aria-label="Intervento" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Intervento">
-            <RecordGrid>
-              <RecordValue label="Data">{dIt(e.performed_at)}</RecordValue>
-              <RecordValue label="Esito">{LABEL[r]}</RecordValue>
-              <RecordValue label="Quando" wide>{dShort(e.performed_at)} · {daysLabel(e.performed_at)}</RecordValue>
-              <RecordValue label="Tecnico" wide>{np ? null : e.tech_name || null}</RecordValue>
-              <RecordValue label="Inventario" wide><RecordLink onClick={() => go(`/inventory${buildQuery({ open: e.inventory })}`)}>{e.inventory_name || e.inventory_knumber || 'Inventario'}</RecordLink></RecordValue>
-              <RecordValue label="Piano" wide><RecordLink onClick={() => go(`/maintenance/plans?apri=${e.plan}`)}>{e.plan_title || 'Piano'}</RecordLink></RecordValue>
-              <RecordValue label="Registrato da">{e.created_by_username || null}</RecordValue>
-            </RecordGrid>
+          <RecordSection icon="layers" title="Collegati">
+            <RecordRows>
+              {e.device
+                ? <RecordRow lead={<CampoIcon name="monitor" size={18} />} title={e.device_label || 'Device'} sub={e.device_serial ? <>S/N <Box component="span" sx={recordMono}>{e.device_serial}</Box></> : 'Device'} onClick={() => go(`/devices${buildQuery({ open: e.device })}`)} />
+                : <RecordRow lead={<CampoIcon name="server" size={18} />} title={e.inventory_name || e.inventory_knumber || 'Inventario'} sub="Inventario" onClick={() => go(`/inventory${buildQuery({ open: e.inventory })}`)} />}
+              <RecordRow lead={<CampoIcon name="wrench" size={18} />} title={e.plan_title || 'Piano'} sub="Piano di manutenzione" onClick={() => go(planPath)} />
+            </RecordRows>
           </RecordSection>
         </Box>
       </Box>

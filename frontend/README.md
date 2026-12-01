@@ -1,73 +1,27 @@
-# React + TypeScript + Vite
+# frontend — ARCHIE
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The internal staff app (React 19 + TypeScript + Vite + MUI v7). The customer Portal is `../frontend-portal/`; components and the API client shared by both apps live in `../shared/src/` (alias `@shared`).
 
-Currently, two official plugins are available:
+## Scripts
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm ci
+npx tsc -b --force   # type check
+npm run build        # tsc -b + vite build
+npm run lint         # eslint
+npx vitest run       # unit tests (npm run test for watch mode)
+npm run gen:api      # regenerate src/api/generated.ts from the OpenAPI schema
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Baselines for lint and tests, and how to dump the OpenAPI schema from the dev stack for `gen:api`, are in the root `CLAUDE.md`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Running it
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+The app is served by the Docker stack (`frontend` service behind Caddy): in dev it is `http://localhost/`, after `docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build frontend`. `npm run dev` has no proxy for `/api`, so on its own it cannot reach the backend.
+
+## Conventions
+
+- Design system «Campo sterile»: `DESIGN.md`; product context: `../PRODUCT.md`; UI rules: `../docs/ui-standards.md`.
+- Colours only through `useTheme()` / theme tokens — never `import { theme } from '../theme'` at module level (exception: `pianoFerieShared.ts`).
+- Records open in `ui/campo/RecordModal`.
+- Switchable modules are registered in `src/modules/moduleRegistry.ts` (keys must match `backend/core/modules.py`).

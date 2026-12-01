@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dettaglio issue · ARCHIE</title>
+<!--
+  Anteprima 25/11/2026, variante A «Filigrana» rivista:
+  - numero della issue in filigrana nella testata, sagoma dell'apparecchio in «Dove intervenire»;
+  - icone delle sezioni colorate e marcate, senza riquadro;
+  - niente card «Dettagli»: tutte le proprietà stanno nella testata. Stato, priorità e assegnatario si
+    cambiano al volo con un clic (come oggi); con «Modifica» anche titolo, area, scadenza, categoria e
+    ServiceNow diventano modificabili direttamente nella testata, con la barra di salvataggio in fondo.
+  Caso mostrato: issue scaduta, collegata a un inventario e a una procedura Wiki. Oggi: 25/11/2026.
+-->
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-400_600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c; --primary-hover: #18584c; --primary-ink: #fff;
+  --bg: #eef2f1; --surface: #fff; --surface-2: #f5f8f7; --rail: #e3eae8;
+  --border: #d5dedb; --border-strong: #b9c7c3;
+  --text: #15201e; --muted: #5b6b67; --faint: #66766f;
+  --field: #e2f0eb;
+  --band: #17463c; --band-2: #1f5a4d;
+  --success: #2e7d4f; --success-bg: #e3f3e9;
+  --warning: #9a5b00; --warning-bg: #fbefd9;
+  --error: #c2362b;   --error-bg: #fbe5e2;
+  --seq-3: #2f7f6d;
+  --shadow-float: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+  --focus: 0 0 0 3px rgb(31 107 92 / .28);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --primary-hover: #74c6b2; --primary-ink: #0f1615;
+  --bg: #0f1615; --surface: #151e1c; --surface-2: #1a2523; --rail: #121a19;
+  --border: #2a3734; --border-strong: #3a4a46;
+  --text: #e4ecea; --muted: #93a4a0; --faint: #8a9b97;
+  --field: #183a33;
+  --band: #123a32; --band-2: #1a4c41;
+  --success: #6cc48f; --success-bg: #17301f;
+  --warning: #e0a648; --warning-bg: #33260f;
+  --error: #f0786d;   --error-bg: #3a1a17;
+  --seq-3: #6aa898;
+  --shadow-float: 0 16px 40px -12px rgb(0 0 0 / .6);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 400 13px/1.5 Geist, system-ui, sans-serif; color: var(--text); background: var(--bg); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--field); color: var(--text); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: var(--focus); }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+/* ── Barra dell'anteprima ─────────────────────────────── */
+.pv { position: sticky; top: 0; z-index: 30; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 24px; background: var(--rail); border-bottom: 1px solid var(--border); }
+.pv b { font-weight: 650; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; height: 30px; padding: 0 12px; font-weight: 550; font-size: 12px; cursor: pointer; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--field); color: var(--primary); }
+.pv2 { top: 51px; z-index: 29; border-top: 0; padding-top: 0; }
+.pv .note { color: var(--muted); font-size: 12px; flex: 1; min-width: 240px; }
+
+/* ── Finestra ─────────────────────────────────────────── */
+.stage { padding: 40px 24px 60px; background: rgb(16 40 34 / .32); min-height: calc(100vh - 51px); }
+[data-theme="dark"] .stage { background: rgb(0 0 0 / .5); }
+.win { position: relative; width: min(1120px, 100%); margin: 0 auto; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-float); background: var(--bg); }
+
+/* Testata */
+.band { position: relative; isolation: isolate; overflow: hidden; padding: 18px 22px 18px; color: #fff; background: linear-gradient(120deg, var(--band) 0%, var(--band-2) 100%); }
+.band > * { position: relative; z-index: 1; }
+.band .wm-num { position: absolute; z-index: 0; pointer-events: none; right: 20px; bottom: -34px; font: 600 128px/1 "Geist Mono"; letter-spacing: -.04em; color: rgb(255 255 255 / .065); }
+.row1 { display: flex; align-items: flex-start; gap: 12px; }
+.band h1 { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.band h1 .id { font-family: "Geist Mono"; font-weight: 500; font-size: 15px; opacity: .72; }
+.band h1 input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 17px; font-weight: 650; color: #fff; background: rgb(255 255 255 / .1); border: 1px dashed rgb(255 255 255 / .45); border-radius: 6px; }
+.band h1 input:focus { border-style: solid; border-color: #fff; outline: none; }
+.editing { display: none; height: 22px; align-items: center; padding: 0 8px; border-radius: 5px; font-size: 11.5px; font-weight: 650; background: #e0a43a; color: #2b1d00; white-space: nowrap; align-self: center; }
+[data-mode="edit"] .editing { display: inline-flex; }
+.sub { margin-top: 4px; font-size: 12.5px; color: #cfe3dc; }
+.sub a { color: #fff; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .35); text-underline-offset: 3px; cursor: pointer; }
+.actions { display: flex; gap: 6px; align-items: center; }
+.bbtn { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid rgb(255 255 255 / .35); background: #fff; color: #17463c; font-weight: 600; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.bbtn.ghost { background: none; color: #fff; }
+.ibtn { width: 32px; height: 32px; border-radius: 6px; border: 0; background: none; color: rgb(255 255 255 / .85); display: grid; place-items: center; cursor: pointer; }
+.ibtn:hover { background: rgb(255 255 255 / .14); }
+.nav { display: inline-flex; gap: 2px; margin-right: 6px; }
+
+/* Proprietà nella testata (ex card «Dettagli») */
+.props { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; max-width: 860px; }
+.prop { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: #d7e9e3; background: rgb(255 255 255 / .09); border: 1px solid transparent; white-space: nowrap; }
+.prop b { color: #fff; font-weight: 600; }
+.prop .car { width: 12px; height: 12px; opacity: 0; margin-right: -3px; transition: opacity .15s; }
+button.prop { cursor: pointer; }
+button.prop:hover { background: rgb(255 255 255 / .16); }
+button.prop:hover .car, button.prop[aria-expanded="true"] .car { opacity: .8; }
+.prop.late { background: rgb(214 64 52 / .78); color: #ffe7e3; }
+.prop.late b { color: #fff; }
+.prop .sdot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.prop .bars { display: inline-flex; gap: 2px; }
+.prop .bars i { width: 3px; height: 10px; border-radius: 1px; background: rgb(255 255 255 / .3); }
+.prop .bars i.on { background: #fff; }
+.prop.count { background: none; padding: 0 4px; color: #cfe3dc; }
+.prop.count:hover { text-decoration: underline; text-underline-offset: 3px; }
+.prop a { color: #fff; font-family: "Geist Mono"; font-size: 12px; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .35); text-underline-offset: 3px; }
+/* In modifica tutte le proprietà diventano campi */
+[data-mode="edit"] .prop.editable { border: 1px dashed rgb(255 255 255 / .45); cursor: pointer; }
+[data-mode="edit"] .prop.editable .car { opacity: .8; }
+.prop.dirty { border: 1px solid #fff !important; background: rgb(255 255 255 / .2); }
+.prop.dirty::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ffd27a; margin-left: 2px; }
+.sep { width: 1px; height: 18px; background: rgb(255 255 255 / .18); align-self: center; margin: 0 4px; }
+
+/* Menu di scelta */
+.menu { position: absolute; z-index: 40; min-width: 200px; padding: 4px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
+.menu[hidden] { display: none; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; font-size: 13px; }
+.menu button:hover { background: var(--surface-2); }
+.menu button[aria-checked="true"] { background: var(--field); color: var(--primary); font-weight: 550; }
+.menu input { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); }
+.menu .mh { padding: 6px 10px 4px; font-size: 11.5px; font-weight: 550; color: var(--muted); }
+
+/* Corpo */
+.body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px; align-items: start; }
+.col { display: grid; gap: 16px; min-width: 0; }
+.sec { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px 18px; min-width: 0; }
+.sec h2 { margin: 0 0 12px; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.sec h2 .n { font-size: 12px; font-weight: 400; color: var(--muted); }
+.sec h2 .end { margin-left: auto; font-size: 12px; font-weight: 550; color: var(--primary); cursor: pointer; }
+/* Icone colorate e marcate, senza riquadro */
+.hic { color: var(--primary); display: inline-flex; }
+.hic svg.i { width: 16px; height: 16px; }
+
+.next { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--field); border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent); }
+.next .t { flex: 1; min-width: 0; }
+.next .k { font-size: 11.5px; font-weight: 550; color: var(--primary); }
+.next .s { font-weight: 600; }
+.next .p { font-size: 11.5px; color: var(--muted); }
+.btn { height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); font-weight: 550; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn.pri { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+
+.desc { font-size: 13px; line-height: 1.6; white-space: pre-wrap; margin: 0; max-width: 72ch; }
+
+.proc { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.proc li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 7px 0; }
+.proc .ck { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--border-strong); display: grid; place-items: center; }
+.proc li.done .ck { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.proc li.done .tx { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.proc li.cur .ck { border-color: var(--primary); box-shadow: var(--focus); }
+.proc li.cur .tx { font-weight: 600; }
+.prog { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.prog .bar { flex: 1; }
+
+.files { display: flex; gap: 8px; flex-wrap: wrap; }
+.file { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px; border: 1px solid var(--border); border-radius: 8px; min-width: 200px; }
+.file .ft { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font: 600 11px "Geist Mono"; }
+.file small { display: block; color: var(--muted); font-size: 11.5px; }
+
+.feed { display: grid; gap: 14px; }
+.it { display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+.av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 650; background: var(--field); color: var(--primary); }
+.it .h { font-size: 12px; color: var(--muted); }
+.it .h b { color: var(--text); font-weight: 600; }
+.bubble { margin-top: 4px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.ev { font-size: 12px; color: var(--muted); display: flex; gap: 10px; align-items: center; padding-left: 9px; }
+.ev i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); flex-shrink: 0; }
+.ev b { color: var(--text); font-weight: 550; }
+.composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.composer textarea { flex: 1; min-height: 52px; resize: vertical; padding: 8px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; }
+
+/* Tempo */
+.tl { display: grid; gap: 8px; }
+.bar { height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; display: flex; }
+.bar span { height: 100%; }
+.tlrow { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.tlrow b { color: var(--text); font-weight: 600; }
+.tlrow b.late { color: var(--error); }
+
+/* Dove intervenire */
+.rows { position: relative; z-index: 1; display: grid; }
+.r { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.r:first-child { border-top: 0; padding-top: 2px; }
+.r .ri { color: var(--primary); display: inline-flex; }
+.r .ri svg.i { width: 18px; height: 18px; }
+.r .rt { font-weight: 600; }
+.r .rs { font-size: 12px; color: var(--muted); }
+.r:hover .rt { color: var(--primary); }
+.creds { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; font-size: 12px; }
+.creds span:nth-child(3n+1) { color: var(--muted); }
+.creds .cp { border: 0; background: none; color: var(--primary); cursor: pointer; font-size: 12px; font-weight: 550; padding: 0; }
+.foot { font-size: 11px; color: var(--muted); padding: 0 4px; }
+
+/* Barra di salvataggio (solo in modifica) */
+.savebar { position: sticky; bottom: 0; z-index: 5; display: none; align-items: center; gap: 10px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+[data-mode="edit"] .savebar { display: flex; }
+.savebar .msg { flex: 1; font-size: 12.5px; color: var(--muted); }
+.savebar .msg b { color: var(--text); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.2,.8,.2,1); z-index: 50; display: flex; gap: 14px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #15201e; color: #fff; font-size: 12.5px; box-shadow: var(--shadow-float); pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { border: 0; background: none; color: #8fd6c3; font-weight: 600; cursor: pointer; padding: 0; }
+
+
+/* ═══ Idee per le card (si accendono dalla seconda barra) ═══ */
+/* Intestazioni: il titolo della card su una fascia tenue */
+[data-heads] .sec > h2 { margin: -16px -18px 14px; padding: 10px 18px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+/* Percorso del luogo: cliente → sito → inventario uniti da una linea */
+[data-path] .r { border-top: 0; position: relative; padding: 8px 0; }
+[data-path] .r .ri { position: relative; z-index: 1; width: 22px; height: 22px; border-radius: 50%; background: var(--field); justify-content: center; align-items: center; }
+[data-path] .r .ri svg.i { width: 13px; height: 13px; }
+[data-path] .r:not(:last-child)::after { content: ""; position: absolute; left: 10px; top: calc(50% + 11px); height: calc(100% - 22px); width: 2px; border-radius: 1px; background: var(--border-strong); }
+[data-path] .r:last-child .ri { background: var(--primary); color: var(--primary-ink); }
+/* Tempo a tappe */
+.tl2 { display: grid; list-style: none; margin: 0; padding: 16px 0 0; }
+.cbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s cubic-bezier(.2,.8,.2,1); }
+.cbody > div { overflow: hidden; }
+#time[data-open="true"] .cbody { grid-template-rows: 1fr; }
+.tgl { margin-left: auto; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.tgl:hover { background: var(--surface); }
+.tgl svg { transition: transform .2s; }
+#time[data-open="true"] .tgl svg { transform: rotate(180deg); }
+.tl2 li { position: relative; display: grid; grid-template-columns: 12px 1fr; gap: 10px; padding-bottom: 10px; font-size: 12px; }
+.tl2 li:last-child { padding-bottom: 0; }
+.tl2 li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; border-radius: 1px; background: var(--border-strong); }
+.tl2 li i { width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px var(--surface); }
+[data-alarm] .tl2 li i { box-shadow: 0 0 0 3px var(--error-bg); }
+.tl2 li b { display: block; font-weight: 600; }
+.tl2 li span { color: var(--muted); font-size: 11.5px; }
+.tl2 li.late i { background: var(--error); }
+.tl2 li.late b { color: var(--error); }
+.tl2 li.now i { background: var(--surface); border: 2px solid var(--error); }
+/* Tempo in allarme: la card della scaduta prende la tinta d'errore */
+[data-alarm] .sec.time { background: var(--error-bg); border-color: color-mix(in srgb, var(--error) 30%, transparent); }
+[data-alarm] .sec.time .hic { color: var(--error); }
+[data-alarm] .sec.time .bar { background: var(--surface); }
+[data-alarm][data-heads] .sec.time > h2 { background: color-mix(in srgb, var(--error) 10%, var(--error-bg)); border-color: color-mix(in srgb, var(--error) 22%, transparent); }
+/* Miniature allegati */
+.file .shot { display: none; }
+[data-thumbs] .file.img { flex-direction: column; align-items: stretch; padding: 6px 6px 8px; gap: 8px; min-width: 0; width: 200px; }
+[data-thumbs] .file.img > div { padding: 0 4px; }
+[data-thumbs] .file.img .ft { width: 100%; height: 96px; border-radius: 5px; position: relative; overflow: hidden; background: #1b2422; display: block; }
+[data-thumbs] .file.img .lbl { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .55); color: #fff; }
+[data-thumbs] .file.img .shot { display: block; width: 100%; height: 100%; }
+[data-thumbs] .files { align-items: flex-start; }
+/* Commenti a chat: i miei a destra su campo sterile */
+[data-chat] .it.me { grid-template-columns: 1fr 28px; }
+[data-chat] .it.me .av { order: 2; background: var(--primary); color: var(--primary-ink); }
+[data-chat] .it.me > div { justify-self: end; text-align: right; max-width: 85%; }
+[data-chat] .it.me .bubble { text-align: left; background: var(--field); border-color: transparent; }
+[data-chat] .it:not(.me) > div { max-width: 85%; }
+
+@media (max-width: 900px) {
+  .stage { padding: 0; }
+  .win { border-radius: 0; }
+  .body { grid-template-columns: 1fr; padding: 12px; }
+  .band { padding: 14px 16px; }
+  .row1 { flex-wrap: wrap; }
+  .actions { width: 100%; justify-content: flex-end; }
+  .band .wm-num { font-size: 96px; bottom: -26px; }
+  .pv { padding: 10px 16px; }
+  .sep { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ct" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="38" y="26" width="124" height="124" rx="22"/>
+      <circle cx="100" cy="88" r="38"/>
+      <circle cx="100" cy="88" r="24"/>
+      <path d="M8 132h184M30 132v34h140v-34M60 166v18M140 166v18"/>
+      <path d="M150 48h6M150 60h6"/>
+    </symbol>
+    <symbol id="car" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="pv" role="toolbar" aria-label="Anteprima">
+  <b>Dettaglio issue</b>
+  <div class="seg" id="mSeg">
+    <button data-m="read" aria-pressed="true">Lettura</button>
+    <button data-m="edit" aria-pressed="false">Modifica</button>
+  </div>
+  <div class="seg" id="tSeg">
+    <button data-t="light" aria-pressed="true">Chiaro</button>
+    <button data-t="dark" aria-pressed="false">Scuro</button>
+  </div>
+  <span class="note" id="note"></span>
+</div>
+
+
+<div class="stage">
+  <div class="win" role="dialog" aria-label="Issue 1041">
+    <header class="band">
+      <div class="wm-num" aria-hidden="true">#1041</div>
+      <div class="row1">
+        <h1><span class="id">#1041</span><span id="title">Worklist vuota sulla CT 2</span><span class="editing">In modifica</span></h1>
+        <div class="actions" id="actions"></div>
+      </div>
+      <div class="sub"><a>AUSL Imola</a> · <a>S. Maria della Scaletta</a> · <a>CT 2 · Siemens SOMATOM</a></div>
+      <div class="props" id="props" aria-label="Proprietà della issue"></div>
+    </header>
+
+    <div class="body">
+      <div class="col">
+        <div class="next">
+          <span class="hic"><svg class="i" style="width:20px;height:20px"><path d="M2 8h10M8 4l4 4-4 4"/></svg></span>
+          <div class="t">
+            <div class="k">Prossimo passo · KB-0142 Worklist DICOM non ricevuta</div>
+            <div class="s">Controllare il servizio Worklist Broker sul RIS</div>
+            <div class="p">Passo 3 di 4 della procedura</div>
+          </div>
+          <button class="btn pri">Fatto</button>
+        </div>
+
+        <section class="sec">
+          <h2><span class="hic"><svg class="i"><path d="M3 4h10M3 8h10M3 12h6"/></svg></span>Descrizione</h2>
+          <p class="desc">Dalle 7:30 la CT 2 non riceve più la worklist dal RIS. Gli esami vengono inseriti a mano dai tecnici.
+Il ping verso il RIS risponde, la query C-FIND va in timeout dopo 30 secondi.</p>
+        </section>
+
+        <section class="sec">
+          <h2><span class="hic"><svg class="i"><path d="M4 2.5h6l2.5 2.5v8.5H4z"/><path d="M6.5 8.5l1.2 1.2 2.3-2.4"/></svg></span>Procedura Wiki <span class="n">2 di 4</span><span class="end">Apri KB-0142</span></h2>
+          <div class="prog"><span class="bar"><span style="width:50%;background:var(--primary)"></span></span>metà dei passi fatti</div>
+          <ol class="proc">
+            <li class="done"><span class="ck"><svg class="i" style="width:12px;height:12px;stroke-width:2.4"><path d="m3 8.5 3 3 7-7"/></svg></span><span class="tx">Verificare AE title e porta della modalità</span></li>
+            <li class="done"><span class="ck"><svg class="i" style="width:12px;height:12px;stroke-width:2.4"><path d="m3 8.5 3 3 7-7"/></svg></span><span class="tx">Provare la C-FIND dal server worklist</span></li>
+            <li class="cur"><span class="ck"></span><span class="tx">Controllare il servizio Worklist Broker sul RIS</span></li>
+            <li><span class="ck"></span><span class="tx">Riavviare il broker in orario concordato</span></li>
+          </ol>
+        </section>
+
+        <section class="sec" id="all">
+          <h2><span class="hic"><svg class="i"><path d="m10.5 7-4 4a1.8 1.8 0 0 1-2.5-2.5l5-5a2.8 2.8 0 0 1 4 4l-5 5"/></svg></span>Allegati <span class="n">2</span></h2>
+          <div class="files">
+            <div class="file img"><span class="ft"><svg class="shot" viewBox="0 0 188 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="188" height="96" fill="#1b2422"/><rect x="0" y="0" width="188" height="14" fill="#26322f"/><circle cx="8" cy="7" r="2.5" fill="#c2362b"/><circle cx="16" cy="7" r="2.5" fill="#9a5b00"/><circle cx="24" cy="7" r="2.5" fill="#2e7d4f"/><rect x="12" y="24" width="90" height="7" rx="2" fill="#c2362b"/><rect x="12" y="38" width="150" height="5" rx="2" fill="#3a4a46"/><rect x="12" y="49" width="130" height="5" rx="2" fill="#3a4a46"/><rect x="12" y="60" width="80" height="5" rx="2" fill="#3a4a46"/><rect x="12" y="76" width="44" height="12" rx="3" fill="#5fb8a3"/></svg><span class="lbl">PNG</span></span><div>errore-worklist.png<small>184 kB · Marco Bassi</small></div></div>
+            <div class="file"><span class="ft">LOG</span><div>broker-1117.log<small>42 kB · Federico Mutuale</small></div></div>
+          </div>
+        </section>
+
+        <section class="sec" id="att">
+          <h2><span class="hic"><svg class="i"><path d="M3 4h10v7H7l-3 2.5V11H3z"/></svg></span>Attività <span class="n">6</span></h2>
+          <div class="feed">
+            <div class="ev"><i></i><span><b>Federico Mutuale</b> ha preso in carico la issue · 16/11 08:55</span></div>
+            <div class="it"><span class="av">MB</span><div><div class="h"><b>Marco Bassi</b> · 16/11 09:12</div><div class="bubble">Confermo: la C-FIND va in timeout dopo 30 secondi. Lato modalità tutto ok.</div></div></div>
+            <div class="ev"><i></i><span><b>Marco Bassi</b> ha cambiato la priorità da Media ad Alta · 16/11 10:20</span></div>
+            <div class="it me"><span class="av">FM</span><div><div class="h"><b>Federico Mutuale</b> · 17/11 15:40</div><div class="bubble">Sentito il CED: il broker è stato aggiornato domenica. Riavvio concordato con il reparto, da fissare.</div></div></div>
+            <div class="ev"><i></i><span><b>Federico Mutuale</b> ha impostato la scadenza al 22/11 · 17/11 15:41</span></div>
+            <div class="ev"><i></i><span><b>Federico Mutuale</b> ha completato il passo 2 della procedura · 18/11 09:05</span></div>
+          </div>
+          <div class="composer">
+            <textarea aria-label="Scrivi un commento" placeholder="Scrivi un commento… (Ctrl+Invio per inviare)"></textarea>
+            <button class="btn pri" style="height:32px">Commenta</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="col" aria-label="Issue">
+        <section class="sec time" data-open="false" id="time">
+          <h2><span class="hic"><svg class="i"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></span>Tempo<button class="tgl" aria-expanded="false" aria-controls="tappe" aria-label="Mostra le tappe"><svg class="i"><use href="#car"/></svg></button></h2>
+          <div class="tl">
+            <div class="tlrow"><span>Aperta da <b>9 giorni</b></span><span><b class="late">scaduta da 3 giorni</b></span></div>
+            <div class="bar"><span style="width:67%;background:var(--primary)"></span><span style="width:33%;background:var(--error)"></span></div>
+            <div class="tlrow" style="font-size:11.5px"><span>16/11 08:40</span><span style="margin-left:auto;margin-right:22%">scadenza 22/11</span><span>oggi</span></div>
+          </div>
+          <div class="cbody" id="tappe"><div><ol class="tl2" aria-label="Tappe">
+            <li><i></i><div><b>Aperta</b><span>16/11 08:40 · da Federico Mutuale</span></div></li>
+            <li><i></i><div><b>Presa in carico</b><span>16/11 08:55 · dopo 15 minuti</span></div></li>
+            <li class="late"><i></i><div><b>Scadenza superata</b><span>22/11 · 3 giorni fa</span></div></li>
+            <li class="now"><i></i><div><b>Oggi</b><span>25/11 · aperta da 9 giorni</span></div></li>
+          </ol></div></div>
+        </section>
+
+        <section class="sec where">
+          <h2><span class="hic"><svg class="i"><path d="M8 14s-4.5-4-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 10 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg></span>Dove intervenire</h2>
+          <div class="rows">
+            <div class="r"><span class="ri"><svg class="i"><path d="M3 14V3h6v11M9 6h4v8M5 6h2M5 9h2"/></svg></span><div><div class="rt">AUSL Imola</div><div class="rs">Cliente</div></div></div>
+            <div class="r"><span class="ri"><svg class="i"><path d="M8 14s-4.5-4-4.5-7.5a4.5 4.5 0 0 1 9 0C12.5 10 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/></svg></span><div><div class="rt">S. Maria della Scaletta</div><div class="rs">Sito · referente Laura Conti</div></div></div>
+            <div class="r"><span class="ri"><svg class="i"><rect x="3" y="2.5" width="10" height="4" rx="1"/><rect x="3" y="9.5" width="10" height="4" rx="1"/><path d="M5.5 4.5h.01M5.5 11.5h.01"/></svg></span><div><div class="rt">CT 2 · Siemens SOMATOM</div><div class="rs">Inventario · <span class="mono">aimct02</span> · S/N <span class="mono">SN48810</span></div></div></div>
+          </div>
+          <div class="creds" style="position:relative;z-index:1">
+            <span>Utente</span><span class="mono">service</span><button class="cp">Copia</button>
+            <span>Password</span><span class="mono">••••••••</span><button class="cp">Mostra</button>
+          </div>
+        </section>
+
+        <div class="foot">Creata da Federico Mutuale il 16/11/2026 08:40 · aggiornata il 18/11/2026 09:05</div>
+      </aside>
+    </div>
+
+    <div class="savebar" role="region" aria-label="Modifiche in sospeso">
+      <span class="msg" id="saveMsg"></span>
+      <button class="btn" id="discard">Annulla</button>
+      <button class="btn pri" id="save">Salva</button>
+    </div>
+  </div>
+</div>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Annulla</button></div>
+
+<script>
+(() => {
+  const root = document.documentElement
+  const car = '<svg class="i car"><use href="#car"/></svg>'
+  const STATUS = { open: 'Aperta', in_progress: 'In lavorazione', waiting: 'In attesa', resolved: 'Risolta' }
+  const PRIO = { critical: ['Critica', 4], high: ['Alta', 3], medium: ['Media', 2], low: ['Bassa', 1] }
+  const PEOPLE = ['Federico Mutuale', 'Marco Bassi', 'Nicole Spazzoli', 'Anna Ferri']
+  const AREAS = ['Radiologia', 'Sistemi', 'Cardiologia']
+  const CATS = ['DICOM', 'Software', 'Hardware', 'Rete', 'Licenze']
+
+  const saved = { title: 'Worklist vuota sulla CT 2', status: 'in_progress', prio: 'high', who: 'Federico Mutuale', area: 'Radiologia', due: '2026-11-22', cat: 'DICOM', sn: 'INC0412877' }
+  let v = { ...saved }
+  let mode = 'read'
+  const NOTES = {
+    read: 'Stato, priorità e assegnatario si cambiano al volo con un clic sulla testata. Le altre proprietà si cambiano da «Modifica».',
+    edit: 'In modifica titolo e tutte le proprietà della testata diventano campi (bordo tratteggiato); quelle cambiate restano evidenziate finché non salvi.',
+  }
+  const QUICK = ['status', 'prio', 'who']
+  const LABEL = { status: 'Stato', prio: 'Priorità', who: 'Assegnatario', area: 'Area', due: 'Scadenza', cat: 'Categoria', sn: 'ServiceNow' }
+  const TODAY = new Date('2026-11-25')
+  const fmt = (s) => { const d = new Date(s); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` }
+  const dirty = () => Object.keys(v).filter((k) => v[k] !== saved[k])
+
+  const show = (k) => {
+    switch (k) {
+      case 'status': return `<span class="sdot"></span><b>${STATUS[v.status]}</b>`
+      case 'prio': { const [l, n] = PRIO[v.prio]; return `priorità <span class="bars">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span><b>${l.toLowerCase()}</b>` }
+      case 'who': return v.who ? `assegnata a <b>${v.who}</b>` : '<b>non assegnata</b>'
+      case 'area': return `area <b>${v.area}</b>`
+      case 'due': {
+        const days = Math.round((TODAY - new Date(v.due)) / 864e5)
+        return days > 0 ? `scaduta il <b>${fmt(v.due)}</b> · da ${days} ${days === 1 ? 'giorno' : 'giorni'}` : `scade il <b>${fmt(v.due)}</b>`
+      }
+      case 'cat': return `categoria <b>${v.cat}</b>`
+      case 'sn': return mode === 'edit' ? `ServiceNow <b class="mono">${v.sn}</b>` : `ServiceNow <a>${v.sn}</a>`
+    }
+  }
+  const late = () => new Date(v.due) < TODAY && v.status !== 'resolved'
+
+  function renderProps() {
+    const edit = mode === 'edit'
+    const chip = (k) => {
+      const clickable = edit || QUICK.includes(k)
+      const cls = ['prop', edit ? 'editable' : '', k === 'due' && late() ? 'late' : '', edit && v[k] !== saved[k] ? 'dirty' : ''].join(' ')
+      const label = `${LABEL[k]}: cambia`
+      if (!clickable) return `<span class="${cls}">${show(k)}</span>`
+      return `<button class="${cls}" data-k="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="${label}">${show(k)}${car}</button>`
+    }
+    props.innerHTML = ['status', 'prio', 'who', 'due'].map(chip).join('') + '<span class="sep"></span>' + ['area', 'cat', 'sn'].map(chip).join('')
+      + '<span class="sep"></span><button class="prop count" data-go="att">2 commenti</button><button class="prop count" data-go="all">2 allegati</button>'
+    title.innerHTML = edit ? `<input aria-label="Titolo" value="${v.title.replace(/"/g, '&quot;')}">` : v.title
+    if (edit) title.querySelector('input').addEventListener('input', (e) => { v.title = e.target.value; renderSave() })
+    actions.innerHTML = `<span class="nav"><button class="ibtn" aria-label="Precedente"><svg class="i"><path d="M10 4 6 8l4 4"/></svg></button><button class="ibtn" aria-label="Successiva"><svg class="i"><path d="m6 4 4 4-4 4"/></svg></button></span>`
+      + (edit ? '<button class="bbtn ghost" data-act="stop">Fine modifica</button>' : `<button class="bbtn" data-act="resolve"><svg class="i"><path d="m3 8.5 3 3 7-7"/></svg>${v.status === 'resolved' ? 'Riapri' : 'Segna come risolta'}</button>`)
+      + '<button class="ibtn" aria-label="Altre azioni"><svg class="i"><circle cx="3.5" cy="8" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="12.5" cy="8" r=".6"/></svg></button><button class="ibtn" aria-label="Chiudi"><svg class="i"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>'
+    renderSave()
+  }
+  function renderSave() {
+    const n = dirty().length
+    saveMsg.innerHTML = n ? `<b>${n} ${n === 1 ? 'modifica' : 'modifiche'}</b> da salvare: ${dirty().map((k) => k === 'title' ? 'titolo' : LABEL[k].toLowerCase()).join(', ')}` : 'Nessuna modifica. Clicca su una proprietà della testata per cambiarla.'
+    save.disabled = !n
+  }
+
+  // Menu di scelta sotto la proprietà
+  let openBtn = null
+  function openMenu(btn) {
+    const k = btn.dataset.k
+    closeMenu(); openBtn = btn; btn.setAttribute('aria-expanded', 'true')
+    const opts = { status: Object.entries(STATUS), prio: Object.entries(PRIO).map(([a, [l]]) => [a, l]), who: [['', 'Nessuno'], ...PEOPLE.map((p) => [p, p])], area: AREAS.map((a) => [a, a]), cat: CATS.map((c) => [c, c]) }[k]
+    if (opts) menu.innerHTML = `<div class="mh">${LABEL[k]}</div>` + opts.map(([val, l]) => `<button role="menuitemradio" aria-checked="${v[k] === val}" data-val="${val}">${l}</button>`).join('')
+    else menu.innerHTML = `<div class="mh">${LABEL[k]}</div><div style="padding:4px 6px 6px"><input ${k === 'due' ? 'type="date"' : 'class="mono"'} value="${v[k]}" aria-label="${LABEL[k]}"></div>`
+    const r = btn.getBoundingClientRect()
+    menu.hidden = false
+    menu.style.left = `${Math.min(r.left + scrollX, innerWidth - menu.offsetWidth - 12)}px`
+    menu.style.top = `${r.bottom + scrollY + 6}px`
+    const inp = menu.querySelector('input')
+    if (inp) { inp.focus(); inp.addEventListener('change', () => pick(k, inp.value)); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { pick(k, inp.value); closeMenu() } }) }
+    else menu.querySelector('[aria-checked="true"], button')?.focus()
+  }
+  function closeMenu() { menu.hidden = true; openBtn?.setAttribute('aria-expanded', 'false'); openBtn = null }
+  function pick(k, val) {
+    const before = v[k]
+    if (before === val) return
+    v[k] = val
+    if (mode === 'read') {
+      // al volo: salva subito, con «Annulla» nel messaggio
+      saved[k] = val
+      toastShow(`${LABEL[k]} aggiornat${k === 'prio' ? 'a' : 'o'}`, () => { v[k] = before; saved[k] = before; renderProps() })
+    }
+    renderProps()
+  }
+  menu.addEventListener('click', (e) => { const b = e.target.closest('button[data-val]'); if (b && openBtn) { pick(openBtn.dataset.k, b.dataset.val); closeMenu() } })
+  props.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]'); if (go) { document.getElementById(go.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+    if (e.target.closest('a')) return
+    const b = e.target.closest('button[data-k]'); if (!b) return
+    e.stopPropagation(); openBtn === b ? closeMenu() : openMenu(b)
+  })
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target) && !e.target.closest('button[data-k]')) closeMenu() })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu() })
+  actions.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]'); if (!a) return
+    if (a.dataset.act === 'stop') setMode('read')
+    if (a.dataset.act === 'resolve') pick('status', v.status === 'resolved' ? 'in_progress' : 'resolved')
+  })
+  save.addEventListener('click', () => { Object.assign(saved, v); toastShow('Issue aggiornata'); setMode('read') })
+  discard.addEventListener('click', () => { v = { ...saved }; setMode('read') })
+
+  let tt
+  function toastShow(msg, undoFn) {
+    toastMsg.textContent = msg; undo.hidden = !undoFn; undo.onclick = () => { undoFn?.(); toast.classList.remove('on') }
+    toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 4000)
+  }
+
+  const press = (seg, attr, val) => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === val)))
+  function setMode(m) { mode = m; root.dataset.mode = m; press(mSeg, 'm', m); note.textContent = NOTES[m]; closeMenu(); renderProps() }
+  const setT = (t) => { root.dataset.theme = t; press(tSeg, 't', t) }
+  mSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { if (b.dataset.m === 'read') v = { ...saved }; setMode(b.dataset.m) } })
+  tSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setT(b.dataset.t) })
+
+  // Stato iniziale anche dall'indirizzo, es. issd-base.html#dark,edit
+  const h = location.hash.slice(1).split(',')
+  setT(h.includes('dark') ? 'dark' : h.includes('light') ? 'light' : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  setMode(h.includes('edit') ? 'edit' : 'read')
+  const tg = document.querySelector('#time .tgl')
+  tg.addEventListener('click', () => { const o = time.dataset.open !== 'true'; time.dataset.open = String(o); tg.setAttribute('aria-expanded', String(o)); tg.setAttribute('aria-label', o ? 'Nascondi le tappe' : 'Mostra le tappe') })
+  if (h.includes('tappe')) tg.click()
+  ;['heads', 'alarm', 'thumbs', 'chat'].forEach((k) => root.setAttribute(`data-${k}`, ''))
+
+  if (h.includes('dirty')) { v.area = 'Sistemi'; v.due = '2026-11-28'; renderProps() }
+})()
+</script>
+</body>
+</html>

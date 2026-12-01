@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { defaultMtArea, mtAreaParams, readMtArea, saveMtArea } from './areaChoice'
+import { defaultMtArea, makeAreaChoice, mtAreaParams, readMtArea, saveMtArea } from './areaChoice'
 
 describe('areaChoice (Manutenzione)', () => {
   beforeEach(() => localStorage.clear())
@@ -16,5 +16,13 @@ describe('areaChoice (Manutenzione)', () => {
     expect(readMtArea()).toBeNull()
     saveMtArea(7); expect(readMtArea()).toBe(7)
     saveMtArea('none'); expect(readMtArea()).toBe('none')
+  })
+  it('la scelta dei PO ha la sua chiave e non tocca quella della Manutenzione', () => {
+    const po = makeAreaChoice('po_area_choice')
+    expect(po.read()).toBeNull()
+    saveMtArea(3); po.save('none')
+    expect(po.read()).toBe('none')
+    expect(readMtArea()).toBe(3)
+    expect(localStorage.getItem('po_area_choice')).toBe('none')
   })
 })

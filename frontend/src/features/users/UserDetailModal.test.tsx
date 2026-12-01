@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import UserDetailModal from './UserDetailModal'
 import { THEME_REGISTRY } from '../../theme/themeRegistry'
 import type { AdminGroupRow, AdminUserRow, PermissionModule } from '../../types/adminUsers'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 const theme = THEME_REGISTRY.default.build('light')
 const api = vi.hoisted(() => ({ get: vi.fn(), patch: vi.fn(), post: vi.fn(), delete: vi.fn() }))
@@ -85,5 +86,34 @@ describe('UserDetailModal', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Ci sono modifiche non salvate' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Esci senza salvare' }))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('lato predefinito: «Come il gruppo» di partenza, «Device» si salva nel profilo', async () => {
+    show()
+    const sel = screen.getByRole('combobox', { name: 'Lato predefinito' })
+    expect(sel).toHaveTextContent('Come il gruppo')
+    fireEvent.mouseDown(sel)
+    fireEvent.click(await screen.findByRole('option', { name: TARGET_LABEL.device }))
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+    expect(api.patch.mock.calls[0][1].profile.default_asset_side).toBe('device')
+  })
+
+  it('tariffa €/km: si modifica nella finestra e si salva', async () => {
+    show()
+    const input = screen.getByLabelText('Tariffa €/km')
+    fireEvent.change(input, { target: { value: '0,35' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+    expect(api.patch.mock.calls[0][1].km_rate).toBe('0.35')
+  })
+
+  it('tariffa €/km non valida blocca il salvataggio', async () => {
+    show()
+    fireEvent.change(screen.getByLabelText('Tariffa €/km'), { target: { value: '0,3555' } })
+    expect(screen.getByText('Un numero da 0 a 9,999 con al massimo 3 decimali.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Salva le modifiche' }))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(api.patch).not.toHaveBeenCalled()
   })
 })

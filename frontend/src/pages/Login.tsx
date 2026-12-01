@@ -4,6 +4,7 @@ import { Box, Button, ButtonBase, CircularProgress, IconButton, InputBase, Typog
 import { alpha, useTheme } from '@mui/material/styles'
 import { api } from '@shared/api/client'
 import { useAuth } from '../auth/AuthProvider'
+import { returnPathOf } from '../auth/returnPath'
 import { CampoIcon } from '../ui/campo'
 import { ArchieLogo } from '../ui/ArchieLogo'
 
@@ -50,7 +51,8 @@ export default function Login() {
   const dark = theme.palette.mode === 'dark'
   const still = useMediaQuery('(prefers-reduced-motion: reduce)')
   const [webgl] = React.useState(hasWebGL)
-  const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || '/'
+  // URL completo (anche query) da state.from o da ?next= (sessione scaduta): i link del telefono tornano dove puntavano.
+  const from = returnPathOf(location.state, location.search)
 
   const [ambito, setAmbito] = React.useState<Ambito>('archie')
   const [username, setUsername] = React.useState('')

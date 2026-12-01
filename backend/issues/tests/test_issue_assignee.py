@@ -9,7 +9,6 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from core.testing import make_issue_assignee, make_technician
 from crm.models import Customer
 from issues.models import Issue
@@ -30,8 +29,7 @@ def _client(user):
 
 
 def _issue(author, **kw):
-    status = CustomerStatus.objects.get_or_create(key=f"st_{uuid.uuid4().hex[:6]}", defaults={"label": "Attivo"})[0]
-    customer = Customer.objects.create(name="Cliente", status=status)
+    customer = Customer.objects.create(name="Cliente")
     return Issue.objects.create(title="Issue", customer=customer, created_by=author, **kw)
 
 

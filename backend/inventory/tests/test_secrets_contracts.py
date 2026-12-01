@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 
 from audit.models import AuditEvent
-from core.models import InventoryStatus, InventoryType, CustomerStatus, SiteStatus
+from core.models import InventoryStatus, InventoryType, SiteStatus
 from crm.models import Customer, Site
 from inventory.models import Inventory
 
@@ -16,10 +16,6 @@ def field_encryption_key(settings):
 
 @pytest.fixture
 def inventory_record(db):
-    customer_status, _ = CustomerStatus.objects.get_or_create(
-        key="active",
-        defaults={"label": "Active", "is_active": True, "sort_order": 1},
-    )
     site_status, _ = SiteStatus.objects.get_or_create(
         key="active",
         defaults={"label": "Active", "is_active": True, "sort_order": 1},
@@ -33,7 +29,7 @@ def inventory_record(db):
         defaults={"label": "Server", "is_active": True, "sort_order": 1},
     )
 
-    customer = Customer.objects.create(name="Alpha Industries", status=customer_status)
+    customer = Customer.objects.create(name="Alpha Industries")
     site = Site.objects.create(customer=customer, name="HQ", status=site_status)
     return Inventory.objects.create(
         customer=customer,

@@ -19,7 +19,6 @@ from rest_framework.request import Request
 from rest_framework.settings import api_settings
 from rest_framework.test import APIClient, APIRequestFactory
 
-from core.models import CustomerStatus
 from crm.models import Customer
 
 pytestmark = pytest.mark.django_db
@@ -69,11 +68,8 @@ def _superuser():
 
 @pytest.fixture
 def many_customers():
-    status = CustomerStatus.objects.get_or_create(
-        key="pag_status", defaults={"label": "Active"},
-    )[0]
     Customer.objects.bulk_create(
-        [Customer(name=f"PagCustomer {i:03d}", status=status) for i in range(60)]
+        [Customer(name=f"PagCustomer {i:03d}") for i in range(60)]
     )
 
 

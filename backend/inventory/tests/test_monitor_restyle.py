@@ -9,8 +9,8 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def ws(superuser, customer_status, site_status, inventory_status, inventory_type):
-    customer = Customer.objects.create(name="Rizzoli", status=customer_status, created_by=superuser, updated_by=superuser)
+def ws(superuser, site_status, inventory_status, inventory_type):
+    customer = Customer.objects.create(name="Rizzoli", created_by=superuser, updated_by=superuser)
     site = Site.objects.create(customer=customer, name="Ortopedia", status=site_status, created_by=superuser, updated_by=superuser)
     return Inventory.objects.create(customer=customer, site=site, name="RIZ-WS-1", status=inventory_status, type=inventory_type, created_by=superuser, updated_by=superuser)
 

@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dettaglio task di area · ARCHIE</title>
+<!--
+  Anteprima 26/11/2026: la finestra del Task di area con lo stesso schema della issue (issd-base, variante A).
+  - codice del task in filigrana nella testata;
+  - niente card «Dettagli»: stato (con il motivo dell'attesa), priorità, assegnatario e scadenza stanno nella
+    testata; i primi tre si cambiano al volo, con «Modifica» anche titolo e scadenza. L'area resta fissa;
+  - card con fascia e icona, file del Drive in miniatura, commenti a chat, «Tempo» rosso con le tappe;
+  - al posto di «Dove intervenire» resta il richiamo «Trasforma in issue».
+  Caso mostrato: task scaduto, in attesa. Oggi: 25/11/2026.
+-->
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/GeistMono-400_600-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c; --primary-hover: #18584c; --primary-ink: #fff;
+  --bg: #eef2f1; --surface: #fff; --surface-2: #f5f8f7; --rail: #e3eae8;
+  --border: #d5dedb; --border-strong: #b9c7c3;
+  --text: #15201e; --muted: #5b6b67; --faint: #66766f;
+  --field: #e2f0eb;
+  --band: #17463c; --band-2: #1f5a4d;
+  --success: #2e7d4f; --success-bg: #e3f3e9;
+  --warning: #9a5b00; --warning-bg: #fbefd9;
+  --error: #c2362b;   --error-bg: #fbe5e2;
+  --seq-3: #2f7f6d;
+  --shadow-float: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+  --focus: 0 0 0 3px rgb(31 107 92 / .28);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --primary-hover: #74c6b2; --primary-ink: #0f1615;
+  --bg: #0f1615; --surface: #151e1c; --surface-2: #1a2523; --rail: #121a19;
+  --border: #2a3734; --border-strong: #3a4a46;
+  --text: #e4ecea; --muted: #93a4a0; --faint: #8a9b97;
+  --field: #183a33;
+  --band: #123a32; --band-2: #1a4c41;
+  --success: #6cc48f; --success-bg: #17301f;
+  --warning: #e0a648; --warning-bg: #33260f;
+  --error: #f0786d;   --error-bg: #3a1a17;
+  --seq-3: #6aa898;
+  --shadow-float: 0 16px 40px -12px rgb(0 0 0 / .6);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 400 13px/1.5 Geist, system-ui, sans-serif; color: var(--text); background: var(--bg); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--field); color: var(--text); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: none; box-shadow: var(--focus); }
+.mono { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+/* ── Barra dell'anteprima ─────────────────────────────── */
+.pv { position: sticky; top: 0; z-index: 30; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; padding: 10px 24px; background: var(--rail); border-bottom: 1px solid var(--border); }
+.pv b { font-weight: 650; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; height: 30px; padding: 0 12px; font-weight: 550; font-size: 12px; cursor: pointer; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--field); color: var(--primary); }
+.pv2 { top: 51px; z-index: 29; border-top: 0; padding-top: 0; }
+.pv .note { color: var(--muted); font-size: 12px; flex: 1; min-width: 240px; }
+
+/* ── Finestra ─────────────────────────────────────────── */
+.stage { padding: 40px 24px 60px; background: rgb(16 40 34 / .32); min-height: calc(100vh - 51px); }
+[data-theme="dark"] .stage { background: rgb(0 0 0 / .5); }
+.win { position: relative; width: min(1120px, 100%); margin: 0 auto; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-float); background: var(--bg); }
+
+/* Testata */
+.band { position: relative; isolation: isolate; overflow: hidden; padding: 18px 22px 18px; color: #fff; background: linear-gradient(120deg, var(--band) 0%, var(--band-2) 100%); }
+.band > * { position: relative; z-index: 1; }
+.band .wm-num { position: absolute; z-index: 0; pointer-events: none; right: 20px; bottom: -34px; font: 600 128px/1 "Geist Mono"; letter-spacing: -.04em; color: rgb(255 255 255 / .065); }
+.row1 { display: flex; align-items: flex-start; gap: 12px; }
+.band h1 { margin: 0; font-size: 18px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.band h1 .id { font-family: "Geist Mono"; font-weight: 500; font-size: 15px; opacity: .72; }
+.band h1 input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font-size: 17px; font-weight: 650; color: #fff; background: rgb(255 255 255 / .1); border: 1px dashed rgb(255 255 255 / .45); border-radius: 6px; }
+.band h1 input:focus { border-style: solid; border-color: #fff; outline: none; }
+[data-mode="edit"] .band h1 #title { flex: 1; min-width: 0; display: flex; }
+.editing { display: none; height: 22px; align-items: center; padding: 0 8px; border-radius: 5px; font-size: 11.5px; font-weight: 650; background: #e0a43a; color: #2b1d00; white-space: nowrap; align-self: center; }
+[data-mode="edit"] .editing { display: inline-flex; }
+.sub { margin-top: 4px; font-size: 12.5px; color: #cfe3dc; }
+.sub a { color: #fff; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .35); text-underline-offset: 3px; cursor: pointer; }
+.actions { display: flex; gap: 6px; align-items: center; }
+.bbtn { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid rgb(255 255 255 / .35); background: #fff; color: #17463c; font-weight: 600; font-size: 12.5px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.bbtn.ghost { background: none; color: #fff; }
+.ibtn { width: 32px; height: 32px; border-radius: 6px; border: 0; background: none; color: rgb(255 255 255 / .85); display: grid; place-items: center; cursor: pointer; }
+.ibtn:hover { background: rgb(255 255 255 / .14); }
+.nav { display: inline-flex; gap: 2px; margin-right: 6px; }
+
+/* Proprietà nella testata (ex card «Dettagli») */
+.props { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; max-width: 860px; }
+.prop { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: #d7e9e3; background: rgb(255 255 255 / .09); border: 1px solid transparent; white-space: nowrap; }
+.prop b { color: #fff; font-weight: 600; }
+.prop .car { width: 12px; height: 12px; opacity: 0; margin-right: -3px; transition: opacity .15s; }
+button.prop { cursor: pointer; }
+button.prop:hover { background: rgb(255 255 255 / .16); }
+button.prop:hover .car, button.prop[aria-expanded="true"] .car { opacity: .8; }
+.prop.late { background: rgb(214 64 52 / .78); color: #ffe7e3; }
+.prop.late b { color: #fff; }
+.prop .sdot { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.prop .bars { display: inline-flex; gap: 2px; }
+.prop .bars i { width: 3px; height: 10px; border-radius: 1px; background: rgb(255 255 255 / .3); }
+.prop .bars i.on { background: #fff; }
+.prop.count { background: none; padding: 0 4px; color: #cfe3dc; }
+.prop.count:hover { text-decoration: underline; text-underline-offset: 3px; }
+.prop a { color: #fff; font-family: "Geist Mono"; font-size: 12px; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .35); text-underline-offset: 3px; }
+/* In modifica tutte le proprietà diventano campi */
+[data-mode="edit"] .prop.editable { border: 1px dashed rgb(255 255 255 / .45); cursor: pointer; }
+[data-mode="edit"] .prop.editable .car { opacity: .8; }
+.prop.dirty { border: 1px solid #fff !important; background: rgb(255 255 255 / .2); }
+.prop.dirty::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #ffd27a; margin-left: 2px; }
+.sep { width: 1px; height: 18px; background: rgb(255 255 255 / .18); align-self: center; margin: 0 4px; }
+
+/* Menu di scelta */
+.menu { position: absolute; z-index: 40; min-width: 200px; padding: 4px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-float); }
+.menu[hidden] { display: none; }
+.menu button { display: flex; width: 100%; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; font-size: 13px; }
+.menu button:hover { background: var(--surface-2); }
+.menu button[aria-checked="true"] { background: var(--field); color: var(--primary); font-weight: 550; }
+.menu input { width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); }
+.menu .mh { padding: 6px 10px 4px; font-size: 11.5px; font-weight: 550; color: var(--muted); }
+
+/* Corpo */
+.body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; padding: 16px; align-items: start; }
+.col { display: grid; gap: 16px; min-width: 0; }
+.sec { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px 18px; min-width: 0; }
+.sec h2 { margin: 0 0 12px; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; }
+.sec h2 .n { font-size: 12px; font-weight: 400; color: var(--muted); }
+.sec h2 .end { margin-left: auto; font-size: 12px; font-weight: 550; color: var(--primary); cursor: pointer; }
+/* Icone colorate e marcate, senza riquadro */
+.hic { color: var(--primary); display: inline-flex; }
+.hic svg.i { width: 16px; height: 16px; }
+
+.next { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--field); border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent); }
+.next .t { flex: 1; min-width: 0; }
+.next .k { font-size: 11.5px; font-weight: 550; color: var(--primary); }
+.next .s { font-weight: 600; }
+.next .p { font-size: 11.5px; color: var(--muted); }
+.btn { height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--surface); font-weight: 550; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn.pri { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+
+.desc { font-size: 13px; line-height: 1.6; white-space: pre-wrap; margin: 0; max-width: 72ch; }
+
+.proc { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.proc li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; padding: 7px 0; }
+.proc .ck { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--border-strong); display: grid; place-items: center; }
+.proc li.done .ck { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.proc li.done .tx { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border-strong); }
+.proc li.cur .ck { border-color: var(--primary); box-shadow: var(--focus); }
+.proc li.cur .tx { font-weight: 600; }
+.prog { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+.prog .bar { flex: 1; }
+
+.files { display: flex; gap: 8px; flex-wrap: wrap; }
+.file { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 10px; border: 1px solid var(--border); border-radius: 8px; min-width: 200px; }
+.file .ft { width: 30px; height: 30px; border-radius: 6px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); font: 600 11px "Geist Mono"; }
+.file small { display: block; color: var(--muted); font-size: 11.5px; }
+
+.feed { display: grid; gap: 14px; }
+.it { display: grid; grid-template-columns: 28px 1fr; gap: 10px; }
+.av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 650; background: var(--field); color: var(--primary); }
+.it .h { font-size: 12px; color: var(--muted); }
+.it .h b { color: var(--text); font-weight: 600; }
+.bubble { margin-top: 4px; padding: 8px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); }
+.ev { font-size: 12px; color: var(--muted); display: flex; gap: 10px; align-items: center; padding-left: 9px; }
+.ev i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border-strong); background: var(--surface); flex-shrink: 0; }
+.ev b { color: var(--text); font-weight: 550; }
+.composer { display: flex; gap: 8px; align-items: flex-end; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.composer textarea { flex: 1; min-height: 52px; resize: vertical; padding: 8px 12px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; }
+
+/* Tempo */
+.tl { display: grid; gap: 8px; }
+.bar { height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; display: flex; }
+.bar span { height: 100%; }
+.tlrow { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+.tlrow b { color: var(--text); font-weight: 600; }
+.tlrow b.late { color: var(--error); }
+
+/* Dove intervenire */
+.rows { position: relative; z-index: 1; display: grid; }
+.r { display: grid; grid-template-columns: 22px 1fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); cursor: pointer; }
+.r:first-child { border-top: 0; padding-top: 2px; }
+.r .ri { color: var(--primary); display: inline-flex; }
+.r .ri svg.i { width: 18px; height: 18px; }
+.r .rt { font-weight: 600; }
+.r .rs { font-size: 12px; color: var(--muted); }
+.r:hover .rt { color: var(--primary); }
+.creds { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; font-size: 12px; }
+.creds span:nth-child(3n+1) { color: var(--muted); }
+.creds .cp { border: 0; background: none; color: var(--primary); cursor: pointer; font-size: 12px; font-weight: 550; padding: 0; }
+.foot { font-size: 11px; color: var(--muted); padding: 0 4px; }
+
+/* Barra di salvataggio (solo in modifica) */
+.savebar { position: sticky; bottom: 0; z-index: 5; display: none; align-items: center; gap: 10px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--border); }
+[data-mode="edit"] .savebar { display: flex; }
+.savebar .msg { flex: 1; font-size: 12.5px; color: var(--muted); }
+.savebar .msg b { color: var(--text); }
+
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: opacity .2s, transform .25s cubic-bezier(.2,.8,.2,1); z-index: 50; display: flex; gap: 14px; align-items: center; padding: 10px 14px; border-radius: 8px; background: #15201e; color: #fff; font-size: 12.5px; box-shadow: var(--shadow-float); pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { border: 0; background: none; color: #8fd6c3; font-weight: 600; cursor: pointer; padding: 0; }
+
+
+/* ═══ Idee per le card (si accendono dalla seconda barra) ═══ */
+/* Intestazioni: il titolo della card su una fascia tenue */
+[data-heads] .sec > h2 { margin: -16px -18px 14px; padding: 10px 18px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+/* Percorso del luogo: cliente → sito → inventario uniti da una linea */
+[data-path] .r { border-top: 0; position: relative; padding: 8px 0; }
+[data-path] .r .ri { position: relative; z-index: 1; width: 22px; height: 22px; border-radius: 50%; background: var(--field); justify-content: center; align-items: center; }
+[data-path] .r .ri svg.i { width: 13px; height: 13px; }
+[data-path] .r:not(:last-child)::after { content: ""; position: absolute; left: 10px; top: calc(50% + 11px); height: calc(100% - 22px); width: 2px; border-radius: 1px; background: var(--border-strong); }
+[data-path] .r:last-child .ri { background: var(--primary); color: var(--primary-ink); }
+/* Tempo a tappe */
+.tl2 { display: grid; list-style: none; margin: 0; padding: 16px 0 0; }
+.cbody { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s cubic-bezier(.2,.8,.2,1); }
+.cbody > div { overflow: hidden; }
+#time[data-open="true"] .cbody { grid-template-rows: 1fr; }
+.tgl { margin-left: auto; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.tgl:hover { background: var(--surface); }
+.tgl svg { transition: transform .2s; }
+#time[data-open="true"] .tgl svg { transform: rotate(180deg); }
+.tl2 li { position: relative; display: grid; grid-template-columns: 12px 1fr; gap: 10px; padding-bottom: 10px; font-size: 12px; }
+.tl2 li:last-child { padding-bottom: 0; }
+.tl2 li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; border-radius: 1px; background: var(--border-strong); }
+.tl2 li i { width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 3px var(--surface); }
+[data-alarm] .tl2 li i { box-shadow: 0 0 0 3px var(--error-bg); }
+.tl2 li b { display: block; font-weight: 600; }
+.tl2 li span { color: var(--muted); font-size: 11.5px; }
+.tl2 li.late i { background: var(--error); }
+.tl2 li.late b { color: var(--error); }
+.tl2 li.now i { background: var(--surface); border: 2px solid var(--error); }
+/* Tempo in allarme: la card della scaduta prende la tinta d'errore */
+[data-alarm] .sec.time { background: var(--error-bg); border-color: color-mix(in srgb, var(--error) 30%, transparent); }
+[data-alarm] .sec.time .hic { color: var(--error); }
+[data-alarm] .sec.time .bar { background: var(--surface); }
+[data-alarm][data-heads] .sec.time > h2 { background: color-mix(in srgb, var(--error) 10%, var(--error-bg)); border-color: color-mix(in srgb, var(--error) 22%, transparent); }
+/* Miniature allegati */
+.file .shot { display: none; }
+[data-thumbs] .file.img { flex-direction: column; align-items: stretch; padding: 6px 6px 8px; gap: 8px; min-width: 0; width: 200px; }
+[data-thumbs] .file.img > div { padding: 0 4px; }
+[data-thumbs] .file.img .ft { width: 100%; height: 96px; border-radius: 5px; position: relative; overflow: hidden; background: #1b2422; display: block; }
+[data-thumbs] .file.img .lbl { position: absolute; right: 6px; bottom: 6px; padding: 1px 5px; border-radius: 4px; background: rgb(0 0 0 / .55); color: #fff; }
+[data-thumbs] .file.img .shot { display: block; width: 100%; height: 100%; }
+[data-thumbs] .files { align-items: flex-start; }
+/* Commenti a chat: i miei a destra su campo sterile */
+[data-chat] .it.me { grid-template-columns: 1fr 28px; }
+[data-chat] .it.me .av { order: 2; background: var(--primary); color: var(--primary-ink); }
+[data-chat] .it.me > div { justify-self: end; text-align: right; max-width: 85%; }
+[data-chat] .it.me .bubble { text-align: left; background: var(--field); border-color: transparent; }
+[data-chat] .it:not(.me) > div { max-width: 85%; }
+
+@media (max-width: 900px) {
+  .stage { padding: 0; }
+  .win { border-radius: 0; }
+  .body { grid-template-columns: 1fr; padding: 12px; }
+  .band { padding: 14px 16px; }
+  .row1 { flex-wrap: wrap; }
+  .actions { width: 100%; justify-content: flex-end; }
+  .band .wm-num { font-size: 96px; bottom: -26px; }
+  .pv { padding: 10px 16px; }
+  .sep { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.conv { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: center; width: 100%; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.conv:hover { border-color: var(--primary); }
+.conv .hic { color: var(--primary); display: inline-flex; }
+.conv b { display: block; font-size: 13px; font-weight: 600; }
+.conv small { display: block; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.prop.fixed { opacity: .82; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ct" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="38" y="26" width="124" height="124" rx="22"/>
+      <circle cx="100" cy="88" r="38"/>
+      <circle cx="100" cy="88" r="24"/>
+      <path d="M8 132h184M30 132v34h140v-34M60 166v18M140 166v18"/>
+      <path d="M150 48h6M150 60h6"/>
+    </symbol>
+    <symbol id="car" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="pv" role="toolbar" aria-label="Anteprima">
+  <b>Dettaglio task di area</b>
+  <div class="seg" id="mSeg">
+    <button data-m="read" aria-pressed="true">Lettura</button>
+    <button data-m="edit" aria-pressed="false">Modifica</button>
+  </div>
+  <div class="seg" id="tSeg">
+    <button data-t="light" aria-pressed="true">Chiaro</button>
+    <button data-t="dark" aria-pressed="false">Scuro</button>
+  </div>
+  <span class="note" id="note"></span>
+</div>
+
+
+<div class="stage">
+  <div class="win" role="dialog" aria-label="Task T-48">
+    <header class="band">
+      <div class="wm-num" aria-hidden="true">T-48</div>
+      <div class="row1">
+        <h1><span class="id">T-48</span><span id="title">Rinnovo certificati SSL del portale referti</span><span class="editing">In modifica</span></h1>
+        <div class="actions" id="actions"></div>
+      </div>
+      <div class="sub">Area <b>Sistemi</b> · creato da Nicole Spazzoli il 17/11/2026</div>
+      <div class="props" id="props" aria-label="Proprietà del task"></div>
+    </header>
+
+    <div class="body">
+      <div class="col">
+        <section class="sec">
+          <h2><span class="hic"><svg class="i"><path d="M3 4h10M3 8h10M3 12h6"/></svg></span>Descrizione</h2>
+          <p class="desc">I certificati del portale referti scadono il 30/11. Rinnovarli con il fornitore, installarli sul bilanciatore e avvisare i reparti del riavvio.
+Il CSR è già nella cartella Drive «Sistemi › Certificati».</p>
+        </section>
+
+        <section class="sec" id="all">
+          <h2><span class="hic"><svg class="i"><path d="m10.5 7-4 4a1.8 1.8 0 0 1-2.5-2.5l5-5a2.8 2.8 0 0 1 4 4l-5 5"/></svg></span>Allegati <span class="n">2</span><span class="end">+ Collega da Drive</span></h2>
+          <div class="files">
+            <div class="file img"><span class="ft"><svg class="shot" viewBox="0 0 188 96" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="188" height="96" fill="#dfe6e4"/><rect x="54" y="8" width="80" height="100" fill="#fff"/><rect x="62" y="18" width="40" height="5" fill="#1f6b5c"/><rect x="62" y="30" width="62" height="3" fill="#c9d3d0"/><rect x="62" y="37" width="58" height="3" fill="#c9d3d0"/><rect x="62" y="44" width="62" height="3" fill="#c9d3d0"/><rect x="62" y="56" width="62" height="18" fill="#edf1f0"/></svg><span class="lbl">PDF</span></span><div>offerta-certificati.pdf<small>212 kB · 2 pagine · in Drive</small></div></div>
+            <div class="file"><span class="ft">CSR</span><div>portale-referti.csr<small>2 kB · in Drive</small></div></div>
+          </div>
+          <p class="desc" style="margin-top:10px;font-size:12px;color:var(--muted)">I file restano nella loro cartella di Drive: il task ne tiene solo il collegamento.</p>
+        </section>
+
+        <section class="sec" id="att">
+          <h2><span class="hic"><svg class="i"><path d="M3 4h10v7H7l-3 2.5V11H3z"/></svg></span>Attività <span class="n">5</span></h2>
+          <div class="feed">
+            <div class="ev"><i></i><span><b>Nicole Spazzoli</b> ha creato il task · 17/11 10:02</span></div>
+            <div class="ev"><i></i><span><b>Federico Mutuale</b> ha preso il task · 17/11 11:30</span></div>
+            <div class="it"><span class="av">NS</span><div><div class="h"><b>Nicole Spazzoli</b> · 18/11 09:15</div><div class="bubble">Il fornitore chiede l'ordine firmato prima di emettere i certificati.</div></div></div>
+            <div class="it me"><span class="av">FM</span><div><div class="h"><b>Federico Mutuale</b> · 19/11 16:40</div><div class="bubble">Ordine mandato. Aspetto i file, poi fisso il riavvio con i reparti.</div></div></div>
+            <div class="ev"><i></i><span><b>Federico Mutuale</b> ha messo il task in attesa di Altro · 19/11 16:41</span></div>
+          </div>
+          <div class="composer">
+            <textarea aria-label="Scrivi un commento" placeholder="Scrivi un commento… (Ctrl+Invio per inviare)"></textarea>
+            <button class="btn pri" style="height:32px">Commenta</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="col" aria-label="Task">
+        <section class="sec time" data-open="false" id="time">
+          <h2><span class="hic"><svg class="i"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg></span>Tempo<button class="tgl" aria-expanded="false" aria-controls="tappe" aria-label="Mostra le tappe"><svg class="i"><use href="#car"/></svg></button></h2>
+          <div class="tl">
+            <div class="tlrow"><span>Creato da <b>8 giorni</b></span><span><b class="late">scaduto da 2 giorni</b></span></div>
+            <div class="bar"><span style="width:67%;background:var(--primary)"></span><span style="width:33%;background:var(--error)"></span></div>
+            <div class="tlrow" style="font-size:11.5px"><span>17/11 10:02</span><span style="margin-left:auto;margin-right:22%">scadenza 23/11</span><span>oggi</span></div>
+          </div>
+          <div class="cbody" id="tappe"><div><ol class="tl2" aria-label="Tappe">
+            <li><i></i><div><b>Creato</b><span>17/11 10:02 · da Nicole Spazzoli</span></div></li>
+            <li><i></i><div><b>Preso in carico</b><span>17/11 11:30 · dopo 1 ora</span></div></li>
+            <li class="late"><i></i><div><b>Scadenza superata</b><span>23/11 · 2 giorni fa</span></div></li>
+            <li class="now"><i></i><div><b>Oggi</b><span>25/11 · aperto da 8 giorni</span></div></li>
+          </ol></div></div>
+        </section>
+
+        <button class="conv" type="button">
+          <span class="hic"><svg class="i"><circle cx="8" cy="8" r="5.5"/><path d="M8 5.5v3M8 10.5h.01"/></svg></span>
+          <span><b>Serve un intervento su un cliente?</b><small>Trasforma il task in issue: eredita titolo, priorità e commenti, il task si chiude.</small></span>
+        </button>
+
+        <div class="foot">Creato da Nicole Spazzoli il 17/11/2026 10:02 · aggiornato il 19/11/2026 16:41</div>
+      </aside>
+    </div>
+
+    <div class="savebar" role="region" aria-label="Modifiche in sospeso">
+      <span class="msg" id="saveMsg"></span>
+      <button class="btn" id="discard">Annulla</button>
+      <button class="btn pri" id="save">Salva</button>
+    </div>
+  </div>
+</div>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button id="undo">Annulla</button></div>
+
+<script>
+(() => {
+  const root = document.documentElement
+  const car = '<svg class="i car"><use href="#car"/></svg>'
+  const STATUS = { da_fare: 'Da fare', in_corso: 'In corso', 'w:cliente': 'In attesa · Cliente', 'w:philips': 'In attesa · Philips', 'w:altro': 'In attesa · Altro', completato: 'Completato' }
+  const PRIO = { critical: ['Critica', 4], high: ['Alta', 3], medium: ['Media', 2], low: ['Bassa', 1] }
+  const PEOPLE = ['Federico Mutuale', 'Marco Bassi', 'Nicole Spazzoli', 'Anna Ferri']
+  
+  const saved = { title: 'Rinnovo certificati SSL del portale referti', status: 'w:altro', prio: 'high', who: 'Federico Mutuale', due: '2026-11-23' }
+  let v = { ...saved }
+  let mode = 'read'
+  const NOTES = {
+    read: 'Stato (con il motivo dell\'attesa), priorità e assegnatario si cambiano al volo con un clic sulla testata; la scadenza da «Modifica». L\'area non si cambia: il task resta nella sua area.',
+    edit: 'In modifica titolo e proprietà della testata diventano campi (bordo tratteggiato), l\'area resta fissa; quelle cambiate restano evidenziate finché non salvi.',
+  }
+  const QUICK = ['status', 'prio', 'who']
+  const LABEL = { status: 'Stato', prio: 'Priorità', who: 'Assegnatario', due: 'Scadenza' }
+  const TODAY = new Date('2026-11-25')
+  const fmt = (s) => { const d = new Date(s); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}` }
+  const dirty = () => Object.keys(v).filter((k) => v[k] !== saved[k])
+
+  const show = (k) => {
+    switch (k) {
+      case 'status': return `<span class="sdot"></span><b>${STATUS[v.status]}</b>`
+      case 'prio': { const [l, n] = PRIO[v.prio]; return `priorità <span class="bars">${[1, 2, 3, 4].map((i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</span><b>${l.toLowerCase()}</b>` }
+      case 'who': return v.who ? `assegnato a <b>${v.who}</b>` : '<b>da assegnare</b>'
+      case 'due': {
+        const days = Math.round((TODAY - new Date(v.due)) / 864e5)
+        return days > 0 ? `scaduto il <b>${fmt(v.due)}</b> · da ${days} ${days === 1 ? 'giorno' : 'giorni'}` : `scade il <b>${fmt(v.due)}</b>`
+      }
+    }
+  }
+  const late = () => new Date(v.due) < TODAY && v.status !== 'completato'
+
+  function renderProps() {
+    const edit = mode === 'edit'
+    const chip = (k) => {
+      const clickable = edit || QUICK.includes(k)
+      const cls = ['prop', edit ? 'editable' : '', k === 'due' && late() ? 'late' : '', edit && v[k] !== saved[k] ? 'dirty' : ''].join(' ')
+      const label = `${LABEL[k]}: cambia`
+      if (!clickable) return `<span class="${cls}">${show(k)}</span>`
+      return `<button class="${cls}" data-k="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="${label}">${show(k)}${car}</button>`
+    }
+    props.innerHTML = ['status', 'prio', 'who', 'due'].map(chip).join('') + '<span class="sep"></span><span class="prop fixed" title="L\'area del task non si cambia">area <b>Sistemi</b></span>'
+      + '<span class="sep"></span><button class="prop count" data-go="att">2 commenti</button><button class="prop count" data-go="all">2 allegati</button>'
+    title.innerHTML = edit ? `<input aria-label="Titolo" value="${v.title.replace(/"/g, '&quot;')}">` : v.title
+    if (edit) title.querySelector('input').addEventListener('input', (e) => { v.title = e.target.value; renderSave() })
+    actions.innerHTML = `<span class="nav"><button class="ibtn" aria-label="Precedente"><svg class="i"><path d="M10 4 6 8l4 4"/></svg></button><button class="ibtn" aria-label="Successivo"><svg class="i"><path d="m6 4 4 4-4 4"/></svg></button></span>`
+      + (edit ? '<button class="bbtn ghost" data-act="stop">Fine modifica</button>' : `<button class="bbtn" data-act="resolve"><svg class="i"><path d="m3 8.5 3 3 7-7"/></svg>${v.status === 'completato' ? 'Riapri' : 'Segna come completato'}</button>`)
+      + '<button class="ibtn" aria-label="Altre azioni"><svg class="i"><circle cx="3.5" cy="8" r=".6"/><circle cx="8" cy="8" r=".6"/><circle cx="12.5" cy="8" r=".6"/></svg></button><button class="ibtn" aria-label="Chiudi"><svg class="i"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>'
+    renderSave()
+  }
+  function renderSave() {
+    const n = dirty().length
+    saveMsg.innerHTML = n ? `<b>${n} ${n === 1 ? 'modifica' : 'modifiche'}</b> da salvare: ${dirty().map((k) => k === 'title' ? 'titolo' : LABEL[k].toLowerCase()).join(', ')}` : 'Nessuna modifica. Clicca su una proprietà della testata per cambiarla.'
+    save.disabled = !n
+  }
+
+  // Menu di scelta sotto la proprietà
+  let openBtn = null
+  function openMenu(btn) {
+    const k = btn.dataset.k
+    closeMenu(); openBtn = btn; btn.setAttribute('aria-expanded', 'true')
+    const opts = { status: Object.entries(STATUS), prio: Object.entries(PRIO).map(([a, [l]]) => [a, l]), who: [['', 'Nessuno'], ...PEOPLE.map((p) => [p, p])] }[k]
+    if (opts) menu.innerHTML = `<div class="mh">${LABEL[k]}</div>` + opts.map(([val, l]) => `<button role="menuitemradio" aria-checked="${v[k] === val}" data-val="${val}">${l}</button>`).join('')
+    else menu.innerHTML = `<div class="mh">${LABEL[k]}</div><div style="padding:4px 6px 6px"><input ${k === 'due' ? 'type="date"' : 'class="mono"'} value="${v[k]}" aria-label="${LABEL[k]}"></div>`
+    const r = btn.getBoundingClientRect()
+    menu.hidden = false
+    menu.style.left = `${Math.min(r.left + scrollX, innerWidth - menu.offsetWidth - 12)}px`
+    menu.style.top = `${r.bottom + scrollY + 6}px`
+    const inp = menu.querySelector('input')
+    if (inp) { inp.focus(); inp.addEventListener('change', () => pick(k, inp.value)); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { pick(k, inp.value); closeMenu() } }) }
+    else menu.querySelector('[aria-checked="true"], button')?.focus()
+  }
+  function closeMenu() { menu.hidden = true; openBtn?.setAttribute('aria-expanded', 'false'); openBtn = null }
+  function pick(k, val) {
+    const before = v[k]
+    if (before === val) return
+    v[k] = val
+    if (mode === 'read') {
+      // al volo: salva subito, con «Annulla» nel messaggio
+      saved[k] = val
+      toastShow(`${LABEL[k]} aggiornat${k === 'prio' ? 'a' : 'o'}`, () => { v[k] = before; saved[k] = before; renderProps() })
+    }
+    renderProps()
+  }
+  menu.addEventListener('click', (e) => { const b = e.target.closest('button[data-val]'); if (b && openBtn) { pick(openBtn.dataset.k, b.dataset.val); closeMenu() } })
+  props.addEventListener('click', (e) => {
+    const go = e.target.closest('[data-go]'); if (go) { document.getElementById(go.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+    if (e.target.closest('a')) return
+    const b = e.target.closest('button[data-k]'); if (!b) return
+    e.stopPropagation(); openBtn === b ? closeMenu() : openMenu(b)
+  })
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target) && !e.target.closest('button[data-k]')) closeMenu() })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu() })
+  actions.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]'); if (!a) return
+    if (a.dataset.act === 'stop') setMode('read')
+    if (a.dataset.act === 'resolve') pick('status', v.status === 'completato' ? 'in_corso' : 'completato')
+  })
+  save.addEventListener('click', () => { Object.assign(saved, v); toastShow('Task aggiornato'); setMode('read') })
+  discard.addEventListener('click', () => { v = { ...saved }; setMode('read') })
+
+  let tt
+  function toastShow(msg, undoFn) {
+    toastMsg.textContent = msg; undo.hidden = !undoFn; undo.onclick = () => { undoFn?.(); toast.classList.remove('on') }
+    toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 4000)
+  }
+
+  const press = (seg, attr, val) => seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset[attr] === val)))
+  function setMode(m) { mode = m; root.dataset.mode = m; press(mSeg, 'm', m); note.textContent = NOTES[m]; closeMenu(); renderProps() }
+  const setT = (t) => { root.dataset.theme = t; press(tSeg, 't', t) }
+  mSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { if (b.dataset.m === 'read') v = { ...saved }; setMode(b.dataset.m) } })
+  tSeg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setT(b.dataset.t) })
+
+  // Stato iniziale anche dall'indirizzo, es. task-base.html#dark,edit
+  const h = location.hash.slice(1).split(',')
+  setT(h.includes('dark') ? 'dark' : h.includes('light') ? 'light' : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  setMode(h.includes('edit') ? 'edit' : 'read')
+  const tg = document.querySelector('#time .tgl')
+  tg.addEventListener('click', () => { const o = time.dataset.open !== 'true'; time.dataset.open = String(o); tg.setAttribute('aria-expanded', String(o)); tg.setAttribute('aria-label', o ? 'Nascondi le tappe' : 'Mostra le tappe') })
+  if (h.includes('tappe')) tg.click()
+  ;['heads', 'alarm', 'thumbs', 'chat'].forEach((k) => root.setAttribute(`data-${k}`, ''))
+
+  if (h.includes('dirty')) { v.prio = 'critical'; v.due = '2026-11-28'; renderProps() }
+})()
+</script>
+</body>
+</html>

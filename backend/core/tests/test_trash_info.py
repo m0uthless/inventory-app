@@ -9,17 +9,17 @@ from core.testing import make_archie_user
 pytestmark = pytest.mark.django_db
 
 
-def _setup(superuser, customer_status, site_status):
-    customer = Customer.objects.create(name="Acme", status=customer_status, created_by=superuser, updated_by=superuser)
+def _setup(superuser, site_status):
+    customer = Customer.objects.create(name="Acme", created_by=superuser, updated_by=superuser)
     site = Site.objects.create(customer=customer, name="HQ", status=site_status, created_by=superuser, updated_by=superuser)
     contact = Contact.objects.create(customer=customer, name="Mario", created_by=superuser, updated_by=superuser)
     return customer, site, contact
 
 
-def test_trash_info_reports_blocks_and_who_deleted(api_client, superuser, customer_status, site_status):
+def test_trash_info_reports_blocks_and_who_deleted(api_client, superuser, site_status):
     superuser.first_name, superuser.last_name = "Fede", "Mutuale"
     superuser.save()
-    customer, site, contact = _setup(superuser, customer_status, site_status)
+    customer, site, contact = _setup(superuser, site_status)
     api_client.force_authenticate(user=superuser)
     assert api_client.delete(f"/api/sites/{site.id}/").status_code == 204
     assert api_client.delete(f"/api/customers/{customer.id}/").status_code == 204
@@ -42,8 +42,8 @@ def test_trash_info_reports_blocks_and_who_deleted(api_client, superuser, custom
     assert res.data["contacts"] == {}
 
 
-def test_trash_info_skips_types_without_view_permission(api_client, superuser, customer_status, site_status):
-    customer, _site, _contact = _setup(superuser, customer_status, site_status)
+def test_trash_info_skips_types_without_view_permission(api_client, superuser, site_status):
+    customer, _site, _contact = _setup(superuser, site_status)
     api_client.force_authenticate(user=superuser)
     api_client.delete(f"/api/customers/{customer.id}/")
 
@@ -58,7 +58,7 @@ def test_trash_info_requires_login(api_client):
     assert api_client.get("/api/trash/info/", {"customers": "1"}).status_code in (401, 403)
 
 
-def test_trash_info_covers_purchase_orders_contracts_and_issues(api_client, superuser, customer_status):
+def test_trash_info_covers_purchase_orders_contracts_and_issues(api_client, superuser):
     """Lista del 21/11, punto 4: PO, contratti e issue anche nel Cestino."""
     from datetime import date
 
@@ -68,7 +68,7 @@ def test_trash_info_covers_purchase_orders_contracts_and_issues(api_client, supe
     from issues.models import Issue
     from purchaseorders.models import PurchaseOrderEntry
 
-    customer = Customer.objects.create(name="Acme", status=customer_status)
+    customer = Customer.objects.create(name="Acme")
     now = timezone.now()
     po = PurchaseOrderEntry.objects.create(offer_date="2026-01-15", description="Offerta", client_name="Acme", amount="1.00", deleted_at=now)
     ctr = Contract.objects.create(customer=customer, code="CT-T-1", title="Assistenza", start_date=date(2026, 1, 1), end_date=date(2026, 12, 31), deleted_at=now)
@@ -80,7 +80,7 @@ def test_trash_info_covers_purchase_orders_contracts_and_issues(api_client, supe
         assert res.data[key][str(obj.id)]["restore_block"] is None
 
 
-def test_trash_info_hides_issues_of_other_areas(api_client, customer_status):
+def test_trash_info_hides_issues_of_other_areas(api_client):
     from django.contrib.auth.models import Permission
     from django.utils import timezone
 
@@ -97,7 +97,7 @@ def test_trash_info_hides_issues_of_other_areas(api_client, customer_status):
     profile.leave_area = mine
     profile.save(update_fields=["leave_area"])
     u = get_user_model().objects.get(pk=u.pk)
-    customer = Customer.objects.create(name="Acme", status=customer_status)
+    customer = Customer.objects.create(name="Acme")
     iss = Issue.objects.create(title="Altrove", customer=customer, area=other, created_by=u, deleted_at=timezone.now())
     api_client.force_authenticate(user=u)
     res = api_client.get("/api/trash/info/", {"issues": str(iss.id)})

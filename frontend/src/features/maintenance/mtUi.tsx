@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { Box, Tooltip } from '@mui/material'
 import { CampoIcon } from '../../ui/campo'
 import { daysLabel, dShort } from '../contracts/contractModel'
-import { dueStateOf, RESULT_LABEL, type DueState, type Result } from './mtModel'
+import { dueStateOf, RESULT_LABEL, rowName, rowSub, type DueState, type Result } from './mtModel'
+import type { TodoRow } from '../../pages/maintenanceTypes'
 
 /* Badge della manutenzione, stesso linguaggio di Siti, Issue e Contratti: tinta + segno di forma. */
 type Tone = 'success' | 'warning' | 'error' | 'neutral'
@@ -82,4 +83,28 @@ const PLAN: Record<'run' | 'done' | 'arch', [Tone, ReactNode, string]> = { run: 
 export function PlanStateBadge({ state, onDark }: { state: 'run' | 'done' | 'arch'; onDark?: boolean }) {
   const [tone, mark, label] = PLAN[state]
   return <Badge tone={tone} mark={mark} onDark={onDark}>{label}</Badge>
+}
+
+const cellEllipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
+
+/** Cella «Inventario» / «Device»: nome in grassetto e sotto KNumber · hostname (mono) oppure
+ *  SN (mono) · Reparto › Sala (spec 2026-11-22). */
+export function ObjCell({ row }: { row: Pick<TodoRow, 'target' | 'inventory_id' | 'inventory_name' | 'device_id' | 'device_label' | 'serial_number' | 'reparto' | 'room' | 'knumber' | 'hostname'> }) {
+  const mono = '"Geist Mono", monospace'
+  const dev = row.target === 'device'
+  const where = [row.reparto, row.room].filter(Boolean).join(' › ')
+  const sub = rowSub(row)
+  return (
+    <Box sx={{ minWidth: 0, lineHeight: 1.25 }}>
+      <Box sx={{ fontWeight: 550, ...cellEllipsis }}>{rowName(row)}</Box>
+      {dev ? (
+        <Box sx={{ fontSize: 12, color: 'text.secondary', ...cellEllipsis }}>
+          {row.serial_number ? <Box component="span" sx={{ fontFamily: mono, fontSize: 11 }}>SN {row.serial_number}</Box> : null}
+          {row.serial_number && where ? ' · ' : ''}{where}{!sub ? '—' : ''}
+        </Box>
+      ) : (
+        <Box sx={{ fontFamily: mono, fontSize: 11, color: 'text.secondary', ...cellEllipsis }}>{sub || '—'}</Box>
+      )}
+    </Box>
+  )
 }

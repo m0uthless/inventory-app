@@ -33,6 +33,7 @@ import { buildDrfListParams, type DrfParams } from '@shared/api/drf'
 import {
   createEmptyIssueForm as createEmptyForm,
   fmtIssueDate as fmtDate,
+  issueInventoryLabel,
   PRIORITY_META,
   STATUS_META,
   type AreaOption,
@@ -49,11 +50,11 @@ import LinkInventoryDialog from '../features/issues/LinkInventoryDialog'
 import { fetchAll } from '../api/fetchAll'
 import { afterSaveOutcome, areaChoiceParams, defaultAreaChoice, issueAssignees, toUserOption, type AreaChoice } from '../features/issues/issueUsers'
 import IssueDetail, { type IssuePatch, type IssueEvent } from '../features/issues/IssueDetail'
-import IssuesKpis, { useIssueCounts, overdueBefore } from '../features/issues/IssuesKpis'
+import { IssuePriorityAside, useIssueCounts, useIssueSummary, overdueBefore } from '../features/issues/IssuesKpis'
 import { useExportCsv } from '@shared/ui/useExportCsv'
-import { IssuePriorityMark, IssueStatusBadge } from '../features/issues/IssueBadges'
-import { PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
-import type { ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
+import { IssuePriorityMark, IssueStatusBadge, PriorityChip } from '../features/issues/IssueBadges'
+import { AreaMenu, PageHead, ViewTabs, FilterOptionList, TableBar, CampoIcon, useSavedViews, SaveViewDialog, SaveViewButton, DueChip, PersonDot, headerFilterGridSx, useUndoToast, type ActiveFilter } from '../ui/campo'
+import { columnDateRange, type ColumnFilterConfig } from '@shared/ui/ServerDataGrid'
 import { useDrfList } from '@shared/hooks/useDrfList'
 import { useServerGrid } from '@shared/hooks/useServerGrid'
 import { useToast } from '@shared/ui/toast'
@@ -155,8 +156,14 @@ export default function Issues() {
       'category__label',
       'assigned_to__last_name',
       'comments_count',
+      'id',
+      'priority_rank',
+      'status_rank',
     ],
     columnOrderingMap: {
+      // Priorità e stato nel loro ordine (non alfabetico).
+      priority: 'priority_rank',
+      status: 'status_rank',
       customer_name: 'customer__name',
       category_label: 'category__label',
       assigned_to_full_name: 'assigned_to__last_name',
@@ -196,7 +203,7 @@ export default function Issues() {
     : grid.sortModel
 
   // ── Viste e filtri (dalle intestazioni di colonna) ──────────────────────
-  type IssueView = 'active' | 'mine' | 'myarea' | 'overdue' | 'closed' | 'all'
+  type IssueView = 'active' | 'mine' | 'myarea' | 'overdue' | 'unas' | 'closed' | 'all'
   const myArea = me?.profile?.leave_area ?? null
   // «Tutte le aree»: solo per chi può vedere tutte le aree (gli altri li restringe il server).
   const canSeeAllAreas = hasPerm(PERMS.issues.issue.viewAllAreas)
@@ -216,7 +223,7 @@ export default function Issues() {
   const areaListKey = JSON.stringify(areaParams.list)
   const summaryArea = areaParams.summaryArea
   // `?vista=mine|overdue|closed|all` dalla Dashboard; poi la vista vive nello stato della pagina.
-  const [view, setView] = React.useState<IssueView>(() => { const v = new URLSearchParams(window.location.search).get('vista'); return v === 'mine' || v === 'myarea' || v === 'overdue' || v === 'closed' || v === 'all' ? v : 'active' })
+  const [view, setView] = React.useState<IssueView>(() => { const v = new URLSearchParams(window.location.search).get('vista'); return v === 'mine' || v === 'myarea' || v === 'overdue' || v === 'unas' || v === 'closed' || v === 'all' ? v : 'active' })
   const [fStatus, setFStatus] = React.useState<string[]>([])
   const [fPriority, setFPriority] = React.useState<string[]>([])
   const [fCategory, setFCategory] = React.useState<string[]>([])
@@ -229,8 +236,8 @@ export default function Issues() {
       .then((r) => { if (alive) setAreas(Array.isArray(r.data) ? r.data : r.data.results ?? []) }).catch(() => {})
     return () => { alive = false }
   }, [])
-  type ColQ = { id: string; title: string; customer: string; servicenow: string; assigned: string; priority: string; status: string; due: string }
-  const EMPTY_COLQ: ColQ = { id: '', title: '', customer: '', servicenow: '', assigned: '', priority: '', status: '', due: '' }
+  type ColQ = { id: string; title: string; customer: string; servicenow: string; assigned: string; priority: string; status: string; due: string; opened: string; comments: string }
+  const EMPTY_COLQ: ColQ = { id: '', title: '', customer: '', servicenow: '', assigned: '', priority: '', status: '', due: '', opened: '', comments: '' }
   // ?cliente=<nome> (dalla pagina Clienti): ricerca per colonna già compilata.
   const clienteParam = new URLSearchParams(loc.search).get('cliente') ?? ''
   const [colSearchOpen, setColSearchOpen] = React.useState(Boolean(clienteParam))
@@ -245,7 +252,8 @@ export default function Issues() {
   const allExtraParams = React.useMemo(() => {
     const p: DrfParams = {}
     if (grid.view === 'deleted') p.deleted = 'true'
-    if (view === 'active' || view === 'mine' || view === 'myarea' || view === 'overdue') p.hide_closed = true
+    if (view === 'active' || view === 'mine' || view === 'myarea' || view === 'overdue' || view === 'unas') p.hide_closed = true
+    if (view === 'unas') p.unassigned = true
     Object.assign(p, JSON.parse(areaListKey) as DrfParams)
     if (view === 'myarea' && myArea != null) p.area = myArea
     else if (fArea.length) p.area = fArea[0]
@@ -270,6 +278,8 @@ export default function Issues() {
     if (colQ.due === 'week') { p.due_after = iso(1); p.due_before = iso(7) }
     if (colQ.due === 'later') p.due_after = iso(8)
     if (colQ.due === 'none') p.has_due = false
+    if (colQ.opened) { const r = columnDateRange(colQ.opened); if (r.after) p.opened_after = r.after; if (r.before) p.opened_before = r.before }
+    if (colQ.comments) p.has_comments = colQ.comments === 'yes'
     return p
   }, [grid.view, view, me?.id, myArea, areaListKey, fStatus, fPriority, fCategory, fAssigned, fArea, colQ])
   const listParams = React.useMemo(
@@ -882,20 +892,9 @@ export default function Issues() {
     })
   }
 
-  // Conteggi delle viste (globali, da /issues/summary/)
-  const [kpiCounts, setKpiCounts] = React.useState<{ active: number; closed: number; all: number } | null>(null)
-  React.useEffect(() => {
-    let alive = true
-    api.get('/issues/summary/', summaryArea ? { params: { area: summaryArea } } : undefined).then((r) => {
-      const d = r.data as Record<string, number>
-      if (alive) setKpiCounts({
-        active: d.active_count ?? 0,
-        closed: (d.resolved_count ?? 0) + (d.closed_count ?? 0),
-        all: (d.active_count ?? 0) + (d.resolved_count ?? 0) + (d.closed_count ?? 0),
-      })
-    }).catch(() => {})
-    return () => { alive = false }
-  }, [kpiReload, summaryArea])
+  // Conteggi e riepilogo delle viste (da /issues/summary/, stesso perimetro dell'elenco)
+  const issueSummary = useIssueSummary(kpiReload, summaryArea)
+  const kpiCounts = issueSummary ? { active: issueSummary.active, closed: issueSummary.closedTotal, all: issueSummary.active + issueSummary.closedTotal } : null
 
   const userLabel = (id: string) => users.find((u) => String(u.id) === id)?.label ?? id
   const catLabel = (id: string) => categories.find((c) => String(c.id) === id)?.label ?? id
@@ -955,9 +954,8 @@ export default function Issues() {
       category_label: make('Categoria', fCategory, setFCategory, categories.map((c) => ({ value: String(c.id), label: c.label })), { single: true }),
     }
     if (view !== 'mine') cfg.assigned_to_full_name = make('Assegnata a', fAssigned, setFAssigned, assignableUsers.map((u) => ({ value: String(u.id), label: u.label })), { single: true, searchable: true })
-    if (view !== 'myarea') cfg.area_label = make('Area', fArea, setFArea, areas.map((a) => ({ value: String(a.id), label: a.label })), { single: true })
     return cfg
-  }, [fPriority, fStatus, fCategory, fAssigned, fArea, categories, areas, assignableUsers, view])
+  }, [fPriority, fStatus, fCategory, fAssigned, categories, assignableUsers, view])
 
   // ── Delete / restore ──────────────────────────────────────────────────────
   const [deleteTarget, setDeleteTarget] = React.useState<IssueRow | null>(null)
@@ -1043,14 +1041,14 @@ export default function Issues() {
       },
       {
         key: 'link_inventory',
-        label: 'Collega a inventory',
+        label: row.inventory ? 'Inventory già collegato' : 'Collega a inventory',
         icon: <LinkIcon fontSize="small" />,
         onClick: () => {
           openEdit(row)
           // apriamo il picker dopo che il form è montato
           window.setTimeout(() => openLinkInventoryPicker(), 120)
         },
-        disabled: isClosed,
+        disabled: isClosed || Boolean(row.inventory),
       },
       {
         key: 'delete',
@@ -1108,24 +1106,23 @@ export default function Issues() {
       field: 'id',
       headerName: 'ID',
       width: 62,
-      sortable: false,
       renderCell: ({ row }) => <Typography component="span" sx={{ fontFamily: '"Geist Mono", monospace', fontSize: 12, color: 'text.secondary' }}>#{row.id}</Typography>,
     },
     {
       field: 'priority',
       headerName: 'Priorità',
-      width: 91,
+      width: 100,
       sortable: true,
       renderCell: ({ row }) => (
         <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-          <IssuePriorityMark priority={row.priority} />
+          <PriorityChip priority={row.priority} />
         </Box>
       ),
     },
     {
       field: 'status',
       headerName: 'Stato',
-      width: 161,
+      width: 150,
       renderCell: ({ row }) => (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: '100%' }}>
           <IssueStatusBadge status={row.status} label={row.status_label || undefined} />
@@ -1139,17 +1136,24 @@ export default function Issues() {
       field: 'title',
       headerName: 'Titolo',
       flex: 1,
-      minWidth: 220,
+      minWidth: 200,
       renderCell: ({ row }) => (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, height: '100%', minWidth: 0 }}>
           <Typography noWrap sx={{ fontSize: 13, fontWeight: 550 }}>{row.title}</Typography>
+          {row.inventory ? (
+            <Tooltip title={<>Inventario collegato: <b>{issueInventoryLabel(row)}</b></>}>
+              <Box component="span" aria-label={`Inventario collegato: ${issueInventoryLabel(row)}`} sx={{ display: 'inline-flex', flexShrink: 0, color: 'text.secondary' }}>
+                <CampoIcon name="server" size={14} />
+              </Box>
+            </Tooltip>
+          ) : null}
         </Box>
       ),
     },
     {
       field: 'customer_name',
       headerName: 'Cliente · sito',
-      width: 173,
+      width: 165,
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0, lineHeight: 1.3 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 0 }}>
@@ -1215,34 +1219,22 @@ export default function Issues() {
     {
       field: 'assigned_to_full_name',
       headerName: 'Assegnata a',
-      width: 113,
+      width: 152,
       renderCell: ({ row }) => (
         <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}>
-          {row.assigned_to_full_name ? (
-            <Typography noWrap sx={{ fontSize: 13 }}>{row.assigned_to_full_name}</Typography>
-          ) : (
-            <Typography sx={{ fontSize: 13, color: 'text.disabled' }}>Non assegnata</Typography>
-          )}
+          <PersonDot id={row.assigned_to} name={row.assigned_to_full_name} emptyLabel="Non assegnata" />
         </Box>
       ),
     },
     {
       field: 'due_date',
       headerName: 'Scadenza',
-      width: 123,
-      renderCell: ({ row }) => {
-        if (!row.due_date) return <Typography variant="body2" sx={{ color: 'text.disabled' }}>—</Typography>
-        const today = new Date(); today.setHours(0, 0, 0, 0)
-        const due = new Date(row.due_date + 'T00:00:00')
-        const open = !isClosedIssueRow(row)
-        const overdue = open && due < today
-        const isToday = open && due.getTime() === today.getTime()
-        return (
-          <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: overdue || isToday ? 600 : 400, color: overdue ? 'error.main' : isToday ? 'warning.main' : 'inherit' }}>
-            {fmtDate(row.due_date)?.slice(0, 5)}{overdue ? ' · scaduta' : isToday ? ' · oggi' : ''}
-          </Typography>
-        )
-      },
+      width: 132,
+      renderCell: ({ row }) => (
+        <Box sx={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+          <DueChip date={row.due_date} open={!isClosedIssueRow(row)} />
+        </Box>
+      ),
     },
     {
       field: 'opened_at',
@@ -1265,21 +1257,6 @@ export default function Issues() {
         <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}>
           {row.category_label ? (
             <Typography variant="body2" noWrap>{row.category_label}</Typography>
-          ) : (
-            <Typography variant="body2" sx={{ color: 'text.disabled' }}>—</Typography>
-          )}
-        </Box>
-      ),
-    },
-    {
-      field: 'area_label',
-      headerName: 'Area',
-      width: 140,
-      sortable: false,
-      renderCell: ({ row }) => (
-        <Box sx={{ display: 'flex', alignItems: 'center', height: '100%', minWidth: 0 }}>
-          {row.area_label ? (
-            <Typography variant="body2" noWrap>{row.area_label}</Typography>
           ) : (
             <Typography variant="body2" sx={{ color: 'text.disabled' }}>—</Typography>
           )}
@@ -1351,44 +1328,21 @@ export default function Issues() {
 
 
   // ── Render ────────────────────────────────────────────────────────────────
-  // Selettore d'area accanto al titolo, come nei Task di area (solo per chi vede tutte le aree).
-  const areaSwitch = (
-    <Box role="group" aria-label="Area" sx={{ display: 'inline-flex', flexWrap: 'wrap', p: '2px', border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: 'archie.surface2' }}>
-      {[
-        ...areas.map((a) => ({ key: a.id as AreaChoice, label: a.label, mine: a.id === myArea })),
-        { key: 'none' as AreaChoice, label: 'Senza area', mine: false },
-        { key: 'all' as AreaChoice, label: 'Tutte', mine: false },
-      ].map((o) => {
-        const on = o.key === areaChoice
-        return (
-          <ButtonBase key={String(o.key)} aria-pressed={on} onClick={() => setAreaChoice(o.key)} sx={{
-            height: 28, px: 1.25, gap: 0.75, borderRadius: '6px', fontSize: 13, fontWeight: 550, color: on ? 'text.primary' : 'text.secondary',
-            bgcolor: on ? 'background.paper' : 'transparent', boxShadow: on ? (t) => `0 1px 2px rgb(0 0 0 / .08), 0 0 0 1px ${t.palette.divider}` : 'none',
-            '&:hover': { color: 'text.primary' }, '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing },
-          }}>
-            {o.label}
-            {o.mine ? <Box component="small" sx={{ fontSize: 10, fontWeight: 600, color: 'primary.main', bgcolor: 'archie.field', borderRadius: '4px', px: 0.625 }}>la tua</Box> : null}
-          </ButtonBase>
-        )
-      })}
-    </Box>
+  // Area nella linguetta accanto al titolo (solo per chi vede tutte le aree).
+  const areaMenu = (
+    <AreaMenu<AreaChoice> value={areaChoice} onChange={setAreaChoice} options={[
+      ...areas.map((a) => ({ key: a.id as AreaChoice, label: a.label, mine: a.id === myArea })),
+      { key: 'none' as AreaChoice, label: 'Senza area' },
+      { key: 'all' as AreaChoice, label: 'Tutte' },
+    ]} />
   )
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Issue"
-        inline={canSeeAllAreas ? areaSwitch : undefined}
-        actions={<Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuova issue</Button>}
-      />
-      <IssuesKpis
-        reloadKey={kpiReload}
-        summaryArea={summaryArea}
-        counts={issueCounts}
-        view={view}
-        priority={fPriority}
-        onView={(k) => { setView(k as IssueView); setFPriority([]) }}
-        onPriorityPick={(pr) => { setView('active'); setFPriority((cur) => (cur.length === 1 && cur[0] === pr ? [] : [pr])) }}
+        tab={canSeeAllAreas ? areaMenu : undefined}
+        primary={<Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuova issue</Button>}
       />
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
@@ -1398,20 +1352,21 @@ export default function Issues() {
             setSavedId(null); setView(k as IssueView)
           }}
           tabs={[
-            { key: 'active', label: 'Attive', count: kpiCounts?.active },
-            { key: 'mine', label: 'Le mie', count: issueCounts?.mine },
-            ...(myArea != null ? [{ key: 'myarea', label: 'La mia area' }] : []),
-            { key: 'overdue', label: 'Scadute', count: issueCounts?.overdue, tone: 'alert' },
-            { key: 'closed', label: 'Risolte e chiuse', count: kpiCounts?.closed },
-            { key: 'all', label: 'Tutte', count: kpiCounts?.all },
+            { key: 'active', label: 'Attive', state: 'info', icon: 'alert', count: kpiCounts?.active, ctx: issueSummary ? <><b>{issueSummary.opened7}</b> nuove in 7 gg</> : null },
+            { key: 'mine', label: 'Le mie', icon: 'user', count: issueCounts?.mine },
+            ...(myArea != null ? [{ key: 'myarea', label: 'La mia area', icon: 'users' as const }] : []),
+            { key: 'overdue', label: 'Scadute', state: 'error', icon: 'clock', count: issueCounts?.overdue, tone: 'alert', ctx: issueCounts ? (issueCounts.dueToday ? <><b>{issueCounts.dueToday}</b> oggi</> : <><b>{issueCounts.dueWeek}</b> entro 7 gg</>) : null },
+            { key: 'unas', label: 'Senza assegnatario', state: 'warning', icon: 'userPlus', count: issueCounts?.unassigned,
+              nudge: issueCounts?.unassigned ? { label: 'assegna', tone: 'warning' } : undefined },
+            { key: 'closed', label: 'Risolte e chiuse', state: 'success', icon: 'checkCircle', count: kpiCounts?.closed, ctx: issueSummary ? <><b>{issueSummary.closed30}</b> in 30 gg</> : null },
+            { key: 'all', label: 'Tutte', icon: 'layers', count: kpiCounts?.all },
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
+          numbers
+          aside={<IssuePriorityAside counts={issueCounts} priority={fPriority} onPick={(pr) => { setView('active'); setFPriority((cur) => (cur.length === 1 && cur[0] === pr ? [] : [pr])) }} />}
           end={
             <>
-              <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}
-                sx={{ color: 'primary.main', fontWeight: 550, display: { xs: 'none', sm: 'inline-flex' } }}>
-                Salva vista
-              </Button>
+              <SaveViewButton onClick={() => setSaveOpen(true)} />
             </>
           }
         />
@@ -1461,6 +1416,8 @@ export default function Issues() {
                   { value: 'overdue', label: 'Scadute' }, { value: 'today', label: 'Oggi' }, { value: 'week', label: 'Entro 7 giorni' },
                   { value: 'later', label: 'Oltre 7 giorni' }, { value: 'none', label: 'Senza scadenza' },
                 ] },
+                opened_at: { value: colQ.opened, dateRange: true, onChange: (v) => setColQ((c) => ({ ...c, opened: v })) },
+                comments_count: { value: colQ.comments, allLabel: 'Tutte', onChange: (v) => setColQ((c) => ({ ...c, comments: v })), options: [{ value: 'yes', label: 'Sì' }, { value: 'no', label: 'No' }] },
               },
             },
             username: me?.username,

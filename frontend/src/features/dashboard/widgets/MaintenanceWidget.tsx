@@ -17,9 +17,10 @@ export default function MaintenanceWidget() {
 
   React.useEffect(() => {
     let alive = true
-    api.get<TodoStats>('/maintenance-plans/todo-stats/').then((r) => { if (alive) setStats(r.data) }).catch(() => {})
+    // Riepilogo: inventari e device insieme (spec 2026-11-22).
+    api.get<TodoStats>('/maintenance-plans/todo-stats/', { params: { target: 'all' } }).then((r) => { if (alive) setStats(r.data) }).catch(() => {})
     const from = new Date(); const to = new Date(); to.setDate(to.getDate() + 13)
-    fetchAll<Row>('/maintenance-plans/todo/', { due_from: isoOf(from), due_to: isoOf(to) })
+    fetchAll<Row>('/maintenance-plans/todo/', { target: 'all', due_from: isoOf(from), due_to: isoOf(to) })
       .then((rows) => {
         const counts = new Map<string, number>()
         for (const x of rows) counts.set(x.next_due_date, (counts.get(x.next_due_date) ?? 0) + 1)

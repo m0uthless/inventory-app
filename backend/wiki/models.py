@@ -27,6 +27,35 @@ class WikiCategory(TimeStampedModel):
         return self.name
 
 
+class WikiSystem(TimeStampedModel):
+    """Sistema a cui si riferisce una pagina (IntelliSpace PACS, RIS, VPN…): card «Sistemi» del banco."""
+    name = models.CharField(max_length=128)
+    description = models.CharField(max_length=255, blank=True, default="")
+    sort_order = models.IntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Sistema"
+        verbose_name_plural = "Sistemi"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="ux_wiki_systems_name_active",
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class WikiPageKind(models.TextChoices):
+    """Modello della pagina (anteprima design-previews/wiki-nuova, Modifica V2)."""
+    ERRORE = "errore", "Errore noto"
+    PROCEDURA = "procedura", "Procedura"
+    CHECKLIST = "checklist", "Checklist"
+    LIBERA = "libera", "Pagina libera"
+
+
 class WikiPage(TimeStampedModel):
     title = models.CharField(max_length=255)
     slug = models.SlugField(max_length=255)
@@ -44,6 +73,15 @@ class WikiPage(TimeStampedModel):
 
     content_markdown = models.TextField()
     is_published = models.BooleanField(default=True)
+
+    # Pagine a modello: i campi del modello stanno in `structure` e il testo
+    # (`content_markdown`) viene generato da lì (wiki.structure), così ricerca,
+    # PDF, revisioni e procedura nelle issue restano come prima.
+    kind = models.CharField(max_length=16, choices=WikiPageKind.choices, default=WikiPageKind.LIBERA)
+    structure = models.JSONField(default=dict, blank=True)
+    system = models.ForeignKey(
+        WikiSystem, on_delete=models.SET_NULL, null=True, blank=True, related_name="pages"
+    )
 
     custom_fields = models.JSONField(null=True, blank=True)
 
@@ -90,6 +128,8 @@ class WikiPageRevision(models.Model):
     summary = models.TextField(null=True, blank=True)
     tags = ArrayField(models.TextField(), null=True, blank=True)
     content_markdown = models.TextField()
+    kind = models.CharField(max_length=16, default="libera")
+    structure = models.JSONField(default=dict, blank=True)
     saved_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True, blank=True,
@@ -297,3 +337,30 @@ class WikiQuery(TimeStampedModel):
     def __str__(self):
         lang = self.language.label if self.language else "?"
         return f"[{lang}] {self.title}"
+
+
+class WikiPageVisit(models.Model):
+    """Ultima apertura di una pagina da parte di un utente («Riprendi da dove eri»)."""
+    page = models.ForeignKey(WikiPage, on_delete=models.CASCADE, related_name="visits")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    section = models.CharField(max_length=160, blank=True, default="")
+    visited_at = models.DateTimeField()
+
+    class Meta:
+        verbose_name = "Apertura pagina"
+        verbose_name_plural = "Aperture pagine"
+        constraints = [models.UniqueConstraint(fields=["page", "user"], name="ux_wiki_visit_page_user")]
+        indexes = [models.Index(fields=["user", "-visited_at"], name="ix_wiki_visit_user_time")]
+
+
+class WikiSearchLog(models.Model):
+    """Ricerche fatte nella Wiki: «Cercate e non trovate» nella Salute della Wiki."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    query = models.CharField(max_length=200)
+    results = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Ricerca Wiki"
+        verbose_name_plural = "Ricerche Wiki"
+        indexes = [models.Index(fields=["-created_at"], name="ix_wiki_search_time")]

@@ -325,7 +325,7 @@ export default function PianoFerie() {
             {areaSwitch}
           </Box>
         }
-        actions={rosterData ? <Button startIcon={<AddIcon />} variant="contained" onClick={() => openNew(canEditAll ? null : me, today, today, 'all')}>Nuova richiesta</Button> : undefined}
+        primary={rosterData ? <Button startIcon={<AddIcon />} variant="contained" onClick={() => openNew(canEditAll ? null : me, today, today, 'all')}>Nuova richiesta</Button> : undefined}
       />
       {kpiStrip}
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden' }}>

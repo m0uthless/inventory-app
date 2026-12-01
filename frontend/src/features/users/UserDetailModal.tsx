@@ -6,16 +6,17 @@ import { apiErrorToMessage } from '@shared/api/error'
 import ConfirmDeleteDialog from '@shared/ui/ConfirmDeleteDialog'
 import { useToast } from '@shared/ui/toast'
 import { isRecord } from '@shared/utils/guards'
-import { BandTag, CampoIcon, RecordModal, RecordSection, bandButtonSx } from '../../ui/campo'
+import { BandChip, BandTag, CampoIcon, RecordModal, RecordSection, bandButtonSx } from '../../ui/campo'
 import { useList } from '../../ui/campo/ListRows'
 import { agoLabel } from '../../utils/agoLabel'
 import { actionMeta, entityIcon, entityLabel, objectTitle, whenLabel, type AuditEvent } from '../audit/auditModel'
-import type { AdminGroupRow, AdminUserRow, ModuleRwd, PermissionModule, ResetPasswordResponse, RwdLevel } from '../../types/adminUsers'
+import type { AdminGroupRow, AdminUserRow, AssetSide, ModuleRwd, PermissionModule, ResetPasswordResponse, RwdLevel } from '../../types/adminUsers'
 import { LEVEL_TO_RWD, rwdToLevel } from '../../types/adminUsers'
 import { archieModules, fullName, levelSource, maxLevel, portalModules, roleTags, type LeaveAreaOption } from './usersModel'
 import { ExtraPermissions, GroupTag, LevelPicker, ResetPasswordResultDialog, UserAvatar } from './usersUi'
 import { PermMatrix } from './PermMatrix'
 import { SHOW_PHILIPS } from './visibleProfiles'
+import { TARGET_LABEL } from '../assets/groupLabels'
 
 type CustomerOption = { id: number; label: string }
 type Profile = AdminUserRow['profile']
@@ -82,6 +83,11 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
   const [first, setFirst] = React.useState('')
   const [last, setLast] = React.useState('')
   const [email, setEmail] = React.useState('')
+  // Tariffa €/km: scritta all'italiana (virgola), inviata col punto.
+  const kmText = (v?: string | null) => (v ? String(Number(v)).replace('.', ',') : '')
+  const [km, setKm] = React.useState('')
+  const kmNorm = km.trim().replace(',', '.')
+  const kmBad = kmNorm !== '' && !/^\d(\.\d{1,3})?$/.test(kmNorm)
   const [groupIds, setGroupIds] = React.useState<number[]>([])
   const [prof, setProf] = React.useState<Profile>(user.profile)
   const [direct, setDirect] = React.useState<Record<string, ModuleRwd>>({})
@@ -99,7 +105,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
   }, [user])
 
   const reset = React.useCallback(() => {
-    setFirst(user.first_name || ''); setLast(user.last_name || ''); setEmail(user.email || '')
+    setFirst(user.first_name || ''); setLast(user.last_name || ''); setEmail(user.email || ''); setKm(kmText(user.km_rate))
     setGroupIds(user.groups.map((g) => g.id)); setProf(user.profile)
     setDirect(user.direct_permissions.modules); setExtra(new Set(user.direct_permissions.extra_permissions))
     setPortalLevel(initialPortal.level); setPortalCustomers(initialPortal.customers); setPortalDefault(initialPortal.def)
@@ -134,10 +140,12 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     if (first !== (user.first_name || '')) c.push('nome')
     if (last !== (user.last_name || '')) c.push('cognome')
     if (email !== (user.email || '')) c.push('email')
+    if (km.trim() !== kmText(user.km_rate)) c.push('km')
     if ([...groupIds].sort().join() !== user.groups.map((g) => g.id).sort().join()) c.push('gruppi')
     for (const k of ['is_philips', 'is_functional_account', 'is_leave_coordinator', 'is_expense_secretary', 'leave_area', 'birth_date', 'gender'] as const) {
       if ((prof[k] ?? null) !== (user.profile[k] ?? null)) c.push(k)
     }
+    if ((prof.default_asset_side ?? '') !== (user.profile.default_asset_side ?? '')) c.push('default_asset_side')
     const apps = new Set([...Object.keys(direct), ...Object.keys(user.direct_permissions.modules)])
     apps.delete('portal')
     apps.forEach((a) => { if (!sameRwd(direct[a], user.direct_permissions.modules[a])) c.push(`perm:${a}`) })
@@ -145,7 +153,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     if (extra.size !== before.size || [...extra].some((x) => !before.has(x))) c.push('speciali')
     if (portalLevel !== initialPortal.level || portalDefault !== initialPortal.def || portalCustomers.map((x) => x.id).join() !== initialPortal.customers.map((x) => x.id).join()) c.push('portal')
     return c
-  }, [first, last, email, groupIds, prof, direct, extra, portalLevel, portalCustomers, portalDefault, user, initialPortal])
+  }, [first, last, email, km, groupIds, prof, direct, extra, portalLevel, portalCustomers, portalDefault, user, initialPortal])
 
   const extraIds = () => {
     const map = new Map<string, number>()
@@ -158,12 +166,14 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     catch (e) { toast.error(apiErrorToMessage(e)); return false } finally { setBusy(false) }
   }
   const saveAll = () => {
+    if (kmBad) { toast.error('Tariffa €/km non valida.'); return }
     if (portalLevel !== 'none' && (!portalCustomers.length || !portalDefault)) { toast.error('Per il Portal scegli almeno un cliente e quello predefinito.'); return }
     void patch({
       first_name: first, last_name: last, email, group_ids: groupIds,
-      profile: { is_philips: prof.is_philips, is_functional_account: prof.is_functional_account, is_leave_coordinator: prof.is_leave_coordinator, is_expense_secretary: prof.is_expense_secretary, leave_area: prof.leave_area, birth_date: prof.birth_date || null, gender: prof.gender || null },
+      profile: { is_philips: prof.is_philips, is_functional_account: prof.is_functional_account, is_leave_coordinator: prof.is_leave_coordinator, is_expense_secretary: prof.is_expense_secretary, leave_area: prof.leave_area, birth_date: prof.birth_date || null, gender: prof.gender || null, default_asset_side: prof.default_asset_side ?? '' },
       module_permissions: direct, extra_permission_ids: extraIds(),
       portal_access: { level: portalLevel, customer_id: portalDefault, customer_ids: portalCustomers.map((c) => c.id) },
+      ...(kmNorm !== '' && km.trim() !== kmText(user.km_rate) ? { km_rate: kmNorm } : {}),
     }, 'Modifiche salvate.')
   }
   const resetPassword = async () => {
@@ -201,7 +211,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
   )
 
   const portalSection = (
-    <RecordSection title="Portal clienti">
+    <RecordSection icon="cloud" title="Portal clienti">
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <Typography sx={{ fontSize: 13, flex: 1 }}>Accesso al Portal</Typography>
         <LevelPicker label="Accesso al Portal" value={maxLevel(portalLevel, groupFloorPortal)} floor={groupFloorPortal} disabled={philips || locked} onChange={setPortalLevel} />
@@ -228,7 +238,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
     <RecordModal open onClose={onClose} ariaLabel={`Utente ${fullName(user)}`}
       avatar={<Box sx={{ borderRadius: '50%', boxShadow: '0 0 0 2px rgb(255 255 255 / .22)', flex: 'none' }}><UserAvatar u={user} size={52} /></Box>}
       title={fullName(user)}
-      status={user.is_active ? undefined : <Box component="span" sx={{ fontSize: 11.5, fontWeight: 600, px: 1, py: '2px', borderRadius: '5px', bgcolor: 'rgb(255 255 255 / .16)' }}>Disattivato</Box>}
+      status={user.is_active ? undefined : <BandChip>Disattivato</BandChip>}
       subtitle={<><Box component="span" sx={{ fontFamily: '"Geist Mono", ui-monospace, monospace', fontSize: 12 }}>@{user.username}</Box>{user.email ? ` · ${user.email}` : ''} · {user.last_login ? `ultimo accesso ${agoLabel(user.last_login)}` : 'mai entrato'}</>}
       tags={roleTags(user).length ? roleTags(user).map((t) => <BandTag key={t.label}>{t.label}</BandTag>) : undefined}
       position={position} onPrev={onPrev} onNext={onNext}
@@ -242,7 +252,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
           {!user.is_active ? notice('Utente disattivato', 'Non può accedere. I suoi dati e la sua storia restano.') : null}
           {philips ? <Typography sx={{ fontSize: 12.5, p: '8px 10px', borderRadius: '8px', bgcolor: 'info.light', color: 'info.main' }}>Profilo Philips: limitato a ServiceNow, senza gruppi né permessi Archie o Portal.</Typography> : null}
           {portalFirst ? portalSection : null}
-          <RecordSection title="Gruppi" hint="I permessi arrivano dai gruppi; sotto puoi aggiungerne a mano.">
+          <RecordSection icon="users" title="Gruppi" hint="I permessi arrivano dai gruppi; sotto puoi aggiungerne a mano.">
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
               {groupIds.map((id) => <GroupTag key={id} name={groups.find((g) => g.id === id)?.name ?? `#${id}`} onRemove={philips || locked ? undefined : () => setGroupIds((x) => x.filter((y) => y !== id))} />)}
               {!philips && !locked ? (
@@ -253,11 +263,11 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
             </Box>
             {changes.includes('gruppi') ? <Typography sx={{ ...help, mt: 0.75 }}>I livelli qui sotto si aggiornano dopo il salvataggio.</Typography> : null}
           </RecordSection>
-          <RecordSection title="Permessi in Archie" end={hasDirect && !user.is_superuser ? <Button size="small" variant="text" disabled={off} onClick={() => void resetToGroup()}>Riporta a quelli dei gruppi</Button> : undefined}>
+          <RecordSection icon="key" title="Permessi in Archie" end={hasDirect && !user.is_superuser ? <Button size="small" variant="text" disabled={off} onClick={() => void resetToGroup()}>Riporta a quelli dei gruppi</Button> : undefined}>
             {user.is_superuser ? <Typography sx={help}>Superuser: ha accesso completo a tutto.</Typography> : <PermMatrix modules={archieModules(modules)} get={get} onChange={setLevel} disabled={philips || locked} />}
           </RecordSection>
           {!user.is_superuser ? (
-            <RecordSection title="Permessi speciali" hint="Accessi a dati riservati, oltre al livello del modulo.">
+            <RecordSection icon="lock" tone="safe" title="Permessi speciali" hint="Accessi a dati riservati, oltre al livello del modulo.">
               <ExtraPermissions modules={archieModules(modules)} fromGroup={new Set(user.group_permissions.extra_permissions)} value={extra} disabled={philips || locked}
                 onToggle={(c, on) => setExtra((s) => { const n = new Set(s); if (on) n.add(c); else n.delete(c); return n })} />
             </RecordSection>
@@ -267,7 +277,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
 
         {/* ── Colonna della persona ── */}
         <Box component="aside" aria-label="Persona" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Anagrafica">
+          <RecordSection icon="info" title="Anagrafica">
             <Box sx={{ display: 'grid', gap: 1.75 }}>
               <Box>
                 <Typography sx={label}>Nome e cognome</Typography>
@@ -281,6 +291,12 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
                 <TextField fullWidth type="email" value={email} disabled={locked} onChange={(e) => setEmail(e.target.value)} sx={fieldSx} slotProps={{ htmlInput: { 'aria-label': 'Email' }, input: { endAdornment: (
                   <Tooltip title={copied ? 'Copiata' : 'Copia'}><IconButton size="small" aria-label="Copia l'email" onClick={copyEmail} disabled={!email} sx={{ mr: -0.75, color: copied ? 'success.main' : undefined }}><CampoIcon name={copied ? 'check' : 'copy'} size={14} /></IconButton></Tooltip>
                 ) } }} />
+              </Box>
+              <Box>
+                <Typography sx={label}>Tariffa €/km</Typography>
+                <TextField fullWidth value={km} disabled={locked} onChange={(e) => setKm(e.target.value)} sx={fieldSx} error={kmBad} placeholder="es. 0,35"
+                  slotProps={{ htmlInput: { 'aria-label': 'Tariffa €/km', inputMode: 'decimal' } }} />
+                <Typography sx={{ fontSize: 11.5, mt: 0.6, color: kmBad ? 'error.main' : 'text.secondary' }}>{kmBad ? 'Un numero da 0 a 9,999 con al massimo 3 decimali.' : 'Per il rimborso chilometrico dei rimborsi spese.'}</Typography>
               </Box>
               <Box>
                 <Typography sx={label}>Data di nascita</Typography>
@@ -321,17 +337,27 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
                   {leaveAreas.map((a) => <MenuItem key={a.id} value={a.id}>{a.label}</MenuItem>)}
                 </TextField>
               </Box>
+              <Box>
+                <Typography sx={label}>Lato predefinito</Typography>
+                <TextField select fullWidth value={prof.default_asset_side ?? ''} disabled={locked} onChange={(e) => setFlag('default_asset_side', e.target.value as AssetSide)}
+                  slotProps={{ select: { displayEmpty: true, SelectDisplayProps: { 'aria-label': 'Lato predefinito' } as React.HTMLAttributes<HTMLDivElement> } }}>
+                  <MenuItem value="">Come il gruppo</MenuItem>
+                  <MenuItem value="inventory">{TARGET_LABEL.inventory}</MenuItem>
+                  <MenuItem value="device">{TARGET_LABEL.device}</MenuItem>
+                </TextField>
+                <Typography sx={help}>Con quale lato si aprono Site Repository e Manutenzione</Typography>
+              </Box>
             </Box>
           </RecordSection>
 
-          <RecordSection title="Ruoli">
+          <RecordSection icon="shield" title="Ruoli">
             {SHOW_PHILIPS ? <Toggle label="Philips" help="Tecnico Philips: vede solo ServiceNow" checked={prof.is_philips} disabled={locked} onChange={onPhilips} /> : null}
             <Toggle label="Coordinatore ferie" help="Approva le richieste della sua area" checked={prof.is_leave_coordinator} disabled={philips || locked} onChange={(v) => setFlag('is_leave_coordinator', v)} />
             <Toggle label="Segreteria spese" help="Vede e approva tutti i rimborsi" checked={prof.is_expense_secretary} disabled={philips || locked} onChange={(v) => setFlag('is_expense_secretary', v)} />
             <Toggle label="Account funzionale" help="Usato da integrazioni o come assegnatario automatico, non da una persona" checked={prof.is_functional_account} disabled={locked} onChange={(v) => setFlag('is_functional_account', v)} />
           </RecordSection>
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             {!activity ? <Typography sx={help}>Caricamento…</Typography> : !activity.length ? <Typography sx={help}>Nessuna attività registrata.</Typography> : (
               <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', display: 'grid', gap: 1.25 }}>
                 {activity.map((e) => (
@@ -348,7 +374,7 @@ export default function UserDetailModal({ user, groups, modules, leaveAreas, all
           </RecordSection>
 
           {user.id !== currentUserId ? (
-            <RecordSection title="Account">
+            <RecordSection icon="user" title="Account">
               <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{user.is_active ? 'Disattivandolo non potrà più entrare; i suoi dati e la sua storia restano.' : "Non può accedere. Riattivalo per ridargli l'accesso."}</Typography>
               <Box sx={{ display: 'flex', gap: 1, mt: 1.5, flexWrap: 'wrap' }}>
                 {user.is_active

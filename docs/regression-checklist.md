@@ -21,6 +21,8 @@ make smoke-quick
 make smoke
 ```
 
+Both run `pytest` with `docker compose exec backend`, i.e. against the code baked into the **last built image**: rebuild the dev stack first (`docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build backend`) or the suite tests stale code.
+
 ## Backend automated checks covered by the smoke suite
 
 The full suite runs these targeted tests:
@@ -50,15 +52,15 @@ pytest maintenance/tests/test_custom_fields_validation.py -q
 
 ## Frontend automated checks
 
-Unit tests + build locally:
+Unit tests + build locally (same chain for `frontend-portal/`; baselines in `CLAUDE.md`):
 
 ```bash
 cd frontend
 npm ci
-npm run lint
-npx tsc --noEmit
-npm run test:run
+npx tsc -b --force
 npm run build
+npm run lint
+npx vitest run
 ```
 
 Equivalent Make target:
@@ -78,7 +80,9 @@ make test-frontend
 
 ### Search
 - Search for a customer, site, contact, inventory, maintenance plan and wiki page.
-- Verify each result opens the expected module or drawer.
+- Verify each result opens the expected module or record window.
+- Verify the Ctrl K search window: grouped results, app pages, «Nuovo…» actions, recent searches.
+- Verify issues are found by number (#41) and title only when visible for the user's area.
 - Verify empty search does not show stale results.
 - Verify Drive results only appear for users allowed by group ACL.
 - Verify Drive ACL is inherited: a subfolder with no ACL of its own, nested
@@ -89,20 +93,22 @@ make test-frontend
 - Open a page containing formatted content.
 - Verify render looks correct in view mode.
 - Edit a page, save it, open revisions and restore a previous revision.
-- Verify restored content is shown in both drawer/page view.
+- Verify restored content is shown in both the record window and the page view.
 - Open an attachment preview/download as an authenticated user.
 
 ### Trash / Restore
 - Soft-delete one customer and one inventory.
-- Restore them from Trash and verify list + detail drawer state.
+- Restore them from Trash and verify list + record window state.
 - Try restore on a child item while its parent is still deleted and verify the blocked message.
 - Retry bulk restore with mixed valid/invalid ids and verify the response distinguishes restored vs blocked entries.
 - Verify both canonical and legacy restore endpoints behave identically where legacy support is still documented.
 
 ### Inventory secrets
-- Open inventory detail with a user that has `inventory.view_secrets` and verify passwords are visible only there.
-- Repeat with a user without `inventory.view_secrets` and verify secrets are hidden.
+- Open an inventory with a user that has `inventory.view_secrets`: the detail payload carries only `secrets_set`; «Mostra»/«Copia» call `GET /api/inventories/<id>/secrets/` and an Audit event «Password letta» appears (field names, never values).
+- Repeat with a user without `inventory.view_secrets` and verify «Mostra» is not offered and `/secrets/` answers `403`.
 - Attempt to update a password field without `inventory.view_secrets` and verify the API rejects it.
+- Edit an inventory leaving a password empty and verify it stays unchanged; use «Togli la password» and verify it is cleared.
+- Same checks for the customer VPN password (`/api/customers/<id>/vpn/?reveal=1`, `crm.view_vpn_secrets`).
 
 ### CRM integrity
 - Create or update a contact with a site from another customer and verify the API rejects it.
@@ -115,5 +121,5 @@ make test-frontend
 
 ### Audit
 - Trigger an action that writes audit metadata (login failure, update, bulk action).
-- Open the audit detail drawer and verify metadata is shown.
+- Open the audit event window and verify metadata is shown.
 - Verify sensitive query params and tokens are masked.

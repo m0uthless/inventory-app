@@ -1,6 +1,7 @@
 // Tipi e helper condivisi per il Piano Ferie (pagina PianoFerie.tsx).
 // Il modello backend è `attendance.Absence`: una riga = utente × giorno ×
 // fascia (MAT/POM). Una giornata intera = due righe.
+import { nameInitials } from '@shared/utils/initials'
 
 export type DayPart = 'mattina' | 'pomeriggio'
 
@@ -158,10 +159,7 @@ export function cellKey(userId: number, iso: string, part: DayPart): string {
 
 /** Iniziali (1-2 lettere) da un nome completo, per gli avatar del roster. */
 export function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+  return nameInitials(name, { pick: 'first-last', singleTwo: true })
 }
 
 // ─── Festività ───────────────────────────────────────────────────────────────

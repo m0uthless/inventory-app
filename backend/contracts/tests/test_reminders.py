@@ -16,7 +16,6 @@ from django.utils import timezone
 from contracts import reminders
 from contracts.models import Contract, ContractReminder, ContractStatus, Seller
 from core.app_settings import set_settings
-from core.models import CustomerStatus
 from core.testing import make_archie_user
 from crm.models import Customer
 from notifications.models import Notification, NotificationType
@@ -27,8 +26,7 @@ D = date
 
 
 def _customer(name="AUSL Imola"):
-    st = CustomerStatus.objects.get_or_create(key="rem_cs", defaults={"label": "Attivo"})[0]
-    return Customer.objects.create(name=name, display_name=name, status=st)
+    return Customer.objects.create(name=name, display_name=name)
 
 
 def _seller(user=None, email="", name="Luca Ferraresi", **kw):
@@ -243,3 +241,17 @@ def test_command_skips_when_module_off():
     invalidate_cache()
     _run_at(8)
     assert len(mail.outbox) == 0
+
+
+def test_reminder_email_without_company():
+    _contract(company="")
+    reminders.send_due(D(2026, 12, 31))
+    html = mail.outbox[0].alternatives[0][0]
+    assert " · </span>" not in html
+
+
+def test_reminder_email_with_company():
+    _contract(company="Philips")
+    reminders.send_due(D(2026, 12, 31))
+    html = mail.outbox[0].alternatives[0][0]
+    assert "· Philips" in html

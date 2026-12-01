@@ -10,8 +10,8 @@ import { CampoIcon } from '../../ui/campo'
 import { FileIcon } from '../drive/DriveIcons'
 import { ChoiceChips, FieldLabel } from '../contracts/ContractFormParts'
 import { dShort } from '../contracts/contractModel'
-import type { TodoRow } from '../../pages/maintenanceTypes'
-import { dueStateOf, isoOf, nextDueAfter, rowKey, scheduleText, todayIso, type Result } from './mtModel'
+import type { MtTarget, TodoRow } from '../../pages/maintenanceTypes'
+import { dueStateOf, isoOf, nextDueAfter, rowKey, rowName, rowTarget, scheduleText, todayIso, type Result } from './mtModel'
 import { fetchAll } from '../../api/fetchAll'
 
 type Tech = { id: number; full_name: string }
@@ -23,6 +23,8 @@ type Props = {
   customers: { id: number; name: string }[]
   /** `issues.add_issue`: propone di aprire una issue per i KO. */
   canAddIssue: boolean
+  /** Lato scelto nella pagina: in modalità libera si propongono le sue scadenze. */
+  target?: MtTarget
   onClose: () => void
   onSaved: () => void
 }
@@ -37,7 +39,7 @@ const TECH_KEY = 'archie-rapportino-tech'
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return isoOf(d) }
 
 /** Registra rapportino: un esito, data, tecnico, note e PDF per tutte le manutenzioni scelte. */
-export default function RapportinoDialog({ open, rows, techs, customers, canAddIssue, onClose, onSaved }: Props) {
+export default function RapportinoDialog({ open, rows, techs, customers, canAddIssue, target = 'inventory', onClose, onSaved }: Props) {
   const toast = useToast()
   const theme = useTheme()
   const narrow = useMediaQuery(theme.breakpoints.down('sm'))
@@ -69,11 +71,14 @@ export default function RapportinoDialog({ open, rows, techs, customers, canAddI
 
   React.useEffect(() => {
     if (!freeCustomer) { setFreeRows([]); return }
-    fetchAll<TodoRow>('/maintenance-plans/todo/', { customer: freeCustomer })
+    fetchAll<TodoRow>('/maintenance-plans/todo/', { customer: freeCustomer, target })
       .then(setFreeRows).catch((e) => toast.error(apiErrorToMessage(e)))
-  }, [freeCustomer, toast])
+  }, [freeCustomer, toast, target])
 
   const needNote = res === 'ko' || res === 'partial'
+  // I device non hanno issue (Fede, 22/11): la proposta vale solo per gli inventari.
+  const issueRows = targets.filter((r) => r.target !== 'device')
+  const offerIssue = res === 'ko' && canAddIssue && issueRows.length > 0
   const np = res === 'not_planned'
   const overdue = targets.filter((r) => dueStateOf(r.next_due_date) === 'overdue').length
   const plans = [...new Map(targets.map((r) => [r.plan_id, r])).values()]
@@ -85,7 +90,8 @@ export default function RapportinoDialog({ open, rows, techs, customers, canAddI
     try { if (tech !== '') localStorage.setItem(TECH_KEY, String(tech)) } catch { /* niente */ }
     const results = await Promise.allSettled(targets.map((r) => {
       const fd = new FormData()
-      fd.append('plan', String(r.plan_id)); fd.append('inventory', String(r.inventory_id))
+      fd.append('plan', String(r.plan_id))
+      Object.entries(rowTarget(r)).forEach(([k, v]) => fd.append(k, String(v)))
       fd.append('performed_at', np ? todayIso() : date); fd.append('result', res)
       if (!np && tech !== '') fd.append('tech', String(tech))
       if (notes.trim()) fd.append('notes', notes.trim())
@@ -95,8 +101,8 @@ export default function RapportinoDialog({ open, rows, techs, customers, canAddI
     const failed = results.filter((x) => x.status === 'rejected')
     const ok = results.length - failed.length
     let issues = 0
-    if (res === 'ko' && issue && canAddIssue) {
-      const done = targets.filter((_, i) => results[i].status === 'fulfilled')
+    if (offerIssue && issue) {
+      const done = targets.filter((r, i) => results[i].status === 'fulfilled' && r.target !== 'device')
       const out = await Promise.allSettled(done.map((r) => api.post('/issues/', {
         title: `KO manutenzione: ${r.plan_title} — ${r.inventory_name}`,
         description: notes.trim(), customer: r.customer_id, site: r.site_id ?? null, inventory: r.inventory_id,
@@ -155,7 +161,7 @@ export default function RapportinoDialog({ open, rows, techs, customers, canAddI
                         height: 30, px: 1.25, gap: 0.75, borderRadius: '6px', fontSize: 12.5, fontWeight: 550, border: '1px solid',
                         borderColor: on ? 'archie.fieldLine' : 'divider', bgcolor: on ? 'archie.field' : 'background.paper', color: on ? 'primary.main' : 'text.secondary',
                         '&.Mui-focusVisible': { boxShadow: (t) => t.palette.archie.focusRing },
-                      }}>{on ? <CheckIcon sx={{ fontSize: 14 }} /> : null}{r.inventory_name}<Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>· {r.plan_title}</Box></ButtonBase>
+                      }}>{on ? <CheckIcon sx={{ fontSize: 14 }} /> : null}{rowName(r)}<Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>· {r.plan_title}</Box></ButtonBase>
                     ) })}
                   </Box>
                 ) : <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Nessuna manutenzione da fare per questo cliente.</Typography>}
@@ -166,13 +172,13 @@ export default function RapportinoDialog({ open, rows, techs, customers, canAddI
         ) : (
           <Box sx={{ p: '8px 10px', borderRadius: '8px', bgcolor: 'archie.surface2', border: '1px solid', borderColor: 'divider', display: 'grid', gap: 0.5, fontSize: 12 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Typography component="b" sx={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>{targets.length === 1 ? targets[0].inventory_name : `${targets.length} manutenzioni`}</Typography>
+              <Typography component="b" sx={{ fontSize: 13, fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>{targets.length === 1 ? rowName(targets[0]) : `${targets.length} manutenzioni`}</Typography>
               {overdue ? <Box component="span" sx={{ fontSize: 12, fontWeight: 600, px: 1, borderRadius: '5px', lineHeight: '22px', bgcolor: 'error.light', color: 'error.main' }}>{overdue} scadut{overdue === 1 ? 'a' : 'e'}</Box> : null}
             </Box>
             <Box sx={{ color: 'text.secondary' }}>{[...new Set(targets.map((r) => r.customer_name))].join(', ')} · {plans.map((p) => p.plan_title).join(', ')}</Box>
             {targets.length > 1 ? (
               <Box component="ul" sx={{ m: '2px 0 0', p: 0, listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                {targets.map((r) => <Box component="li" key={rowKey(r)} sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '5px', px: 0.75, lineHeight: '20px', fontSize: 11.5 }}>{r.inventory_name}</Box>)}
+                {targets.map((r) => <Box component="li" key={rowKey(r)} sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '5px', px: 0.75, lineHeight: '20px', fontSize: 11.5 }}>{rowName(r)}</Box>)}
               </Box>
             ) : null}
           </Box>
@@ -232,7 +238,7 @@ export default function RapportinoDialog({ open, rows, techs, customers, canAddI
           {errors.notes ? <Typography sx={{ mt: 0.5, fontSize: 11.5, color: 'error.main' }}>Per KO e parziale scrivi cosa resta da fare.</Typography> : null}
         </Box>
 
-        {res === 'ko' && canAddIssue ? (
+        {offerIssue ? (
           <Box component="label" sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer', width: 'fit-content' }}>
             <Switch size="small" checked={issue} onChange={(e) => setIssue(e.target.checked)} />
             <Box>

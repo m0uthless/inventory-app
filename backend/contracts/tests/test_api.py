@@ -17,7 +17,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from contracts.models import Contract, ContractStatus, Seller
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.models import Device, DeviceStatus, DeviceType
 
@@ -56,18 +56,17 @@ def _client(user) -> APIClient:
 
 
 def _customer(suffix="a"):
-    status = CustomerStatus.objects.get_or_create(key="contracts_api_cs", defaults={"label": "Active"})[0]
-    return Customer.objects.create(name=f"ContrattiAPI_{suffix}", status=status)
+    return Customer.objects.create(name=f"ContrattiAPI_{suffix}")
 
 
-def _device(customer, suffix="a"):
+def _device(customer, suffix="a", vendor="Biotron"):
     site_status = SiteStatus.objects.get_or_create(key="contracts_api_ss", defaults={"label": "Active"})[0]
     device_status = DeviceStatus.objects.get_or_create(name="Attivo_contracts_api")[0]
     device_type = DeviceType.objects.get_or_create(name="Modalita_contracts_api")[0]
     site = Site.objects.create(customer=customer, name=f"HQ_{suffix}", status=site_status)
     return Device.objects.create(
         customer=customer, site=site, type=device_type, status=device_status,
-        model="CT 64", serial_number=f"SN-{suffix}-{uuid.uuid4().hex[:6]}",
+        model="CT 64", serial_number=f"SN-{suffix}-{uuid.uuid4().hex[:6]}", vendor=vendor,
     )
 
 
@@ -90,6 +89,7 @@ def _payload(customer, **kw):
         "start_date": "2026-01-01",
         "end_date": "2026-12-31",
         "status": "attivo",
+        "company": "Biotron",
     }
     data.update(kw)
     return data
@@ -130,28 +130,79 @@ def test_create_contract_without_devices():
     assert resp.data["devices"] == []
 
 
-def test_company_defaults_to_customer_status():
-    customer = _customer()
+def test_create_requires_company():
     client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    payload = _payload(_customer())
+    payload.pop("company")
+    resp = client.post("/api/contracts/", payload, format="json")
+    assert resp.status_code == 400
+    assert resp.data["company"] == ["Scegli la società."]
 
-    resp = client.post("/api/contracts/", _payload(customer), format="json")
-    assert resp.status_code == 201, resp.data
-    assert resp.data["company"] == customer.status_id
-    assert resp.data["company_label"] == customer.status.label
 
-
-def test_company_explicit_choice_and_filter():
-    customer = _customer()
-    other = CustomerStatus.objects.get_or_create(key="contracts_api_other_co", defaults={"label": "Altra società"})[0]
+def test_create_rejects_company_not_in_list():
     client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.post("/api/contracts/", _payload(_customer(), company="Acme"), format="json")
+    assert resp.status_code == 400
+    assert resp.data["company"] == ["Scegli una società dall'elenco Vendor."]
 
-    resp = client.post("/api/contracts/", _payload(customer, company=other.id), format="json")
+
+def test_create_with_listed_company():
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.post("/api/contracts/", _payload(_customer(), company="Philips"), format="json")
     assert resp.status_code == 201, resp.data
-    assert resp.data["company"] == other.id
-    client.post("/api/contracts/", _payload(customer, code="C-DEF-CO"), format="json")
+    assert resp.data["company"] == "Philips"
+    assert "company_label" not in resp.data
 
-    resp = client.get(f"/api/contracts/?company={other.id}")
-    assert [r["company"] for r in resp.data["results"]] == [other.id]
+
+def test_update_keeps_removed_company():
+    from core.app_settings import set_settings
+
+    contract = _contract(_customer(), company="Medical Imaging")
+    set_settings({"general.vendors": "Biotron\nPhilips"})
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    url = f"/api/contracts/{contract.id}/"
+
+    resp = client.patch(url, {"title": "Nuovo"}, format="json")
+    assert resp.status_code == 200, resp.data
+    assert resp.data["company"] == "Medical Imaging"
+    assert client.patch(url, {"company": "Medical Imaging"}, format="json").status_code == 200
+    resp = client.patch(url, {"company": "Acme"}, format="json")
+    assert resp.status_code == 400
+    assert resp.data["company"] == ["Scegli una società dall'elenco Vendor."]
+
+
+def test_filter_by_company_name():
+    customer = _customer()
+    philips = _contract(customer, company="Philips")
+    _contract(customer, company="Biotron")
+    client = _client(_internal_user(["view_contract"]))
+
+    resp = client.get("/api/contracts/?company=Philips")
+    assert [r["id"] for r in resp.data["results"]] == [philips.id]
+    resp = client.get("/api/contracts/?company=3")
+    assert resp.status_code == 200
+    assert resp.data["results"] == []
+
+
+def test_stats_filter_by_company_name():
+    customer = _customer()
+    _contract(customer, company="Philips")
+    _contract(customer, company="Biotron")
+    _contract(customer, company="Biotron")
+    client = _client(_internal_user(["view_contract"]))
+    resp = client.get("/api/contracts/stats/?company=Biotron")
+    assert resp.status_code == 200, resp.data
+    assert sum(resp.data["by_status"].values()) == 2
+
+
+def test_ordering_by_company():
+    customer = _customer()
+    _contract(customer, company="Philips")
+    _contract(customer, company="Biotron")
+    _contract(customer, company="Medical Imaging")
+    client = _client(_internal_user(["view_contract"]))
+    resp = client.get("/api/contracts/?ordering=company")
+    assert [r["company"] for r in resp.data["results"]] == ["Biotron", "Medical Imaging", "Philips"]
 
 
 def test_create_contract_with_devices():
@@ -532,3 +583,36 @@ def test_legacy_portal_user_link_does_not_block_other_edits():
     # Cambiare utente ricontrolla la regola.
     other = User.objects.create_user(username=f"altro_portal_{uuid.uuid4().hex[:6]}", password="pw")
     assert client.patch(f"/api/sellers/{s.id}/", {"user": other.id}, format="json").status_code == 400
+
+
+# ─── Device seguiti (spec Device in Archie, 2026-11-21) ─────────────────────
+
+def test_contract_rejects_new_unfollowed_device():
+    customer = _customer("unf")
+    dev = _device(customer, "unf", vendor="")
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.post("/api/contracts/", _payload(customer, devices=[dev.id]), format="json")
+    assert resp.status_code == 400
+    assert resp.data["devices"] == [f"Dispositivi non seguiti in Archie: [{dev.id}]."]
+
+
+def test_contract_filter_by_device():
+    customer = _customer("flt")
+    d1, d2 = _device(customer, "f1"), _device(customer, "f2")
+    c1 = _contract(customer)
+    c1.devices.set([d1])
+    _contract(customer).devices.set([d2])
+    resp = _client(_internal_user(["view_contract"])).get(f"/api/contracts/?device={d1.id}")
+    assert [r["id"] for r in resp.data["results"]] == [c1.id]
+
+
+def test_contract_keeps_device_that_lost_vendor():
+    customer = _customer("lost")
+    dev = _device(customer, "lost")
+    contract = _contract(customer)
+    contract.devices.set([dev])
+    Device.objects.filter(pk=dev.pk).update(vendor="")
+    client = _client(_internal_user(ALL_CONTRACT_PERMS))
+    resp = client.patch(f"/api/contracts/{contract.id}/", {"title": "Nuovo", "devices": [dev.id]}, format="json")
+    assert resp.status_code == 200, resp.data
+    assert [d["id"] for d in client.get(f"/api/contracts/{contract.id}/").data["devices_detail"]] == [dev.id]

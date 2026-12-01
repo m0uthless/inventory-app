@@ -61,9 +61,8 @@ export type ContractListItem = {
   contract_type_label: string
   seller: number | null
   seller_name: string | null
-  /** Società (stesse voci del campo "Stato" dei clienti). */
-  company: number | null
-  company_label: string | null
+  /** Società: nome scelto dall'elenco «Vendor» delle Impostazioni ('' = nessuna). */
+  company: string
   start_date: string
   end_date: string
   /** Avviso di rinnovo: giorni prima della fine. */
@@ -104,9 +103,5 @@ export type CustomerOption = {
   code?: string
   name?: string
   display_name?: string | null
-  /** id della CustomerStatus del cliente: propone la Società del contratto. */
-  status?: number | null
 }
 
-/** Voce di `/customer-statuses/`, usata come scelta per la Società. */
-export type CompanyOption = { id: number; key: string; label: string; is_active?: boolean }

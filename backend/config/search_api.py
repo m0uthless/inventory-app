@@ -109,7 +109,7 @@ class SearchAPIView(APIView):
 
         if user.has_perm("crm.view_customer"):
             for c in (
-                Customer.objects.select_related("status")
+                Customer.objects
                 .filter(deleted_at__isnull=True)
                 .filter(
                     Q(code__icontains=q)

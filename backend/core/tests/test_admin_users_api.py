@@ -186,13 +186,12 @@ def test_reset_password_sends_branded_email_with_new_password(settings):
 
 def test_has_portal_access_flag():
     from portal.models import PortalUserProfile
-    from crm.models import Customer, CustomerStatus
+    from crm.models import Customer
 
     admin = _make_user(with_manage_users=True)
     c = _client(admin)
 
-    status, _ = CustomerStatus.objects.get_or_create(key="au_active", defaults={"label": "Active"})
-    customer = Customer.objects.create(name=f"cust_{uuid.uuid4().hex[:6]}", status=status)
+    customer = Customer.objects.create(name=f"cust_{uuid.uuid4().hex[:6]}")
 
     with_access = _make_user()
     without_access = _make_user()
@@ -209,10 +208,9 @@ def test_has_portal_access_flag():
 # ── Accesso Portal (dropdown + cliente) ────────────────────────────────────
 
 def _make_customer():
-    from crm.models import Customer, CustomerStatus
+    from crm.models import Customer
 
-    status, _ = CustomerStatus.objects.get_or_create(key="au_active", defaults={"label": "Active"})
-    return Customer.objects.create(name=f"cust_{uuid.uuid4().hex[:6]}", status=status)
+    return Customer.objects.create(name=f"cust_{uuid.uuid4().hex[:6]}")
 
 
 def test_portal_access_read_creates_profile_and_grants_module_permission():

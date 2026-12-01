@@ -1,3 +1,4 @@
+import { giorni, usePublicSettings } from '../features/settings/publicSettings'
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -11,14 +12,18 @@ import {
   Stack,
   Tooltip,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material'
 import NotificationsOutlinedIcon from '@mui/icons-material/NotificationsOutlined'
 import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined'
 import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded'
 import DoneAllIcon from '@mui/icons-material/DoneAll'
 import StorageRoundedIcon from '@mui/icons-material/StorageRounded'
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined'
 import { api } from '@shared/api/client'
 import { hasPending, settlePending } from '../features/text2sql/pending'
+import PhoneLinkDialog from '../features/maintenance/PhoneLinkDialog'
 
 // ─── Notifiche persistite (0.9.5) ───────────────────────────────────────────
 // La campanella legge da `/notifications/`, popolata periodicamente dal job
@@ -27,7 +32,7 @@ import { hasPending, settlePending } from '../features/text2sql/pending'
 // della versione precedente (calcolo live a ogni apertura), qui c'è uno stato
 // letto/non letto persistito lato server.
 
-type NotificationType = 'maintenance_due' | 'area_task_due' | 'text2sql_ready'
+type NotificationType = 'maintenance_due' | 'area_task_due' | 'text2sql_ready' | 'po_report_request' | 'po_report_signed'
 
 type NotifItem = {
   id: number
@@ -58,7 +63,12 @@ function daysLeft(dateStr: string, today: Date): number {
 }
 
 export default function NotificationsBell({ enabled }: Props) {
+  const notifyDays = usePublicSettings().maintenance_notify_window_days
   const nav = useNavigate()
+  const theme = useTheme()
+  const phone = useMediaQuery(theme.breakpoints.down('md'))
+  // Le pagine /m/… (rapportino da firmare) sono per il telefono: dal PC si propone il QR.
+  const [phonePath, setPhonePath] = React.useState<string | null>(null)
   const [items, setItems] = React.useState<NotifItem[]>([])
   const [unreadCount, setUnreadCount] = React.useState(0)
   const [anchor, setAnchor] = React.useState<null | HTMLElement>(null)
@@ -126,6 +136,7 @@ export default function NotificationsBell({ enabled }: Props) {
   const goTo = (item: NotifItem, e: React.MouseEvent) => {
     markRead(item, e)
     close()
+    if (!phone && item.link?.startsWith('/m/')) { setPhonePath(item.link); return }
     nav(item.link || '/')
   }
 
@@ -176,7 +187,7 @@ export default function NotificationsBell({ enabled }: Props) {
               Notifiche
             </Typography>
             <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-              Manutenzione (30 giorni) e task di area (domani/scaduti)
+              Manutenzione ({giorni(notifyDays)}) e task di area (domani/scaduti)
             </Typography>
           </Box>
           {unreadCount > 0 && (
@@ -208,6 +219,10 @@ export default function NotificationsBell({ enabled }: Props) {
                     {item.notification_type === 'text2sql_ready' ? (
                       <StorageRoundedIcon
                         sx={{ fontSize: 16, color: item.title.includes('non riuscita') ? 'error.main' : 'success.main', mr: 1.25, flexShrink: 0, mt: 0.25 }}
+                      />
+                    ) : item.notification_type === 'po_report_request' || item.notification_type === 'po_report_signed' ? (
+                      <DescriptionOutlinedIcon
+                        sx={{ fontSize: 16, color: item.notification_type === 'po_report_signed' ? 'success.main' : 'warning.main', mr: 1.25, flexShrink: 0, mt: 0.25 }}
                       />
                     ) : item.notification_type === 'maintenance_due' ? (
                       <BuildOutlinedIcon
@@ -246,7 +261,7 @@ export default function NotificationsBell({ enabled }: Props) {
                         {item.subtitle}
                       </Typography>
                     </Box>
-                    {item.notification_type === 'text2sql_ready' ? null : (
+                    {item.notification_type === 'text2sql_ready' || item.notification_type.startsWith('po_report_') ? null : (
                     <Chip
                       size="small"
                       label={
@@ -272,6 +287,7 @@ export default function NotificationsBell({ enabled }: Props) {
           </ListItemButton>
         </Box>
       </Popover>
+      {phonePath ? <PhoneLinkDialog open path={phonePath} onClose={() => setPhonePath(null)} /> : null}
     </>
   )
 }

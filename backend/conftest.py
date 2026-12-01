@@ -56,21 +56,6 @@ def superuser(db):
 
 
 @pytest.fixture
-def customer_status(db):
-    from core.models import CustomerStatus
-
-    obj, _ = CustomerStatus.objects.get_or_create(
-        key="active",
-        defaults={
-            "label": "Active",
-            "is_active": True,
-            "sort_order": 1,
-        },
-    )
-    return obj
-
-
-@pytest.fixture
 def site_status(db):
     from core.models import SiteStatus
 

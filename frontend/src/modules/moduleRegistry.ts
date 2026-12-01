@@ -45,7 +45,7 @@ export const MODULES: ModuleDef[] = [
   {
     key: 'maintenance', label: 'Manutenzione', group: 'Operatività', icon: 'wrench',
     description: 'Piani, scadenze e rapportini.',
-    routes: ['/maintenance'],
+    routes: ['/maintenance', '/m/rapportino'],
     goes: ['Pagine Manutenzione, Piani e Rapportini', 'Widget delle scadenze e contatore in Dashboard', 'Notifiche ed email di scadenza', 'Piani nella ricerca'],
     stays: [],
   },
@@ -139,6 +139,8 @@ const startsWith = (pathname: string, prefix: string) => pathname === prefix || 
 
 /** Modulo a cui appartiene una rotta del frontend, se è uno di quelli spegnibili. */
 export function moduleForPath(pathname: string): ModuleKey | null {
+  // L'ingresso dal PO è del modulo Purchase Order, anche se vive sotto `/m/rapportino` (Manutenzione).
+  if (startsWith(pathname, '/m/rapportino/po')) return 'purchase_orders'
   return MODULES.find((m) => m.routes.some((r) => startsWith(pathname, r)))?.key ?? null
 }
 

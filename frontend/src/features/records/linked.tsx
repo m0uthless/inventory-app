@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Box, Button, ButtonBase, IconButton, Tooltip, Typography } from '@mui/material'
 import { buildQuery } from '@shared/utils/nav'
+import { InventoryStatusBadge, invTypeIcon } from '../inventory/inventoryUi'
 import { CampoIcon, RecordEmpty, RecordLoader, RecordRow, RecordRows, RecordSection, SectionCount, SoftTag, recordMono as mono } from '../../ui/campo'
 
 /*
@@ -12,11 +13,10 @@ import { CampoIcon, RecordEmpty, RecordLoader, RecordRow, RecordRows, RecordSect
 const INV_PREVIEW = 6
 
 export type LinkedIssue = { id: number; title: string; status: string; status_label: string; site?: number | null; site_name?: string | null; inventory_name?: string | null }
-export type LinkedInventory = { id: number; site?: number | null; site_name?: string | null; site_display_name?: string | null; name?: string | null; hostname?: string | null; knumber?: string | null; type_label?: string | null; local_ip?: string | null; has_active_issue?: boolean }
+export type LinkedInventory = { id: number; site?: number | null; site_name?: string | null; site_display_name?: string | null; name?: string | null; hostname?: string | null; knumber?: string | null; type_label?: string | null; local_ip?: string | null; has_active_issue?: boolean; status_key?: string | null; status_label?: string | null; type_key?: string | null }
 export type LinkedPerson = { id: number; name: string; email?: string | null; phone?: string | null; department?: string | null; is_primary?: boolean; site?: number | null; site_name?: string | null; site_display_name?: string | null }
 
 const issueTone = (s: string): 'warning' | 'neutral' | 'info' => (s === 'in_progress' ? 'warning' : s === 'waiting' ? 'neutral' : 'info')
-const typeTone = (t?: string | null) => { const k = (t || '').toLowerCase(); return (/server|storage|nas/.test(k) ? 'sky' : /modal|ct|rm|ecograf|mammo|dr\b/.test(k) ? 'mint' : /rete|router|switch|firewall|vpn/.test(k) ? 'sand' : 'neutral') as 'sky' | 'mint' | 'sand' | 'neutral' }
 
 /** Ancora per i conteggi della testata (`<id>-<sezione>`), con margine per lo scorrimento. */
 export function Anchor({ id, children }: { id: string; children: React.ReactNode }) {
@@ -25,7 +25,7 @@ export function Anchor({ id, children }: { id: string; children: React.ReactNode
 
 export function IssuesSection({ issues, go, onNew, showSite = true }: { issues: LinkedIssue[] | null; go: (path: string) => void; onNew?: () => void; showSite?: boolean }) {
   return (
-    <RecordSection title={<>Issue aperte<SectionCount n={issues?.length} /></>} end={onNew ? <Button size="small" onClick={onNew}>+ Nuova issue</Button> : undefined}>
+    <RecordSection icon="alert" title={<>Issue aperte<SectionCount n={issues?.length} /></>} end={onNew ? <Button size="small" onClick={onNew}>+ Nuova issue</Button> : undefined}>
       {!issues ? <RecordLoader /> : issues.length ? (
         <RecordRows>
           {issues.map((i) => (
@@ -48,7 +48,7 @@ export function InventoriesSection({ invs, go, onOpen, showSite = true, emptyTex
   const filtered = (invs ?? []).filter((i) => !type || i.type_label === type)
   const shown = all ? filtered : filtered.slice(0, INV_PREVIEW)
   return (
-    <RecordSection title={<>Inventari<SectionCount n={invs?.length} /></>}
+    <RecordSection icon="server" title={<>Inventari<SectionCount n={invs?.length} /></>}
       end={types.length > 1 ? (
         <Box role="group" aria-label="Tipo di inventario" sx={{ display: 'inline-flex', flexWrap: 'wrap', gap: '2px', p: '2px', borderRadius: '7px', bgcolor: 'archie.neutralBg' }}>
           {['', ...types].map((t) => (
@@ -63,10 +63,10 @@ export function InventoriesSection({ invs, go, onOpen, showSite = true, emptyTex
         <>
           <RecordRows>
             {shown.map((i) => (
-              <RecordRow key={i.id} lead={<SoftTag tone={typeTone(i.type_label)}>{i.type_label || 'Inventario'}</SoftTag>} leadWidth={96}
+              <RecordRow key={i.id} lead={<Box component="span" sx={{ display: 'inline-flex', color: 'primary.main' }}><CampoIcon name={invTypeIcon(i.type_key ?? i.type_label)} size={16} /></Box>}
                 title={i.name || i.hostname || i.knumber || `Inventario #${i.id}`}
-                sub={[i.hostname && i.hostname !== i.name ? i.hostname : null, i.local_ip].filter(Boolean).join(' · ') || undefined}
-                end={<>{i.has_active_issue ? <Tooltip title="Ha issue aperte"><Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: 'info.main' }} /></Tooltip> : null}{showSite ? <span>{i.site_display_name || i.site_name || ''}</span> : null}</>}
+                sub={[i.type_label, i.hostname && i.hostname !== i.name ? i.hostname : null, i.local_ip, showSite ? i.site_display_name || i.site_name : null].filter(Boolean).join(' · ') || undefined}
+                end={<>{i.has_active_issue ? <SoftTag tone="error">issue aperte</SoftTag> : null}{i.status_label && i.status_key !== 'in_use' ? <InventoryStatusBadge statusKey={i.status_key} label={i.status_label} /> : null}</>}
                 onClick={() => (onOpen ? onOpen(i) : go(`/inventory${buildQuery({ open: i.id })}`))} />
             ))}
           </RecordRows>

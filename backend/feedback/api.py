@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from django.contrib.auth import get_user_model
 
+from core.app_settings import upload_max_bytes
 from audit.utils import log_event
 from portal.permissions import IsInternalOrPortalDedicatedApp
 from core.emails import send_templated_email
@@ -22,7 +23,6 @@ User = get_user_model()
 
 
 
-SCREENSHOT_MAX_BYTES = 10 * 1024 * 1024
 SCREENSHOT_ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
 SCREENSHOT_ALLOWED_CONTENT_TYPES = {"image/png", "image/jpeg", "image/webp"}
 
@@ -127,7 +127,7 @@ class ReportRequestSerializer(serializers.ModelSerializer):
         return validate_upload(
             value,
             label="screenshot",
-            max_bytes=SCREENSHOT_MAX_BYTES,
+            max_bytes=upload_max_bytes("feedback"),
             allowed_extensions=SCREENSHOT_ALLOWED_EXTENSIONS,
             allowed_content_types=SCREENSHOT_ALLOWED_CONTENT_TYPES,
             strict_real_mime=True,

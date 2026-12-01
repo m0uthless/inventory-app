@@ -288,7 +288,7 @@ export default function Trash() {
       { key: 'sel', label: on ? 'Togli dalla selezione' : selected.length ? 'Aggiungi alla selezione' : 'Seleziona', icon: <CheckBoxOutlinedIcon />,
         onClick: () => setSelectedIds(on ? [...selectedIds].filter((id) => id !== row.rid) : [...selectedIds, row.rid]) },
       { key: 'selall', label: 'Seleziona tutti i visibili', icon: <LibraryAddCheckOutlinedIcon />, hidden: selected.length > 0, onClick: () => setSelectedIds(rows.map((x) => x.rid)) },
-      { key: 'restore', label: many ? `Ripristina i ${selected.length} selezionati` : 'Ripristina', icon: <CampoIcon name="restore" size={16} />, dividerBefore: true, strong: many,
+      { key: 'restore', label: many ? `Ripristina i ${selected.length} selezionati` : 'Ripristina', icon: <CampoIcon name="restore" size={16} />, strong: many,
         disabled: busy || (!many && (!hasPerm(r.restorePerm) || Boolean(row.info?.restore_block))), onClick: () => void restore(list) },
       { key: 'purge', label: many ? `Elimina definitivamente i ${selected.length} selezionati` : 'Elimina definitivamente', icon: <CampoIcon name="trash" size={16} />, tone: 'danger',
         disabled: busy || (!many && !canPurgeKind(r, hasPerm)), onClick: () => setPurgeRows(list) },
@@ -326,7 +326,6 @@ export default function Trash() {
               columns,
               loading,
               rowCount,
-              rowHeight: 56,
               getRowId: (r: TrashRow) => r.rid,
               columnVisibilityModel: { kind: tab === 'all' },
               emptyState: grid.search.trim()

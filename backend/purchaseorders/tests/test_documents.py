@@ -14,7 +14,6 @@ from io import BytesIO
 
 import pytest
 
-from core.models import CustomerStatus
 from purchaseorders.models import PurchaseOrderDocument, PurchaseOrderEntry
 
 

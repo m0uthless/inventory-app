@@ -105,9 +105,8 @@ export type CustomerActions = {
   onExport: (c: RepoCustomer) => void
 }
 
-export function CustomerBlock({ c, vendorColor, open, onToggle, content, openSites, onToggleSite, selectedId, onOpenAsset, actions, onCustomerMenu, onSiteMenu, onAssetMenu }: {
+export function CustomerBlock({ c, open, onToggle, content, openSites, onToggleSite, selectedId, onOpenAsset, actions, onCustomerMenu, onSiteMenu, onAssetMenu }: {
   c: RepoCustomer
-  vendorColor: string
   open: boolean
   onToggle: () => void
   content: RepoCustomerContent | null | undefined
@@ -130,8 +129,6 @@ export function CustomerBlock({ c, vendorColor, open, onToggle, content, openSit
           <Box component="span" sx={{ width: 20, height: 20, flex: 'none', display: 'grid', placeItems: 'center', color: 'primary.main' }}><CampoIcon name="building" size={17} /></Box>
           <NameCell title={name} titleSx={open ? { fontWeight: 650, color: 'text.primary' } : undefined}
             sub={<>
-              {c.status_label ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.625 }}><Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: vendorColor }} />{c.status_label}</Box> : null}
-              {c.status_label ? ' · ' : ''}
               {c.primary_contact_name || <Box component="span" sx={{ color: 'warning.main', fontWeight: 550 }}>Nessun contatto</Box>}
             </>} />
         </ButtonBase>

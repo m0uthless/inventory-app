@@ -3,6 +3,7 @@ import { api } from '@shared/api/client'
 import { setUnauthorizedHandler, setIdleLockHandler, type IdleLockUserInfo } from '@shared/api/runtime'
 import { createAuthBroadcast, type AuthBroadcast } from '@shared/auth/authBroadcast'
 import { moduleForPerm } from '../modules/moduleRegistry'
+import { redirectToLogin } from './returnPath'
 
 export type Me = {
   id: number
@@ -20,6 +21,8 @@ export type Me = {
   disabled_modules?: string[]
   /** Modalità manutenzione attiva (Archie chiuso a chi non è superuser). */
   maintenance_active?: boolean
+  /** Lato predefinito di Site Repository e Manutenzione (utente o gruppi, calcolato dal server). */
+  default_asset_side?: 'inventory' | 'device'
   profile?: {
     avatar: string | null
     preferred_customer: number | null
@@ -92,7 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     setUnauthorizedHandler(() => {
       setMe(null)
-      window.location.assign('/login')
+      // Con ?next=: dopo il login si torna alla pagina (es. il rapportino dal telefono).
+      redirectToLogin()
     })
 
     return () => setUnauthorizedHandler(null)

@@ -1,7 +1,7 @@
 import pytest
 from django.utils import timezone
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from crm.models import Customer, Site, Contact
 from inventory.models import Inventory
 from maintenance.models import MaintenancePlan
@@ -9,9 +9,6 @@ from maintenance.models import MaintenancePlan
 
 @pytest.fixture
 def active_lookups(db):
-    customer_status, _ = CustomerStatus.objects.get_or_create(
-        key="active", defaults={"label": "Active", "is_active": True, "sort_order": 1}
-    )
     site_status, _ = SiteStatus.objects.get_or_create(
         key="active", defaults={"label": "Active", "is_active": True, "sort_order": 1}
     )
@@ -21,13 +18,13 @@ def active_lookups(db):
     inventory_type, _ = InventoryType.objects.get_or_create(
         key="server", defaults={"label": "Server", "is_active": True, "sort_order": 1}
     )
-    return customer_status, site_status, inventory_status, inventory_type
+    return site_status, inventory_status, inventory_type
 
 
 class TestRestoreDependencyPolicy:
     def test_site_restore_is_blocked_if_customer_still_deleted(self, api_client, superuser, active_lookups):
-        customer_status, site_status, _, _ = active_lookups
-        customer = Customer.objects.create(name="Deleted Customer", status=customer_status, deleted_at=timezone.now())
+        site_status, _, _ = active_lookups
+        customer = Customer.objects.create(name="Deleted Customer", deleted_at=timezone.now())
         site = Site.objects.create(customer=customer, name="Deleted Site", status=site_status, deleted_at=timezone.now())
 
         api_client.force_authenticate(user=superuser)
@@ -39,8 +36,8 @@ class TestRestoreDependencyPolicy:
         assert "cliente" in res.json()["detail"].lower()
 
     def test_contact_bulk_restore_reports_blocked_rows(self, api_client, superuser, active_lookups):
-        customer_status, site_status, _, _ = active_lookups
-        customer = Customer.objects.create(name="Deleted Customer", status=customer_status, deleted_at=timezone.now())
+        site_status, _, _ = active_lookups
+        customer = Customer.objects.create(name="Deleted Customer", deleted_at=timezone.now())
         site = Site.objects.create(customer=customer, name="Deleted Site", status=site_status, deleted_at=timezone.now())
         contact = Contact.objects.create(
             customer=customer,
@@ -61,8 +58,8 @@ class TestRestoreDependencyPolicy:
         assert contact.deleted_at is not None
 
     def test_inventory_bulk_restore_only_restores_records_with_active_parents(self, api_client, superuser, active_lookups):
-        customer_status, site_status, inventory_status, inventory_type = active_lookups
-        customer_ok = Customer.objects.create(name="Customer OK", status=customer_status)
+        site_status, inventory_status, inventory_type = active_lookups
+        customer_ok = Customer.objects.create(name="Customer OK")
         site_ok = Site.objects.create(customer=customer_ok, name="HQ", status=site_status)
         inv_ok = Inventory.objects.create(
             customer=customer_ok,
@@ -73,7 +70,7 @@ class TestRestoreDependencyPolicy:
             deleted_at=timezone.now(),
         )
 
-        customer_deleted = Customer.objects.create(name="Customer Deleted", status=customer_status, deleted_at=timezone.now())
+        customer_deleted = Customer.objects.create(name="Customer Deleted", deleted_at=timezone.now())
         site_deleted = Site.objects.create(customer=customer_deleted, name="Old HQ", status=site_status, deleted_at=timezone.now())
         inv_blocked = Inventory.objects.create(
             customer=customer_deleted,
@@ -103,8 +100,8 @@ class TestRestoreDependencyPolicy:
         assert inv_blocked.deleted_at is not None
 
     def test_maintenance_plan_restore_is_blocked_if_customer_deleted(self, api_client, superuser, active_lookups):
-        customer_status, _, _, inventory_type = active_lookups
-        customer = Customer.objects.create(name="Deleted Customer", status=customer_status, deleted_at=timezone.now())
+        _, _, inventory_type = active_lookups
+        customer = Customer.objects.create(name="Deleted Customer", deleted_at=timezone.now())
         plan = MaintenancePlan.objects.create(
             customer=customer,
             title="Annual Check",

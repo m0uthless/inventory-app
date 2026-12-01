@@ -24,7 +24,6 @@ from portal.api import PortalMeView, PortalConfigView, PortalSwitchCustomerView
 
 from core.saved_views_api import SavedViewViewSet
 from core.api import (
-    CustomerStatusViewSet,
     SiteStatusViewSet,
     InventoryStatusViewSet,
     InventoryTypeViewSet,
@@ -54,10 +53,11 @@ from maintenance.api import (
     MaintenanceNotificationViewSet,
     MaintenancePlanViewSet,
     MaintenancePlanInventoryViewSet,
+    MaintenancePlanDeviceViewSet,
     TechViewSet,
 )
-from core.app_settings_api import AppSettingsView, ContractReminderTestEmailView
-from wiki.api import WikiCategoryViewSet, WikiPageViewSet, WikiAttachmentViewSet, WikiLinkViewSet, WikiPageRevisionViewSet, WikiStatsView, WikiQueryViewSet, WikiQueryLanguageViewSet
+from core.app_settings_api import AppSettingsView, ContractReminderTestEmailView, PublicAppSettingsView, VendorsView
+from wiki.api import WikiCategoryViewSet, WikiPageViewSet, WikiAttachmentViewSet, WikiLinkViewSet, WikiPageRevisionViewSet, WikiStatsView, WikiQueryViewSet, WikiQueryLanguageViewSet, WikiSearchView, WikiHealthView, WikiSystemViewSet
 from issues.api import IssueViewSet, IssueCategoryViewSet
 from feedback.api import ReportRequestViewSet
 from device.api import (
@@ -80,6 +80,7 @@ from expenses.api import (
     TechnicianKmRateViewSet,
 )
 from purchaseorders.api import PurchaseOrderEntryViewSet
+from purchaseorders.api_report_requests import PoReportRequestViewSet
 from contracts.api import ContractViewSet, SellerViewSet
 from text2sql.api import Text2SqlViewSet
 
@@ -97,6 +98,7 @@ router.register(
 )
 router.register(r"maintenance-plans", MaintenancePlanViewSet, basename="maintenance-plan")
 router.register(r"maintenance-plan-inventories", MaintenancePlanInventoryViewSet, basename="maintenance-plan-inventory")
+router.register(r"maintenance-plan-devices", MaintenancePlanDeviceViewSet, basename="maintenance-plan-device")
 router.register(r"maintenance-events", MaintenanceEventViewSet, basename="maintenance-event")
 router.register(
     r"maintenance-notifications",
@@ -105,6 +107,7 @@ router.register(
 )
 router.register(r"techs", TechViewSet, basename="tech")
 router.register(r"wiki-categories", WikiCategoryViewSet, basename="wiki-category")
+router.register(r"wiki-systems", WikiSystemViewSet, basename="wiki-system")
 router.register(r"wiki-pages", WikiPageViewSet, basename="wiki-page")
 router.register(r"wiki-attachments", WikiAttachmentViewSet, basename="wiki-attachment")
 router.register(r"wiki-links", WikiLinkViewSet, basename="wiki-link")
@@ -161,6 +164,7 @@ router.register(r"expense-km-rates", TechnicianKmRateViewSet, basename="expense-
 
 # Purchase Order
 router.register(r"purchase-order-entries", PurchaseOrderEntryViewSet, basename="purchase-order-entry")
+router.register(r"po-report-requests", PoReportRequestViewSet, basename="po-report-request")
 
 # Contratti
 router.register(r"contracts", ContractViewSet, basename="contract")
@@ -168,7 +172,6 @@ router.register(r"text2sql", Text2SqlViewSet, basename="text2sql")
 router.register(r"sellers", SellerViewSet, basename="seller")
 
 # Lookups (core)
-router.register(r"customer-statuses", CustomerStatusViewSet, basename="customer-status")
 router.register(r"site-statuses", SiteStatusViewSet, basename="site-status")
 router.register(r"inventory-statuses", InventoryStatusViewSet, basename="inventory-status")
 router.register(r"inventory-types", InventoryTypeViewSet, basename="inventory-type")
@@ -200,6 +203,8 @@ urlpatterns = [
     # Me (profile + password)
     path("api/me/", MeAPIView.as_view()),
     path("api/app-settings/", AppSettingsView.as_view()),
+    path("api/app-settings/public/", PublicAppSettingsView.as_view()),
+    path("api/vendors/", VendorsView.as_view()),
     path("api/app-settings/contracts/test-email/", ContractReminderTestEmailView.as_view()),
     path("api/me/change-password/", ChangePasswordView.as_view()),
     path("api/me/logins/", MeLoginsView.as_view()),
@@ -230,6 +235,8 @@ urlpatterns = [
     path("api/search/", SearchAPIView.as_view()),
 
     path("api/wiki-stats/", WikiStatsView.as_view()),
+    path("api/wiki-search/", WikiSearchView.as_view()),
+    path("api/wiki-health/", WikiHealthView.as_view()),
 
     # File upload (multipart)
     path("api/drive-files/upload/", DriveFileUploadView.as_view()),

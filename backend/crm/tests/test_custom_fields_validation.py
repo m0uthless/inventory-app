@@ -1,6 +1,5 @@
 import pytest
 
-from core.models import CustomerStatus
 from custom_fields.models import CustomFieldDefinition
 
 
@@ -16,10 +15,8 @@ def test_customer_custom_fields_invalid_type_returns_400(api_client, superuser):
     )
 
     api_client.force_authenticate(user=superuser)
-    status_obj = CustomerStatus.objects.create(key="active", label="Attivo")
     payload = {
         "name": "ACME",
-        "status": status_obj.id,
         "custom_fields": {"vat_number": "NOT_A_NUMBER"},
     }
     resp = api_client.post("/api/customers/", payload, format="json")

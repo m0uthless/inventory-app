@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from inventory.models import Inventory
 
@@ -35,14 +35,12 @@ def superuser():
 
 @pytest.fixture
 def restore_entities(db):
-    customer_status, _ = CustomerStatus.objects.get_or_create(key="active", defaults={"label": "Active"})
     site_status, _ = SiteStatus.objects.get_or_create(key="active", defaults={"label": "Active"})
     inventory_status, _ = InventoryStatus.objects.get_or_create(key="active", defaults={"label": "Active"})
     inventory_type, _ = InventoryType.objects.get_or_create(key="server", defaults={"label": "Server"})
 
     customer = Customer.objects.create(
         name="Restore Me",
-        status=customer_status,
         deleted_at=timezone.now(),
     )
     site = Site.objects.create(

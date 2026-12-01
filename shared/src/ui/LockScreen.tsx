@@ -14,6 +14,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 import LogoutIcon from '@mui/icons-material/Logout'
+import { nameInitials } from '../utils/initials'
 
 /**
  * LockScreen — sovrapposta a tutta la viewport, chiede la password per
@@ -94,13 +95,7 @@ export default function LockScreen({
 
   if (!open) return null
 
-  const initials = ((displayName || username || '?')
-    .split(' ')
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase()) || '?'
+  const initials = nameInitials(displayName || username)
 
   return (
     <Box

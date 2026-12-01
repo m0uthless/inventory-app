@@ -2,11 +2,12 @@ import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, Button, ButtonBase, IconButton, ListItemIcon, Menu, MenuItem, Tooltip, Typography } from '@mui/material'
 import { api } from '@shared/api/client'
+import { apiErrorToMessage } from '@shared/api/error'
 import { apiErrorToFormFeedback } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 import { buildQuery } from '@shared/utils/nav'
 import {
-  BandChip, BandEditing, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordNotes, RecordSection, RecordSelect, RecordValue,
+  BandChip, BandEditing, BandProp, BandStat, CampoIcon, RecordEmpty, RecordField, RecordGrid, RecordLink, RecordLoader, RecordModal, RecordNotes, RecordSection, RecordValue,
   SectionCount, bandButtonSx, bandSolidSx, useList, useRecordDraft, useShownWhenReady,
 } from '../../ui/campo'
 import AddressMap from '../../ui/AddressMap'
@@ -101,6 +102,11 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
   const v = editing ? draft : toDraft(d)
   const stopEditing = () => { reset(); setEditing(false) }
   const [busy, setBusy] = React.useState(false)
+  // Stato al volo dalla testata (in «Modifica» entra nella bozza come gli altri campi).
+  const quickStatus = async (val: string) => {
+    if (editing) { set('status')(val); return }
+    try { await api.patch(`/sites/${d.id}/`, { status: val ? Number(val) : null }); toast.success('Stato aggiornato'); p.onSaved() } catch (e) { toast.error(apiErrorToMessage(e)) }
+  }
   const save = async () => {
     if (!draft.name.trim()) { toast.error('Il nome del sito è obbligatorio.'); return }
     setBusy(true)
@@ -149,7 +155,6 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
     <RecordModal open={shown} onClose={p.onClose} ariaLabel={`Sito ${d.display_name || d.name}`} compact
       title={v.display_name.trim() || v.name.trim() || d.name}
       status={<>
-        {statusLabel && statusKey !== 'active' ? <BandChip><StatusMark k={statusKey} />{statusLabel}</BandChip> : null}
         {deleted ? <BandChip>Nel cestino</BandChip> : null}
         {editing ? <BandEditing /> : null}
       </>}
@@ -161,6 +166,11 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
         {fullAddress ? ` · ${fullAddress}` : ' · indirizzo mancante'}
       </>}
       tags={<>
+        <BandProp label="Stato" disabled={deleted || !p.canChange} editable={editing} dirty={isDirty('status')}
+          options={p.statuses.map((s) => ({ value: String(s.id), label: <><StatusMark k={s.key} color={markColor(s.key)} />{s.label}</>, selected: v.status === String(s.id) }))}
+          onPick={(x) => void quickStatus(x)}>
+          {statusLabel ? <StatusMark k={statusKey} /> : null}<b>{statusLabel || 'senza stato'}</b>
+        </BandProp>
         <BandStat n={invs?.length ?? null} one=" inventario" many=" inventari" onClick={() => scrollTo('inv')} />
         <BandStat n={issues?.length ?? null} one=" issue aperta" many=" issue aperte" onClick={() => scrollTo('iss')} />
         <BandStat n={contacts?.length ?? null} one=" contatto" many=" contatti" onClick={() => scrollTo('con')} />
@@ -188,7 +198,7 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
           <Anchor id="site-iss"><IssuesSection issues={issues} go={go} onNew={!deleted ? p.onNewIssue : undefined} showSite={false} /></Anchor>
           <Anchor id="site-inv"><InventoriesSection invs={invs} go={go} showSite={false} emptyText="Nessun inventario in questo sito." onOpen={(i) => openRec({ kind: 'inventory', id: i.id, label: i.name || i.hostname || `Inventario #${i.id}` })} resetKey={d.id} /></Anchor>
           <Anchor id="site-con">
-            <RecordSection title={<>Contatti del sito<SectionCount n={people?.length} /></>}
+            <RecordSection icon="users" title={<>Contatti del sito<SectionCount n={people?.length} /></>}
               end={<Button size="small" onClick={() => go(`/contacts${buildQuery({ customer: d.customer ?? undefined, site: d.id })}`)}>Apri elenco</Button>}>
               {!people ? <RecordLoader /> : people.length ? <PeopleList people={people} primaryId={primary?.id ?? null} go={go} onOpen={(id) => openRec({ kind: 'contact', id, label: people.find((x) => x.id === id)?.name ?? 'Contatto' })} showSite={false} />
                 : <RecordEmpty>Nessun contatto in questo sito.</RecordEmpty>}
@@ -198,15 +208,11 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
 
         {/* ── Colonna laterale: anagrafica e contesto ── */}
         <Box component="aside" aria-label="Sito" sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
-          <RecordSection title="Anagrafica">
+          <RecordSection icon="info" title="Anagrafica">
             <RecordGrid>
               {field('Nome', 'name', { wide: true })}
               {field('Nome breve', 'display_name', { wide: true, placeholder: draft.name })}
               <RecordValue label="Cliente"><RecordLink onClick={d.customer ? openCustomer : undefined}>{customerLabel}</RecordLink></RecordValue>
-              {editing ? (
-                <RecordSelect label="Stato" value={draft.status} onChange={set('status')} dirty={isDirty('status')}
-                  options={p.statuses.map((s) => ({ value: String(s.id), label: s.label, mark: <StatusMark k={s.key} color={markColor(s.key)} /> }))} />
-              ) : <RecordValue label="Stato">{statusLabel ? <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75 }}><StatusMark k={statusKey} color={markColor(statusKey)} />{statusLabel}</Box> : null}</RecordValue>}
               {field('Indirizzo', 'address_line1', { wide: true, placeholder: 'Via e numero civico', missing: true })}
               {field('CAP', 'postal_code', { mono: true, max: 5 })}
               {field('Città', 'city')}
@@ -215,18 +221,18 @@ export function SiteWindow(p: SiteDetailModalProps & { detail: SiteModalDetail }
           </RecordSection>
 
           {savedAddress ? (
-            <RecordSection title="Dove">
+            <RecordSection icon="pin" title="Dove">
               <WhereBlock address={savedAddress} line1={d.address_line1 || savedAddress} line2={[d.postal_code, d.city, d.province ? `(${d.province})` : null].filter(Boolean).join(' ') || undefined}
                 map={<AddressMap address={savedAddress} height={150} zoom={15} quiet title={d.name} />} />
             </RecordSection>
           ) : null}
 
-          <RecordSection title="Note">
+          <RecordSection icon="note" title="Note">
             {editing ? <RecordNotes value={draft.notes} onChange={set('notes')} dirty={isDirty('notes')} placeholder="Note interne sul sito" />
               : d.notes ? <Typography sx={{ fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{d.notes}</Typography> : <RecordEmpty>Nessuna nota.</RecordEmpty>}
           </RecordSection>
 
-          <RecordSection title="Attività recente">
+          <RecordSection icon="history" title="Attività recente">
             <AuditFeedPanel appLabel="crm" model="site" objectId={d.id} fields={SITE_FIELDS} noun="il sito" limit={5} reloadKey={d} />
           </RecordSection>
         </Box>

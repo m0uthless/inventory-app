@@ -29,7 +29,7 @@ const HEAT: Record<RwdLevel, (t: import('@mui/material').Theme) => string> = {
 
 /** Utenti e gruppi (anteprima up-base, variante A): tabella con viste e scheda flottante; gruppi come schede. */
 export default function UsersAdmin() {
-  const { me, hasPerm } = useAuth()
+  const { me, hasPerm, refreshMe } = useAuth()
   const toast = useToast()
   const [sp, setSp] = useSearchParams()
   const section: Section = sp.get('sezione') === 'gruppi' ? 'groups' : 'users'
@@ -66,7 +66,8 @@ export default function UsersAdmin() {
   React.useEffect(() => { void load() }, [load])
 
   const reloadGroups = () => api.get<AdminGroupRow[]>('/admin-groups/').then((r) => setGroups(r.data)).catch(() => {})
-  const onUserSaved = (u: AdminUserRow) => { setUsers((list) => list.map((x) => (x.id === u.id ? u : x))); void reloadGroups() }
+  // Se si modifica sé stessi (o un proprio gruppo) il lato predefinito e i permessi valgono subito, senza ricaricare.
+  const onUserSaved = (u: AdminUserRow) => { setUsers((list) => list.map((x) => (x.id === u.id ? u : x))); void reloadGroups(); if (u.id === me?.id) void refreshMe() }
 
   const viewRows = React.useMemo(() => users.filter(USER_VIEWS.find((v) => v.key === view)!.match), [users, view])
   const grid = useLocalGrid<AdminUserRow>(viewRows, ['username', 'first_name', 'last_name', 'email'])
@@ -133,7 +134,7 @@ export default function UsersAdmin() {
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title="Utenti e gruppi" inline={switcher} actions={
+      <PageHead title="Utenti e gruppi" inline={switcher} primary={
         <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => (section === 'users' ? setNewUser(true) : setNewGroup(true))}>
           {section === 'users' ? 'Nuovo utente' : 'Nuovo gruppo'}
         </Button>
@@ -155,7 +156,6 @@ export default function UsersAdmin() {
               columns,
               loading,
               rowCount: grid.rowCount,
-              rowHeight: 54,
               paginationModel: grid.paginationModel,
               onPaginationModelChange: grid.onPaginationModelChange,
               sortModel: grid.sortModel,
@@ -229,7 +229,7 @@ export default function UsersAdmin() {
           onNext={gIdx >= 0 && gIdx < groups.length - 1 ? () => openGroup(groups[gIdx + 1].id) : undefined}
           onDuplicate={setDupGroup}
           onClose={() => setParams({ gruppo: null })}
-          onSaved={(g) => { setGroups((l) => l.map((x) => (x.id === g.id ? g : x))); void load() }}
+          onSaved={(g) => { setGroups((l) => l.map((x) => (x.id === g.id ? g : x))); void load(); if (me?.groups?.includes(g.name)) void refreshMe() }}
           onDeleted={(id) => { setGroups((l) => l.filter((g) => g.id !== id)); setParams({ gruppo: null }); void load() }}
           onOpenUser={(id) => setParams({ sezione: null, gruppo: null, open: String(id) })} />
       ) : null}

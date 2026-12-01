@@ -1,4 +1,5 @@
 import { isRecord } from '@shared/utils/guards'
+import { nameInitials } from '@shared/utils/initials'
 
 export type TaskStatus = 'da_fare' | 'in_corso' | 'in_attesa' | 'completato'
 export type TaskPriority = 'low' | 'medium' | 'high' | 'critical'
@@ -137,9 +138,7 @@ export function fmtTaskDateTime(iso?: string | null): string | null {
 }
 
 export function personInitials(name?: string | null): string {
-  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  return parts.slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')
+  return nameInitials(name)
 }
 
 export function formatBytes(size: number): string {

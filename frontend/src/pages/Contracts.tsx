@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Box, Button, Stack, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, Stack, Tooltip, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import AutorenewIcon from '@mui/icons-material/Autorenew'
 import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined'
@@ -13,7 +13,6 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { api } from '@shared/api/client'
 import { buildDrfListParams, includeDeletedParams } from '@shared/api/drf'
-import type { ApiPage } from '@shared/api/drf'
 import { apiErrorToFormFeedback, apiErrorToMessage } from '@shared/api/error'
 import { useDrfList } from '@shared/hooks/useDrfList'
 import { useServerGrid } from '@shared/hooks/useServerGrid'
@@ -31,10 +30,11 @@ import { buildQuery } from '@shared/utils/nav'
 import { useAuth } from '../auth/AuthProvider'
 import { Can } from '../auth/Can'
 import { PERMS } from '../auth/perms'
-import { CampoIcon, FilterOptionList, PageHead, SaveViewDialog, TableBar, ViewTabs, headerFilterGridSx, useSavedViews, useUndoToast, type ActiveFilter } from '../ui/campo'
+import { CampoIcon, FilterOptionList, PageHead, SaveViewDialog, SaveViewButton, TableBar, ViewTabs, headerFilterGridSx, useSavedViews, useUndoToast, type ActiveFilter, type CampoIconName, type ViewState as ViewTone } from '../ui/campo'
 import ContractDialog from '../features/contracts/ContractDialog'
 import ContractDetailCard, { type ContractPatch } from '../features/contracts/ContractDetailCard'
-import ContractKpis, { useContractStats } from '../features/contracts/ContractKpis'
+import { ContractDeadlinesAside, useContractStats } from '../features/contracts/ContractKpis'
+import { eurK } from '../features/purchaseorders/PurchaseOrderKpis'
 import ContractRenewDialog from '../features/contracts/ContractRenewDialog'
 import SellersDialog from '../features/contracts/SellersDialog'
 import ContractsNav from '../features/contracts/ContractsNav'
@@ -42,14 +42,14 @@ import { EndCell, PeriodBar, StateCell } from '../features/contracts/contractUi'
 import { dShort } from '../features/contracts/contractModel'
 import {
   CONTRACT_STATUS_OPTIONS, CONTRACT_TYPE_OPTIONS,
-  type CompanyOption, type ContractDetail, type ContractListItem, type CustomerOption, type Seller,
+  type ContractDetail, type ContractListItem, type CustomerOption, type Seller,
 } from '../features/contracts/types'
 import { formatEuro } from '../features/purchaseorders/types'
 import { CONTRACT_VIEWS, VIEWS, VIEW_PARAMS, type ContractView } from '../features/contracts/contractViews'
 import { fetchAll } from '../api/fetchAll'
 
 type OpenCreateState = { openCreate?: boolean }
-type ViewState = { view: ContractView; customer: number | ''; company: number | ''; seller: number | ''; type: string; year: number | '' }
+type ViewState = { view: ContractView; customer: number | ''; company: string; seller: number | ''; type: string; year: number | '' }
 
 const CURRENT_YEAR = new Date().getFullYear()
 const YEAR_OPTIONS = Array.from({ length: 12 }, (_, i) => CURRENT_YEAR + 3 - i)
@@ -64,9 +64,9 @@ function buildColumns(canViewValue: boolean): GridColDef<ContractListItem>[] {
       renderCell: (p) => <Box component="span" sx={{ fontWeight: 550, ...ellipsis }}>{p.row.title}</Box>,
     },
     { field: 'customer_name', headerName: 'Cliente', width: 150, renderCell: (p) => <Box component="span" sx={ellipsis}>{p.row.customer_name}</Box> },
-    { field: 'contract_type', headerName: 'Tipo', width: 104, sortable: false, renderCell: (p) => p.row.contract_type_label },
+    { field: 'contract_type', headerName: 'Tipo', width: 104, renderCell: (p) => p.row.contract_type_label },
     { field: 'seller_name', headerName: 'Venditore', width: 140, renderCell: (p) => (p.row.seller_name ? <Box component="span" sx={ellipsis}>{p.row.seller_name}</Box> : dash) },
-    { field: 'company_label', headerName: 'Società', width: 132, renderCell: (p) => p.row.company_label || dash },
+    { field: 'company', headerName: 'Società', width: 132, renderCell: (p) => p.row.company || dash },
     {
       field: 'start_date', headerName: 'Periodo', width: 112,
       renderCell: (p) => (
@@ -81,7 +81,7 @@ function buildColumns(canViewValue: boolean): GridColDef<ContractListItem>[] {
       renderCell: (p) => <Box component="span" sx={{ fontVariantNumeric: 'tabular-nums' }}>{p.row.total_value !== undefined ? formatEuro(p.row.total_value) : '—'}</Box>,
     } satisfies GridColDef<ContractListItem>] : []),
     {
-      field: 'status', headerName: 'Stato', width: 126, sortable: false,
+      field: 'status', headerName: 'Stato', width: 126,
       renderCell: (p) => <StateCell status={p.row.status} label={p.row.status_label} state={p.row.expiry_state} end={p.row.end_date} reminder={p.row.reminder_date} />,
     },
   ]
@@ -103,6 +103,15 @@ function renderContractCard(): MobileCardRenderFn<ContractListItem> {
   )
 }
 
+const CONTRACT_VIEW_LOOK: Record<ContractView, { state?: ViewTone; icon: CampoIconName }> = {
+  all: { icon: 'layers' },
+  att: { state: 'warning', icon: 'refresh' },
+  exp: { state: 'error', icon: 'warning' },
+  run: { state: 'success', icon: 'calendarCheck' },
+  draft: { state: 'neutral', icon: 'pencil' },
+  canc: { state: 'muted', icon: 'archive' },
+}
+
 export default function Contracts() {
   const { me, hasPerm } = useAuth()
   const canChange = hasPerm(PERMS.contracts.contract.change)
@@ -116,7 +125,7 @@ export default function Contracts() {
 
   const grid = useServerGrid({
     defaultOrdering: 'end_date',
-    allowedOrderingFields: ['code', 'title', 'customer_name', 'seller_name', 'company_label', 'start_date', 'end_date', 'updated_at', ...(canViewValue ? ['total_value'] : [])],
+    allowedOrderingFields: ['code', 'title', 'customer_name', 'seller_name', 'company', 'start_date', 'end_date', 'updated_at', 'contract_type', 'status', ...(canViewValue ? ['total_value'] : [])],
     defaultPageSize: 25,
   })
 
@@ -127,10 +136,10 @@ export default function Contracts() {
   const [year, setYear] = useUrlNumberParam('year')
   const [statusFilter, setStatusFilter] = useUrlStringParam('status')
   const [typeFilter, setTypeFilter] = useUrlStringParam('type')
-  const [companyId, setCompanyId] = useUrlNumberParam('company')
+  const [company, setCompany] = useUrlStringParam('company')
   const [sellerId, setSellerId] = useUrlNumberParam('seller')
   const filterOpts = React.useMemo(() => ({ patch: { page: 1 }, keepOpen: true }), [])
-  const hasActiveFilters = customerId !== '' || year !== '' || Boolean(statusFilter) || Boolean(typeFilter) || companyId !== '' || sellerId !== ''
+  const hasActiveFilters = customerId !== '' || year !== '' || Boolean(statusFilter) || Boolean(typeFilter) || Boolean(company) || sellerId !== ''
   const resetFilters = React.useCallback(() => {
     setCustomerId('', { patch: { page: 1, year: '', status: '', type: '', company: '', seller: '' }, keepOpen: true })
   }, [setCustomerId])
@@ -144,21 +153,21 @@ export default function Contracts() {
     const s = v.state
     setSavedId(id)
     setViewRaw(s.view === 'all' ? '' : s.view, {
-      patch: { page: 1, customer: s.customer === '' ? '' : String(s.customer), company: s.company === '' ? '' : String(s.company), seller: s.seller === '' ? '' : String(s.seller), type: s.type, year: s.year === '' ? '' : String(s.year), status: '' },
+      patch: { page: 1, customer: s.customer === '' ? '' : String(s.customer), company: s.company ? String(s.company) : '', seller: s.seller === '' ? '' : String(s.seller), type: s.type, year: s.year === '' ? '' : String(s.year), status: '' },
       keepOpen: true,
     })
   }
 
   const scopeParams = React.useMemo(() => ({
     ...(customerId !== '' ? { customer: customerId } : {}),
-    ...(companyId !== '' ? { company: companyId } : {}),
+    ...(company ? { company } : {}),
     ...(sellerId !== '' ? { seller: sellerId } : {}),
-  }), [customerId, companyId, sellerId])
+  }), [customerId, company, sellerId])
 
   const listParams = React.useMemo(() => buildDrfListParams({
     search: grid.search,
     ordering: grid.ordering,
-    orderingMap: { customer_name: 'customer__display_name', seller_name: 'seller__name', company_label: 'company__label' },
+    orderingMap: { customer_name: 'customer__display_name', seller_name: 'seller__name' },
     page0: grid.paginationModel.page,
     pageSize: grid.paginationModel.pageSize,
     includeDeleted: grid.includeDeleted,
@@ -180,7 +189,7 @@ export default function Contracts() {
   // ── Anagrafiche per filtri e dialoghi ──
   const [customers, setCustomers] = React.useState<CustomerOption[]>([])
   const [sellers, setSellers] = React.useState<Seller[]>([])
-  const [companies, setCompanies] = React.useState<CompanyOption[]>([])
+  const [companies, setCompanies] = React.useState<string[]>([])
   const loadSellers = React.useCallback(async () => {
     if (!canViewSellers) return
     try {
@@ -190,8 +199,8 @@ export default function Contracts() {
   React.useEffect(() => {
     fetchAll<CustomerOption>('/customers/', { ordering: 'name' })
       .then(setCustomers).catch((e) => toast.error(apiErrorToMessage(e)))
-    api.get<ApiPage<CompanyOption> | CompanyOption[]>('/customer-statuses/')
-      .then((r) => setCompanies(Array.isArray(r.data) ? r.data : (r.data.results ?? []))).catch((e) => toast.error(apiErrorToMessage(e)))
+    api.get<string[]>('/vendors/')
+      .then((r) => setCompanies(Array.isArray(r.data) ? r.data : [])).catch((e) => toast.error(apiErrorToMessage(e)))
     void loadSellers()
   }, [toast, loadSellers])
 
@@ -369,9 +378,9 @@ export default function Contracts() {
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => openDrawer(r.id) },
       { key: 'edit', label: 'Modifica', icon: <EditIcon fontSize="small" />, hidden: !canChange, onClick: () => runFromRow(r.id, 'edit') },
       { key: 'renew', label: 'Rinnova…', icon: <AutorenewIcon fontSize="small" />, hidden: !canChange || r.status !== 'attivo', onClick: () => runFromRow(r.id, 'renew') },
-      { key: 'customer', label: 'Apri il cliente', icon: <BusinessOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/customers${buildQuery({ open: r.customer })}`) },
+      { key: 'customer', label: 'Apri il cliente', icon: <BusinessOutlinedIcon fontSize="small" />, onClick: () => navigate(`/customers${buildQuery({ open: r.customer })}`) },
       { key: 'copy', label: 'Copia il codice', icon: <ContentCopyIcon fontSize="small" />, hidden: !r.code, onClick: async () => { await copyToClipboard(r.code); toast.success('Copiato') } },
-      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, dividerBefore: true, tone: 'danger', onClick: () => runFromRow(r.id, 'delete') },
+      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, tone: 'danger', onClick: () => runFromRow(r.id, 'delete') },
     ]
   })()
 
@@ -401,11 +410,11 @@ export default function Contracts() {
           selected={sellerId === '' ? [] : [String(sellerId)]} onChange={single(setSellerId)} />,
       },
     } : {}),
-    company_label: {
-      value: companyId === '' ? '' : String(companyId), label: 'Filtra società',
-      onSet: (v) => setCompanyId(v === '' ? '' : Number(v), filterOpts), onReset: () => setCompanyId('', filterOpts),
-      children: <FilterOptionList label="Società" single options={companies.map((c) => ({ value: String(c.id), label: c.label }))}
-        selected={companyId === '' ? [] : [String(companyId)]} onChange={single(setCompanyId)} />,
+    company: {
+      value: company, label: 'Filtra società',
+      onSet: (v) => setCompany(String(v), filterOpts), onReset: () => setCompany('', filterOpts),
+      children: <FilterOptionList label="Società" single options={(company && !companies.includes(company) ? [...companies, company] : companies).map((c) => ({ value: c, label: c }))}
+        selected={company ? [company] : []} onChange={(vals) => setCompany(vals[0] ?? '', filterOpts)} />,
     },
     start_date: {
       value: year === '' ? '' : String(year), label: 'Attivi in un anno',
@@ -420,13 +429,13 @@ export default function Contracts() {
         selected={statusFilter ? [statusFilter] : []} onChange={(vals) => setStatusFilter(vals[0] ?? '', filterOpts)} />,
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [customerId, customers, typeFilter, canViewSellers, sellerId, sellers, companyId, companies, year, statusFilter, filterOpts])
+  }), [customerId, customers, typeFilter, canViewSellers, sellerId, sellers, company, companies, year, statusFilter, filterOpts])
 
   const activeFilters: ActiveFilter[] = [
     customerId !== '' ? { key: 'customer', label: 'Cliente', values: customerLabel(customerId) } : null,
     typeFilter ? { key: 'type', label: 'Tipo', values: CONTRACT_TYPE_OPTIONS.find((o) => o.value === typeFilter)?.label ?? typeFilter } : null,
     sellerId !== '' ? { key: 'seller', label: 'Venditore', values: sellers.find((s) => s.id === sellerId)?.name ?? `#${sellerId}` } : null,
-    companyId !== '' ? { key: 'company', label: 'Società', values: companies.find((c) => c.id === companyId)?.label ?? `#${companyId}` } : null,
+    company ? { key: 'company', label: 'Società', values: company } : null,
     year !== '' ? { key: 'year', label: 'Attivi nel', values: String(year) } : null,
     statusFilter ? { key: 'status', label: 'Stato', values: CONTRACT_STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label ?? statusFilter } : null,
   ].filter((x): x is ActiveFilter => Boolean(x))
@@ -434,7 +443,7 @@ export default function Contracts() {
     if (key === 'customer') setCustomerId('', filterOpts)
     if (key === 'type') setTypeFilter('', filterOpts)
     if (key === 'seller') setSellerId('', filterOpts)
-    if (key === 'company') setCompanyId('', filterOpts)
+    if (key === 'company') setCompany('', filterOpts)
     if (key === 'year') setYear('', filterOpts)
     if (key === 'status') setStatusFilter('', filterOpts)
   }
@@ -451,7 +460,7 @@ export default function Contracts() {
         { label: 'Cliente', getValue: (r) => r.customer_name },
         { label: 'Tipo', getValue: (r) => r.contract_type_label },
         { label: 'Venditore', getValue: (r) => r.seller_name ?? '' },
-        { label: 'Società', getValue: (r) => r.company_label ?? '' },
+        { label: 'Società', getValue: (r) => r.company ?? '' },
         { label: 'Inizio', getValue: (r) => r.start_date },
         { label: 'Fine', getValue: (r) => r.end_date },
         { label: 'Avviso di rinnovo', getValue: (r) => r.reminder_date ?? '' },
@@ -489,36 +498,42 @@ export default function Contracts() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Contratti"
-        inline={canViewValue ? <ContractsNav current="list" /> : undefined}
-        actions={
-          <>
-            {canViewSellers ? <Button variant="outlined" color="inherit" startIcon={<CampoIcon name="users" size={16} />} onClick={() => setSellersOpen(true)}>Venditori</Button> : null}
-            <Can perm={PERMS.contracts.contract.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo contratto</Button></Can>
-          </>
+        tab={canViewValue ? <ContractsNav current="list" /> : undefined}
+        primary={<Can perm={PERMS.contracts.contract.add}><Button startIcon={<AddIcon />} variant="contained" onClick={openCreate}>Nuovo contratto</Button></Can>
         }
       />
-      <ContractKpis stats={stats} view={view} onView={setView} onOpen={openDrawer} />
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs
           value={savedId ? `saved:${savedId}` : view}
           onChange={(k) => { if (k.startsWith('saved:')) { applySaved(k.slice(6)); return } setView(k) }}
+          numbers
+          aside={<ContractDeadlinesAside stats={stats} onOpen={openDrawer} />}
           tabs={[
             ...CONTRACT_VIEWS.map((v) => ({ key: v.key, label: v.label, count: stats ? ({
               all: stats.by_status.bozza + stats.by_status.attivo + stats.by_status.chiuso, att: stats.by_expiry.renew, exp: stats.by_expiry.expired,
               run: stats.by_expiry.ok, draft: stats.by_status.bozza, canc: stats.by_status.chiuso,
-            } as Record<ContractView, number>)[v.key] : undefined })),
+            } as Record<ContractView, number>)[v.key] : undefined,
+              tone: v.key === 'exp' ? 'alert' as const : v.key === 'att' ? 'warn' as const : undefined,
+              // Proposta F dell'anteprima ctv-base: filigrana dello stato, tinta della vista scelta e richiami.
+              ...CONTRACT_VIEW_LOOK[v.key],
+              nudge: v.key === 'att' && stats?.by_expiry.renew ? { label: 'rinnova', tone: 'warning' as const }
+                : v.key === 'exp' && stats?.by_expiry.expired ? { label: 'sistema', tone: 'error' as const } : undefined,
+              ctx: !stats ? null : v.key === 'all' ? (stats.active_value !== undefined ? <><b>{eurK(Number(stats.active_value))}</b> in corso</> : <><b>{stats.active}</b> attivi</>)
+                : v.key === 'att' ? 'avviso partito' : v.key === 'exp' ? (stats.by_expiry.expired ? 'ancora attivi' : null) : null })),
             ...saved.views.map((v) => ({ key: `saved:${v.id}`, label: v.name, onRemove: () => { saved.remove(v.id); setSavedId(null) } })),
           ]}
           end={
-            <Button size="small" onClick={() => setSaveOpen(true)} startIcon={<CampoIcon name="plus" size={14} />}
-              sx={{ color: 'primary.main', fontWeight: 550, display: { xs: 'none', sm: 'inline-flex' } }}>
-              Salva vista
-            </Button>
+            <>
+            {canViewSellers ? (
+              <Tooltip title="Venditori"><IconButton aria-label="Venditori" onClick={() => setSellersOpen(true)} sx={{ width: 32, height: 32 }}><CampoIcon name="users" /></IconButton></Tooltip>
+            ) : null}
+            <SaveViewButton onClick={() => setSaveOpen(true)} />
+            </>
           }
         />
         <SaveViewDialog open={saveOpen} onClose={() => setSaveOpen(false)}
-          onSave={(name) => { const v = saved.add(name, { view, customer: customerId, company: companyId, seller: sellerId, type: typeFilter, year }); setSavedId(v.id) }} />
+          onSave={(name) => { const v = saved.add(name, { view, customer: customerId, company, seller: sellerId, type: typeFilter, year }); setSavedId(v.id) }} />
         <EntityListCard
           sx={{ border: 0, borderRadius: 0 }}
           flush
@@ -544,7 +559,7 @@ export default function Contracts() {
             username: me?.username,
             filterConfig,
             emptyState,
-            defaultHiddenColumns: ['company_label'],
+            defaultHiddenColumns: ['company'],
             rows,
             columns,
             loading,

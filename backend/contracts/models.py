@@ -17,7 +17,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
-from core.models import CustomerStatus, TimeStampedModel
+from core.models import TimeStampedModel
 from crm.models import Customer
 
 
@@ -101,13 +101,10 @@ class Contract(TimeStampedModel):
     seller = models.ForeignKey(
         Seller, null=True, blank=True, on_delete=models.SET_NULL, related_name="contracts",
     )
-    # Società che detiene il contratto: stesse voci del campo "Stato" dei
-    # clienti (Biotron, Philips, Medical Imaging...). Se non indicata viene
-    # proposta quella del cliente (vedi ContractSerializer.validate).
-    company = models.ForeignKey(
-        CustomerStatus, null=True, blank=True, on_delete=models.PROTECT,
-        related_name="+", verbose_name="Società",
-    )
+    # Società che detiene il contratto: una voce dell'elenco «Vendor» delle
+    # Impostazioni di Archie (Biotron, Philips, Medical Imaging...), salvata come
+    # nome. Obbligatoria in creazione (vedi ContractSerializer.validate).
+    company = models.CharField("Società", max_length=64, blank=True, default="")
 
     start_date = models.DateField()
     end_date   = models.DateField()

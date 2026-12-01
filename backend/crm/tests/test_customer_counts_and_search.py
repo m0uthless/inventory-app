@@ -13,7 +13,7 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus, SiteStatus, InventoryStatus, InventoryType
+from core.models import SiteStatus, InventoryStatus, InventoryType
 from crm.models import Customer, Site
 from inventory.models import Inventory
 from issues.models import Issue, IssueStatus
@@ -37,10 +37,7 @@ def _client():
 
 
 def _customer(suffix):
-    status = CustomerStatus.objects.get_or_create(
-        key=f"cnt_cs_{suffix}", defaults={"label": "Active"},
-    )[0]
-    return Customer.objects.create(name=f"CntCustomer_{suffix}", status=status)
+    return Customer.objects.create(name=f"CntCustomer_{suffix}")
 
 
 def _site(customer, suffix, name="Sede"):

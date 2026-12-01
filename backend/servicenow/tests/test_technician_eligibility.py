@@ -29,13 +29,13 @@ def _flag(user, **profile):
 
 
 @pytest.fixture
-def portal_customer_user(customer_status):
+def portal_customer_user():
     """Cliente Portal a cui qualcuno ha lasciato il flag tecnico (come i dati del QA)."""
     from crm.models import Customer
     from portal.models import PortalUserProfile
 
     user = User.objects.create_user(username="cliente", password="pw", email="cliente@example.com")
-    customer = Customer.objects.create(name="Cliente", status=customer_status)
+    customer = Customer.objects.create(name="Cliente")
     pp = PortalUserProfile.objects.create(user=user, customer=customer)
     pp.customers.set([customer])
     return _flag(user)

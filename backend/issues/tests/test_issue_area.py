@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from attendance.models import LeaveArea
-from core.models import CustomerStatus, UserProfile
+from core.models import UserProfile
 from core.testing import make_archie_user, make_issue_assignee
 from crm.models import Customer
 from issues.models import Issue
@@ -50,8 +50,7 @@ def _client(user):
 
 
 def _customer():
-    status = CustomerStatus.objects.get_or_create(key=f"st_{uuid.uuid4().hex[:6]}", defaults={"label": "Attivo"})[0]
-    return Customer.objects.create(name="Cliente", status=status)
+    return Customer.objects.create(name="Cliente")
 
 
 def _issue(area=None, **kw):

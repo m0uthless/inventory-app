@@ -7,14 +7,8 @@ prima di inviare il parametro `ordering`.
 """
 import pytest
 
-from core.models import CustomerStatus
 from crm.models import Customer
 from purchaseorders.models import PurchaseOrderEntry
-
-
-@pytest.fixture
-def customer_status(db):
-    return CustomerStatus.objects.create(key="active", label="Attivo")
 
 
 def _entry(**kwargs):
@@ -58,11 +52,11 @@ def test_ordering_by_invoice_number_backend_field(api_client, superuser):
 
 
 @pytest.mark.django_db
-def test_ordering_by_customer_display_name_backend_field(api_client, superuser, customer_status):
+def test_ordering_by_customer_display_name_backend_field(api_client, superuser):
     """Il frontend manda `ordering=customer__display_name` quando l'utente
     ordina la colonna "Cliente collegato" (customer_name)."""
-    c_b = Customer.objects.create(name="B", display_name="Beta", status=customer_status)
-    c_a = Customer.objects.create(name="A", display_name="Alfa", status=customer_status)
+    c_b = Customer.objects.create(name="B", display_name="Beta")
+    c_a = Customer.objects.create(name="A", display_name="Alfa")
     _entry(customer=c_b)
     _entry(customer=c_a)
     _entry()  # nessun cliente collegato

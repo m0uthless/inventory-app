@@ -148,7 +148,7 @@ export default function Monitor() {
 
   return (
     <Stack spacing={0} sx={{ height: '100%' }}>
-      <PageHead title="Monitor" actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => openForm(null)}>Nuovo monitor</Button> : null} />
+      <PageHead title="Monitor" primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={15} />} onClick={() => openForm(null)}>Nuovo monitor</Button> : null} />
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
         <ViewTabs value={view} onChange={(k) => setVista(k === 'all' ? '' : k, opts)}
           tabs={VIEWS.map((v) => ({ key: v.key, label: v.label, count: viewCount(v.key, stats), tone: v.alert ? 'alert' : 'default' }))} />
@@ -170,7 +170,6 @@ export default function Monitor() {
             columns,
             loading,
             rowCount,
-            rowHeight: 52,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
             sortModel: grid.sortModel,

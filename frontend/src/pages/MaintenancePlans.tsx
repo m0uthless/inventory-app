@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Box, Button, Stack, Typography } from '@mui/material'
+import { Box, Button, Stack, Typography, useMediaQuery } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
 import type { GridColDef } from '@mui/x-data-grid'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
@@ -27,8 +27,11 @@ import { useExportCsv } from '@shared/ui/useExportCsv'
 
 import { useAuth } from '../auth/AuthProvider'
 import { PERMS } from '../auth/perms'
-import { CampoIcon, FilterOptionList, KpiStrip, KpiTile, Meter, PageHead, TableBar, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
+import { CampoIcon, FilterOptionList, Meter, PageHead, TableBar, ViewAsideLabel, ViewTabs, headerFilterGridSx, type ActiveFilter } from '../ui/campo'
 import SectionNav from '../features/maintenance/MaintenanceNav'
+import MtTargetSwitch from '../features/maintenance/MtTargetSwitch'
+import { mtTargetQuery, useMtTarget, useOtherOverdue } from '../features/maintenance/mtTarget'
+import type { MtTarget } from './maintenanceTypes'
 import PlanDialog from '../features/maintenance/PlanDialog'
 import MtAreaSwitch from '../features/maintenance/MtAreaSwitch'
 import { defaultMtArea, mtAreaParams, readMtArea, saveMtArea, type MtAreaChoice } from '../features/maintenance/areaChoice'
@@ -37,6 +40,7 @@ import { generatePlanPdf } from '../features/maintenance/planPdf'
 import { planStateOf, scheduleText } from '../features/maintenance/mtModel'
 import { DueCell, PlanStateBadge } from '../features/maintenance/mtUi'
 import type { PlanRow } from './maintenanceTypes'
+import { TARGET_LABEL } from '../features/assets/groupLabels'
 
 // Elenco vuoto stabile mentre si caricano le scelte (stesso riferimento a ogni render).
 const NO_ROWS: never[] = []
@@ -47,14 +51,14 @@ type PlanStats = { active: number; customers: number; covered: number; done: num
 type Customer = { id: number; name: string; display_name?: string | null }
 const ellipsis = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const
 
-function usePlanStats(reloadKey: unknown, customer: number | '', area: MtAreaChoice) {
+function usePlanStats(reloadKey: unknown, customer: number | '', area: MtAreaChoice, target: MtTarget) {
   const [data, setData] = React.useState<PlanStats | null>(null)
   React.useEffect(() => {
     let alive = true
-    api.get<PlanStats>('/maintenance-plans/plan-stats/', { params: { ...mtAreaParams(area), ...(customer !== '' ? { customer } : {}) } })
+    api.get<PlanStats>('/maintenance-plans/plan-stats/', { params: { target, ...mtAreaParams(area), ...(customer !== '' ? { customer } : {}) } })
       .then((r) => { if (alive) setData(r.data) }).catch(() => { if (alive) setData(null) })
     return () => { alive = false }
-  }, [reloadKey, customer, area])
+  }, [reloadKey, customer, area, target])
   return data
 }
 
@@ -64,7 +68,7 @@ function Coverage({ p }: { p: PlanRow }) {
   const over = p.overdue_count ?? 0
   const pct = covered ? Math.round((done / covered) * 100) : 0
   return (
-    <Box sx={{ display: 'grid', gridTemplateColumns: '84px auto', alignItems: 'center', gap: 1, fontSize: 12, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: '60px auto', alignItems: 'center', gap: 1, fontSize: 12, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
       <Box sx={{ height: 6, borderRadius: 3, bgcolor: 'archie.neutralBg', overflow: 'hidden' }}>
         <Box sx={{ height: '100%', width: `${pct}%`, borderRadius: 3, bgcolor: pct === 100 ? 'success.main' : over ? 'error.main' : (t) => t.palette.archie.seq[2] }} />
       </Box>
@@ -101,15 +105,22 @@ export default function MaintenancePlans() {
       .then((r) => { if (alive) setAreas(Array.isArray(r.data) ? r.data : r.data.results ?? []) }).catch(() => {})
     return () => { alive = false }
   }, [])
-  const grid = useServerGrid({ defaultOrdering: 'next_due_date', allowedOrderingFields: ['next_due_date', 'title', 'updated_at'], defaultPageSize: 25 })
+  // IT Asset o Device (spec 2026-11-22), stessa scelta delle Scadenze.
+  const [target, setTargetState, canDevices] = useMtTarget()
+  const dev = target === 'device'
+  const setTarget = (t: MtTarget) => { setTargetState(t); setOpenId(null); setCustomerF('', opts) }
+  const grid = useServerGrid({ defaultOrdering: 'next_due_date', allowedOrderingFields: ['next_due_date', 'title', 'updated_at', 'customer_name', 'inventory_type_labels', 'schedule_type', 'covered_count', 'is_active'], defaultPageSize: 25 })
   const listParams = React.useMemo(() => buildDrfListParams({
-    search: grid.search, ordering: grid.ordering, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
+    search: grid.search, ordering: grid.ordering,
+    // «Tipi» sul primo tipo, «Copertura» sulle manutenzioni eseguite nel ciclo.
+    orderingMap: { customer_name: 'customer__name', inventory_type_labels: 'first_type_label', covered_count: 'completed_count' }, page0: grid.paginationModel.page, pageSize: grid.paginationModel.pageSize,
     includeDeleted: grid.includeDeleted, onlyDeleted: grid.onlyDeleted,
-    extra: { state: view, ...mtAreaParams(areaChoice), ...(customerF !== '' ? { customer: customerF } : {}) },
-  }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, grid.includeDeleted, grid.onlyDeleted, view, customerF, areaChoice])
+    extra: { state: view, target, ...mtAreaParams(areaChoice), ...(customerF !== '' ? { customer: customerF } : {}) },
+  }), [grid.search, grid.ordering, grid.paginationModel.page, grid.paginationModel.pageSize, grid.includeDeleted, grid.onlyDeleted, view, customerF, areaChoice, target])
   const { rows, rowCount, loading, reload } = useDrfList<PlanRow>('/maintenance-plans/', listParams, (e) => toast.error(apiErrorToMessage(e)))
   const [statsKey, setStatsKey] = React.useState(0)
-  const stats = usePlanStats(statsKey, customerF, areaChoice)
+  const stats = usePlanStats(statsKey, customerF, areaChoice, target)
+  const otherOverdue = useOtherOverdue(target, mtAreaParams(areaChoice), statsKey)
   const reloadAll = React.useCallback(() => { reload(); setStatsKey((n) => n + 1) }, [reload])
   const customers = useList<Customer>('/customers/', { ordering: 'display_name', page_size: 500 }) ?? NO_ROWS
 
@@ -160,29 +171,41 @@ export default function MaintenancePlans() {
     return [
       { key: 'open', label: 'Apri', icon: <VisibilityOutlinedIcon fontSize="small" />, onClick: () => openPlan(r.id) },
       { key: 'edit', label: 'Modifica…', icon: <EditIcon fontSize="small" />, hidden: !canChange, onClick: () => setDlg({ plan: r }) },
-      { key: 'todo', label: 'Vedi le scadenze', icon: <EventOutlinedIcon fontSize="small" />, dividerBefore: true, onClick: () => navigate(`/maintenance?m_plan=${r.id}`) },
+      { key: 'todo', label: 'Vedi le scadenze', icon: <EventOutlinedIcon fontSize="small" />, onClick: () => navigate(`/maintenance?m_plan=${r.id}&${mtTargetQuery(r.target)}`) },
       { key: 'pdf', label: 'Report PDF', icon: <PictureAsPdfOutlinedIcon fontSize="small" />, onClick: () => pdf(r) },
-      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, dividerBefore: true, tone: 'danger', onClick: () => setDelPlan(r) },
+      { key: 'delete', label: 'Sposta nel cestino', icon: <DeleteOutlineIcon fontSize="small" />, hidden: !canDelete, tone: 'danger', onClick: () => setDelPlan(r) },
     ]
   })()
 
   // ── Colonne, filtri, esportazione ──
-  const columns = React.useMemo<GridColDef<PlanRow>[]>(() => [
-    { field: 'title', headerName: 'Piano', flex: 1, minWidth: 220, renderCell: (p) => <Box component="span" sx={{ fontWeight: 550, ...ellipsis }}>{p.row.title}</Box> },
-    { field: 'customer_name', headerName: 'Cliente', width: 190, sortable: false, renderCell: (p) => <Box component="span" sx={ellipsis}>{p.row.customer_name}</Box> },
-    { field: 'area_label', headerName: 'Area', width: 120, sortable: false, renderCell: (p) => <Box component="span" sx={{ ...ellipsis, color: p.row.area_label ? 'text.primary' : 'text.disabled' }}>{p.row.area_label || '—'}</Box> },
+  // Sotto i 1440 px la colonna Tipi/Copre esce dall'elenco (resta nella finestra del piano).
+  const narrow = useMediaQuery('(max-width:1439.95px)')
+  const columns = React.useMemo<GridColDef<PlanRow>[]>(() => ([
+    { field: 'title', headerName: 'Piano', flex: 1, minWidth: 160, renderCell: (p) => <Box component="span" sx={{ fontWeight: 550, ...ellipsis }}>{p.row.title}</Box> },
+    // Cliente e area in una colonna (come «Seguito da · area» nei PO): la tabella non scorre in orizzontale.
     {
-      field: 'inventory_type_labels', headerName: 'Tipi', width: 200, sortable: false,
-      renderCell: (p) => <Box sx={{ display: 'flex', gap: 0.5, minWidth: 0, overflow: 'hidden' }}>{(p.row.inventory_type_labels ?? []).map((t) => <Box key={t} component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary', whiteSpace: 'nowrap' }}>{t}</Box>)}</Box>,
+      field: 'customer_name', headerName: 'Cliente · area', flex: 0.8, minWidth: 170,
+      renderCell: (p) => (
+        <Box sx={{ lineHeight: 1.3, minWidth: 0 }}>
+          <Box sx={ellipsis}>{p.row.customer_name}</Box>
+          {p.row.area_label ? <Box component="span" sx={{ display: 'inline-block', mt: 0.25, lineHeight: 1.6, px: 0.75, borderRadius: '6px', fontSize: 11, fontWeight: 550, bgcolor: 'action.hover', color: 'text.secondary', maxWidth: '100%', ...ellipsis, verticalAlign: 'top' }}>{p.row.area_label}</Box> : null}
+        </Box>
+      ),
     },
     {
-      field: 'schedule_type', headerName: 'Cadenza', width: 190, sortable: false,
+      field: 'inventory_type_labels', headerName: dev ? 'Copre' : 'Tipi', width: 150,
+      renderCell: (p) => p.row.target === 'device'
+        ? <Box component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.field', color: 'primary.main', whiteSpace: 'nowrap' }}>{p.row.covered_count ?? 0} device</Box>
+        : <Box sx={{ display: 'flex', gap: 0.5, minWidth: 0, overflow: 'hidden' }}>{(p.row.inventory_type_labels ?? []).map((t) => <Box key={t} component="span" sx={{ fontSize: 11.5, fontWeight: 550, px: 0.75, lineHeight: '20px', borderRadius: '4px', bgcolor: 'archie.neutralBg', color: 'text.secondary', whiteSpace: 'nowrap' }}>{t}</Box>)}</Box>,
+    },
+    {
+      field: 'schedule_type', headerName: 'Cadenza', width: 188,
       renderCell: (p) => <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, fontSize: 12.5, whiteSpace: 'nowrap', '& svg': { color: 'text.secondary' } }}><CampoIcon name={p.row.schedule_type === 'fixed_date' ? 'calendar' : 'restore'} size={14} />{scheduleText(p.row)}</Box>,
     },
-    { field: 'covered_count', headerName: 'Copertura', width: 190, sortable: false, renderCell: (p) => <Coverage p={p.row} /> },
-    { field: 'next_due_date', headerName: 'Prossima scadenza', width: 150, renderCell: (p) => (planStateOf(p.row) === 'arch' || !p.row.next_due_date ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <DueCell due={p.row.next_due_date} />) },
-    { field: 'is_active', headerName: 'Stato', width: 130, sortable: false, renderCell: (p) => <PlanStateBadge state={planStateOf(p.row)} /> },
-  ], [])
+    { field: 'covered_count', headerName: 'Copertura', width: 176, renderCell: (p) => <Coverage p={p.row} /> },
+    { field: 'next_due_date', headerName: 'Prossima scadenza', width: 136, renderCell: (p) => (planStateOf(p.row) === 'arch' || !p.row.next_due_date ? <Box component="span" sx={{ color: 'text.disabled' }}>—</Box> : <DueCell due={p.row.next_due_date} />) },
+    { field: 'is_active', headerName: 'Stato', width: 128, renderCell: (p) => <PlanStateBadge state={planStateOf(p.row)} /> },
+  ] as GridColDef<PlanRow>[]).filter((c) => !narrow || c.field !== 'inventory_type_labels'), [dev, narrow])
 
   const filterConfig = React.useMemo<Record<string, ColumnFilterConfig>>(() => ({
     customer_name: {
@@ -198,11 +221,11 @@ export default function MaintenancePlans() {
     const { page: _p, page_size: _s, ...params } = listParams as Record<string, unknown>
     void _p; void _s
     void exportCsv<PlanRow>({
-      url: '/maintenance-plans/', params, filename: 'piani_manutenzione',
+      url: '/maintenance-plans/', params, filename: dev ? 'piani_manutenzione_device' : 'piani_manutenzione',
       columns: [
         { label: 'Piano', getValue: (r) => r.title },
         { label: 'Cliente', getValue: (r) => r.customer_name ?? '' },
-        { label: 'Tipi', getValue: (r) => (r.inventory_type_labels ?? []).join(', ') },
+        { label: dev ? TARGET_LABEL.device : 'Tipi', getValue: (r) => (r.target === 'device' ? String(r.covered_count ?? 0) : (r.inventory_type_labels ?? []).join(', ')) },
         { label: 'Cadenza', getValue: (r) => scheduleText(r) },
         { label: 'Inventari coperti', getValue: (r) => String(r.covered_count ?? '') },
         { label: 'Da fare', getValue: (r) => String(r.todo_count ?? '') },
@@ -231,26 +254,24 @@ export default function MaintenancePlans() {
     <Stack spacing={0} sx={{ height: '100%' }}>
       <PageHead
         title="Manutenzione"
-        inline={<SectionNav current="plans" />}
-        actions={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setDlg({ plan: null })}>Nuovo piano</Button> : null}
+        tab={<MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} />}
+        inline={<><SectionNav current="plans" />{canDevices ? <MtTargetSwitch value={target} onChange={setTarget} otherOverdue={otherOverdue} /> : null}</>}
+        primary={canAdd ? <Button variant="contained" startIcon={<CampoIcon name="plus" size={16} />} onClick={() => setDlg({ plan: null })}>Nuovo piano</Button> : null}
       />
-      <Box sx={{ mb: 1.5 }}><MtAreaSwitch areas={areas} value={areaChoice} onChange={setAreaChoice} myArea={myArea} canSeeAll={canSeeAllAreas} /></Box>
-      <KpiStrip label="Indicatori piani">
-        <KpiTile label="Piani in corso" value={stats ? stats.active : '—'} unit={stats ? `${stats.customers} clienti` : undefined} sub={stats ? <><b>{stats.covered}</b>&nbsp;inventari coperti</> : null} />
-        <KpiTile label="Completati nel ciclo" active={view === 'completed'} onClick={() => setView(view === 'completed' ? 'active' : 'completed')}
-          value={stats ? stats.completed : '—'} unit={stats ? `di ${stats.active}` : undefined} sub={stats ? <><b>{stats.done}</b>&nbsp;manutenzioni eseguite su {stats.covered}</> : null} />
-        <KpiTile label="Con scadute" active={view === 'overdue'} onClick={() => setView(view === 'overdue' ? 'active' : 'overdue')}
-          value={stats ? stats.with_overdue : '—'} sub="piani con almeno un inventario in ritardo" />
-        <KpiTile label="Copertura complessiva" value={stats ? `${pct}%` : '—'} sub="eseguite sul totale del ciclo corrente">
-          {stats ? <Meter value={pct} label="Copertura complessiva" /> : null}
-        </KpiTile>
-      </KpiStrip>
 
       <Box sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: 'none' }}>
-        <ViewTabs value={view} onChange={setView} tabs={[
-          { key: 'active', label: 'In corso', count: stats?.active },
-          { key: 'overdue', label: 'Con scadute', count: stats?.with_overdue },
-          { key: 'completed', label: 'Completati', count: stats?.completed },
+        <ViewTabs value={view} onChange={setView} numbers
+          aside={stats ? (
+            <>
+              <ViewAsideLabel>Copertura complessiva · <b>{pct}%</b></ViewAsideLabel>
+              <Box sx={{ my: '-2px' }}><Meter value={pct} label="Copertura complessiva" /></Box>
+              <Box component="span" sx={{ fontSize: 11.5, whiteSpace: 'nowrap', '& b': { color: 'text.primary', fontWeight: 650 } }}><b>{stats.done}</b> eseguite su {stats.covered} nel ciclo corrente</Box>
+            </>
+          ) : null}
+          tabs={[
+          { key: 'active', label: 'In corso', count: stats?.active, ctx: stats ? <><b>{stats.customers}</b> clienti · <b>{stats.covered}</b> {dev ? 'device' : 'inventari'}</> : null },
+          { key: 'overdue', label: 'Con scadute', count: stats?.with_overdue, tone: 'alert', ctx: 'almeno uno in ritardo' },
+          { key: 'completed', label: 'Completati', count: stats?.completed, ctx: stats ? <>nel ciclo, di {stats.active}</> : null },
           { key: 'archived', label: 'Archiviati', count: stats?.archived },
         ]} />
         <EntityListCard
@@ -260,12 +281,11 @@ export default function MaintenancePlans() {
           header={<TableBar filters={activeFilters} onRemoveFilter={() => setCustomerF('', opts)} onClearFilters={() => setCustomerF('', opts)} q={grid.q} onQChange={grid.setQ} searchPlaceholder="Cerca piano, cliente, tipo…" onExport={exportVisible} exporting={exporting} />}
           toolbar={{ compact: true, q: grid.q, onQChange: grid.setQ, searchLabel: 'Cerca piani…' }}
           grid={{
-            pageKey: 'maintenance-plans-v2',
+            pageKey: dev ? 'maintenance-plans-device' : 'maintenance-plans-v2',
             autoHeight: true,
-            rowHeight: 54,
             username: me?.username,
             filterConfig,
-            emptyState: view === 'overdue' ? { title: 'Nessun piano con scadute', subtitle: 'Tutti i piani sono in regola.' } : view === 'completed' ? { title: 'Nessun piano completato', subtitle: 'I piani compaiono qui quando tutti gli inventari del ciclo sono registrati.' } : { title: 'Nessun piano', subtitle: 'Crea un piano per programmare le manutenzioni di un cliente.' },
+            emptyState: view === 'overdue' ? { title: 'Nessun piano con scadute', subtitle: 'Tutti i piani sono in regola.' } : view === 'completed' ? { title: 'Nessun piano completato', subtitle: dev ? 'I piani compaiono qui quando tutti i device del ciclo sono registrati.' : 'I piani compaiono qui quando tutti gli inventari del ciclo sono registrati.' } : { title: 'Nessun piano', subtitle: 'Crea un piano per programmare le manutenzioni di un cliente.' },
             rows, columns, loading, rowCount,
             paginationModel: grid.paginationModel,
             onPaginationModelChange: grid.onPaginationModelChange,
@@ -295,12 +315,13 @@ export default function MaintenancePlans() {
           onDelete={() => setDelPlan(detail)}
           onRestore={() => void doRestore(detail)}
           onPdf={() => pdf(detail)}
-          onTodo={() => navigate(`/maintenance?m_plan=${detail.id}`)}
+          onTodo={() => navigate(`/maintenance?m_plan=${detail.id}&${mtTargetQuery(detail.target)}`)}
+          onChanged={() => { reloadAll(); api.get<PlanRow>(`/maintenance-plans/${detail.id}/`).then((r) => setDetail(r.data)).catch(() => {}) }}
         />
       ) : null}
 
       <RowContextMenu open={Boolean(ctx)} anchorPosition={ctx ? { top: ctx.y, left: ctx.x } : undefined} onClose={() => setCtx(null)} items={ctxItems} />
-      <PlanDialog open={dlg !== null} plan={dlg?.plan ?? null} customers={customers} areas={areas} myArea={myArea} onClose={() => setDlg(null)}
+      <PlanDialog open={dlg !== null} plan={dlg?.plan ?? null} customers={customers} areas={areas} myArea={myArea} defaultTarget={target} onClose={() => setDlg(null)}
         onSaved={(id) => { setDlg(null); reloadAll(); setCardReload((n) => n + 1); setOpenId(id) }} />
       <ConfirmDeleteDialog open={Boolean(delPlan)} busy={delBusy} title="Spostare il piano nel cestino?" description={`«${delPlan?.title ?? ''}» verrà spostato nel cestino e potrà essere ripristinato.`} onClose={() => setDelPlan(null)} onConfirm={() => void doDelete()} />
     </Stack>

@@ -29,6 +29,19 @@ def _append_blocker(blockers: list[dict[str, Any]], label: str, rel) -> None:
         blockers.append({"label": label, "count": int(count)})
 
 
+def _signed_q():
+    from maintenance.models import signed_events_q
+    return signed_events_q()
+
+
+def _append_signed_blocker(blockers: list[dict[str, Any]], events_rel, label: str = "rapportini firmati") -> None:
+    """I rapportini firmati non si eliminano mai definitivamente: contano come blocco anche
+    se sono nel Cestino (il PROTECT del modello resta l'ultima difesa)."""
+    count = events_rel.filter(_signed_q()).distinct().count()
+    if count:
+        blockers.append({"label": label, "count": int(count)})
+
+
 def _purge_soft_deleted_children(obj: Any) -> None:
     """Hard-delete all soft-deleted (deleted_at__isnull=False) dependent rows
     that would otherwise trigger a DB-level ProtectedError when the parent is purged.
@@ -48,6 +61,13 @@ def _purge_soft_deleted_children(obj: Any) -> None:
 
     if isinstance(obj, Tech):
         obj.events.filter(deleted_at__isnull=False).delete()
+        return
+
+    from device.models import Device
+
+    if isinstance(obj, Device):
+        obj.maintenance_events.filter(deleted_at__isnull=False).delete()
+        obj.maintenance_memberships.all().delete()
         return
 
     if isinstance(obj, Inventory):
@@ -71,9 +91,23 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
 
     from crm.models import Customer, Site, Contact
     from inventory.models import Inventory
-    from maintenance.models import MaintenancePlan, Tech
+    from maintenance.models import MaintenanceEvent, MaintenancePlan, Tech
 
     blockers: list[dict[str, Any]] = []
+
+    if isinstance(obj, MaintenanceEvent):
+        if hasattr(obj, "report") or obj.signed_with_id:
+            blockers.append({"label": "rapportini firmati", "count": 1})
+        return blockers
+
+    from purchaseorders.models import PurchaseOrderEntry
+
+    if isinstance(obj, PurchaseOrderEntry):
+        # Anche con il rapportino nel Cestino: i firmati non si eliminano mai definitivamente.
+        count = obj.signed_reports.count()
+        if count:
+            blockers.append({"label": "rapportini firmati", "count": int(count)})
+        return blockers
 
     if isinstance(obj, Customer):
         _append_blocker(blockers, "siti", obj.sites)
@@ -94,18 +128,29 @@ def get_purge_blockers(obj: Any) -> list[dict[str, Any]]:
 
     if isinstance(obj, Inventory):
         if hasattr(obj, "maintenance_events"):
-            _append_blocker(blockers, "rapportini manutenzione", obj.maintenance_events)
+            _append_blocker(blockers, "rapportini manutenzione", obj.maintenance_events.exclude(_signed_q()))
+            _append_signed_blocker(blockers, obj.maintenance_events)
         if hasattr(obj, "notifications"):
             _append_blocker(blockers, "notifiche manutenzione", obj.notifications)
         return blockers
 
     if isinstance(obj, MaintenancePlan):
-        _append_blocker(blockers, "rapportini manutenzione", obj.events)
+        _append_blocker(blockers, "rapportini manutenzione", obj.events.exclude(_signed_q()))
+        _append_signed_blocker(blockers, obj.events)
         _append_blocker(blockers, "notifiche manutenzione", obj.notifications)
         return blockers
 
     if isinstance(obj, Tech):
-        _append_blocker(blockers, "rapportini manutenzione", obj.events)
+        _append_blocker(blockers, "rapportini manutenzione", obj.events.exclude(_signed_q()))
+        _append_signed_blocker(blockers, obj.events)
+        return blockers
+
+    from device.models import Device
+
+    if isinstance(obj, Device):
+        # Etichetta neutra: il cestino dei device si usa anche dal Portal, che non vede la manutenzione.
+        _append_blocker(blockers, "dati collegati", obj.maintenance_events.exclude(_signed_q()))
+        _append_signed_blocker(blockers, obj.maintenance_events, label="dati collegati")
         return blockers
 
     return blockers

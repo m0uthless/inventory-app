@@ -7,8 +7,9 @@ import { api } from '@shared/api/client'
 import type { DashTone } from '../../../theme/palettes'
 import WidgetShell, { WidgetNote, WidgetOffChip } from './WidgetShell'
 import { ANIM_CLASS } from './tints'
+import { nameInitials } from '@shared/utils/initials'
 
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((x) => x[0]).join('').slice(0, 2).toUpperCase()
+const initials = (n: string) => nameInitials(n, { fallback: '' })
 
 function Ava({ name, src, tone, size = 28 }: { name: string; src?: string | null; tone: DashTone; size?: number }) {
   return (

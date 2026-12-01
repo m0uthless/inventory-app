@@ -1,12 +1,11 @@
 import * as React from 'react'
-import { Box, Button, ButtonBase, Checkbox, IconButton, Typography } from '@mui/material'
-import CheckIcon from '@mui/icons-material/Check'
+import { Box, Button, ButtonBase, IconButton, Typography } from '@mui/material'
 import { apiErrorToMessage } from '@shared/api/error'
 import { useToast } from '@shared/ui/toast'
 import { CampoIcon } from '../../ui/campo'
 import { daysLabel } from '../contracts/contractModel'
 import type { TodoRow } from '../../pages/maintenanceTypes'
-import { dueStateOf, isoOf, parseIso, rowKey, todayIso, type DueState, type TodoStats } from './mtModel'
+import { dueStateOf, isoOf, parseIso, rowKey, rowName, todayIso, type DueState, type TodoStats } from './mtModel'
 import { DueStateBadge } from './mtUi'
 import { fetchAll } from '../../api/fetchAll'
 
@@ -15,10 +14,6 @@ type Props = {
   /** Filtri cliente / piano / tipo / ricerca, gli stessi dell'elenco. */
   params: Record<string, unknown>
   reloadKey: unknown
-  checked: Set<string>
-  onToggle: (r: TodoRow) => void
-  onToggleMany: (rows: TodoRow[]) => void
-  onRegister: (rows: TodoRow[]) => void
   onOpen: (r: TodoRow) => void
 }
 
@@ -31,7 +26,8 @@ const DOW = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom']
 const worstOf = (rows: TodoRow[]): DueState | null => (rows.some((r) => dueStateOf(r.next_due_date) === 'overdue') ? 'overdue' : rows.some((r) => dueStateOf(r.next_due_date) === 'next30') ? 'next30' : rows.length ? 'later' : null)
 
 /** Scadenze sul calendario: carico dei 12 mesi, mese con i clienti giorno per giorno, pannello del giorno. */
-export default function MaintenanceCalendar({ stats, params, reloadKey, checked, onToggle, onToggleMany, onRegister, onOpen }: Props) {
+/** Calendario delle scadenze: solo da guardare; un clic apre la scheda (anch'essa in sola lettura). */
+export default function MaintenanceCalendar({ stats, params, reloadKey, onOpen }: Props) {
   const toast = useToast()
   const now = new Date()
   const [month, setMonth] = React.useState(new Date(now.getFullYear(), now.getMonth(), 1))
@@ -59,7 +55,6 @@ export default function MaintenanceCalendar({ stats, params, reloadKey, checked,
   const onDay = (iso: string) => rows.filter((r) => r.next_due_date === iso)
   const side = day ? onDay(day) : overdue
   const groups = Object.entries(side.reduce<Record<string, TodoRow[]>>((a, r) => { (a[`${r.customer_name}${r.site_name ? ` · ${r.site_name}` : ''}`] ||= []).push(r); return a }, {}))
-  const selected = [...rows, ...overdue].filter((r, i, a) => checked.has(rowKey(r)) && a.findIndex((x) => rowKey(x) === rowKey(r)) === i)
 
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0,1fr) 340px' }, bgcolor: 'archie.surface2' }}>
@@ -153,26 +148,18 @@ export default function MaintenanceCalendar({ stats, params, reloadKey, checked,
             <React.Fragment key={g}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, px: 0.75, pt: 1, fontSize: 11.5, fontWeight: 650 }}>
                 <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{g}</Box>
-                <Box component="button" type="button" onClick={() => onToggleMany(its)} sx={{ border: 0, p: 0, bgcolor: 'transparent', font: 'inherit', fontSize: 12, color: 'primary.main', cursor: 'pointer', fontWeight: 550, flex: 'none' }}>
-                  {its.every((r) => checked.has(rowKey(r))) ? 'deseleziona' : 'seleziona'}
-                </Box>
               </Box>
               {its.map((r) => (
-                <Box key={rowKey(r)} sx={{ display: 'grid', gridTemplateColumns: 'auto minmax(0,1fr) auto', gap: 0.75, alignItems: 'center', bgcolor: 'background.paper', border: '1px solid', borderColor: checked.has(rowKey(r)) ? 'archie.fieldLine' : 'divider', borderRadius: '8px', p: '4px 10px 4px 2px' }}>
-                  <Checkbox size="small" checked={checked.has(rowKey(r))} onChange={() => onToggle(r)} slotProps={{ input: { 'aria-label': `Seleziona ${r.inventory_name}` } }} />
+                <Box key={rowKey(r)} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 0.75, alignItems: 'center', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', borderRadius: '8px', p: '6px 10px' }}>
                   <ButtonBase onClick={() => onOpen(r)} sx={{ display: 'block', textAlign: 'left', minWidth: 0, borderRadius: '4px' }}>
-                    <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600 }}>{r.inventory_name}</Typography>
-                    <Typography noWrap sx={{ fontSize: 11.5, color: 'text.secondary' }}>{r.plan_title}{r.knumber ? ` · ${r.knumber}` : ''}</Typography>
+                    <Typography noWrap sx={{ fontSize: 12.5, fontWeight: 600 }}>{rowName(r)}</Typography>
+                    <Typography noWrap sx={{ fontSize: 11.5, color: 'text.secondary' }}>{r.plan_title}{r.target === 'device' ? (r.serial_number ? ` · SN ${r.serial_number}` : '') : r.knumber ? ` · ${r.knumber}` : ''}</Typography>
                   </ButtonBase>
                   {day ? <DueStateBadge due={r.next_due_date} /> : <Typography sx={{ fontSize: 12, fontWeight: 600, color: 'error.main', whiteSpace: 'nowrap' }}>{daysLabel(r.next_due_date)}</Typography>}
                 </Box>
               ))}
             </React.Fragment>
           ))}
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: '10px 12px', borderTop: '1px solid', borderColor: 'divider' }}>
-          <Typography sx={{ flex: 1, fontSize: 12, color: 'text.secondary' }}>{selected.length ? <><b>{selected.length}</b> selezionate</> : 'Seleziona per registrare insieme'}</Typography>
-          <Button size="small" variant="contained" disabled={!selected.length} startIcon={<CheckIcon />} onClick={() => onRegister(selected)}>Registra</Button>
         </Box>
       </Box>
     </Box>

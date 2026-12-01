@@ -13,7 +13,7 @@ vi.mock('@shared/api/client', () => ({ api }))
 vi.mock('@shared/ui/toast', () => ({ useToast: () => toast }))
 vi.mock('../../ui/AddressMap', () => ({ default: () => null }))
 
-const detail = { id: 2, code: '002', name: 'Azienda USL di Imola', display_name: 'AUSL Imola', city: 'Imola', province: 'BO', vat_number: '', tax_code: '', status: 1, status_label: 'Philips', notes: '', has_vpn: false }
+const detail = { id: 2, code: '002', name: 'Azienda USL di Imola', display_name: 'AUSL Imola', city: 'Imola', province: 'BO', vat_number: '', tax_code: '', notes: '', has_vpn: false }
 const LISTS: Record<string, unknown[]> = {
   '/issues/': [{ id: 1041, title: 'Worklist vuota sulla CT 2', status: 'in_progress', status_label: 'In lavorazione', site: 10, site_name: 'S. Maria della Scaletta' }],
   '/sites/': [{ id: 10, name: 'Ospedale S. Maria della Scaletta', address_line1: 'Via Montericco 4', city: 'Imola' }],
@@ -24,8 +24,8 @@ const LISTS: Record<string, unknown[]> = {
 const show = (props: Partial<CustomerDetailModalProps> = {}) => {
   const onSaved = vi.fn()
   render(<ThemeProvider theme={theme}><MemoryRouter>
-    <CustomerDetailModal detail={detail} loading={false} statuses={[{ id: 1, label: 'Philips' }, { id: 2, label: 'Biotron' }]} vendorColor={() => '#3f7fbf'}
-      canChange canDelete canEditVpn showContracts={false} showDevices={false} canEditDevices={false} address={null}
+    <CustomerDetailModal detail={detail} loading={false}
+      canChange canDelete canEditVpn showContracts={false} showDevices={false} canAddDevices={false} address={null}
       onClose={vi.fn()} onSaved={onSaved} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onEditVpn={vi.fn()} onNewIssue={vi.fn()} {...props} />
   </MemoryRouter></ThemeProvider>)
   return { onSaved }
@@ -86,6 +86,30 @@ describe('CustomerDetailModal', () => {
     expect(toast.error).toHaveBeenCalledWith('Salva o annulla le modifiche prima di aprire un altro record.')
   })
 
+  it('nessuna traccia del vendor, né in lettura né in modifica', async () => {
+    show()
+    expect(await screen.findByText('Worklist vuota sulla CT 2')).toBeInTheDocument()
+    expect(screen.queryByText('Vendor')).not.toBeInTheDocument()
+    await openEdit()
+    expect(screen.queryByText('Vendor')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Vendor')).not.toBeInTheDocument()
+  })
+
+  it('«Aggiungi device» segue il permesso di creare device, non quello di modificarli', async () => {
+    const { unmount } = render(<ThemeProvider theme={theme}><MemoryRouter>
+      <CustomerDetailModal detail={detail} loading={false} canChange canDelete canEditVpn showContracts={false} showDevices canAddDevices={false} address={null}
+        onClose={vi.fn()} onSaved={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onEditVpn={vi.fn()} onNewIssue={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByText('Nessun device seguito per questo cliente.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aggiungi device' })).not.toBeInTheDocument()
+    unmount()
+    render(<ThemeProvider theme={theme}><MemoryRouter>
+      <CustomerDetailModal detail={detail} loading={false} canChange canDelete canEditVpn showContracts={false} showDevices canAddDevices address={null}
+        onClose={vi.fn()} onSaved={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={vi.fn()} onEditVpn={vi.fn()} onNewIssue={vi.fn()} />
+    </MemoryRouter></ThemeProvider>)
+    expect(await screen.findByRole('button', { name: 'Aggiungi device' })).toBeInTheDocument()
+  })
+
   it('senza permesso di modifica «Modifica» è spento', async () => {
     show({ canChange: false })
     fireEvent.click(await screen.findByRole('button', { name: 'Altre azioni' }))
@@ -99,8 +123,8 @@ describe('CustomerDetailModal', () => {
       return Promise.resolve({ data: LISTS[url] ?? [] })
     })
     render(<ThemeProvider theme={theme}><MemoryRouter>
-      <CustomerDetailModal detail={{ ...detail, has_vpn: true }} loading={false} statuses={[]} vendorColor={() => '#3f7fbf'}
-        canChange canDelete canEditVpn showContracts={false} showDevices={false} canEditDevices={false} address={null}
+      <CustomerDetailModal detail={{ ...detail, has_vpn: true }} loading={false}
+        canChange canDelete canEditVpn showContracts={false} showDevices={false} canAddDevices={false} address={null}
         onClose={vi.fn()} onSaved={vi.fn()} onEdit={vi.fn()} onDelete={vi.fn()} onRestore={vi.fn()} onCopy={onCopy} onEditVpn={vi.fn()} onNewIssue={vi.fn()} />
     </MemoryRouter></ThemeProvider>)
     const btn = await screen.findByRole('button', { name: 'Mostra la password VPN' })

@@ -18,6 +18,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from core.app_settings import int_setting
 from crm.models import Customer, Site, Contact, CustomerVpnAccess
 # Import a livello di modulo: inventory.models e issues.models importano
 # crm.models (non crm.api), quindi non si crea alcun ciclo.
@@ -74,7 +75,7 @@ class CustomerFilter(filters.FilterSet):
 
     class Meta:
         model = Customer
-        fields = ["status", "city", "province", "has_vpn", "has_contact"]
+        fields = ["city", "province", "has_vpn", "has_contact"]
 
     def filter_name_q(self, queryset, name, value):
         v = (value or "").strip()
@@ -96,7 +97,7 @@ class CustomerFilter(filters.FilterSet):
     def filter_contract_expiring(self, queryset, name, value):
         if value is None:
             return queryset
-        limit = timezone.localdate() + datetime.timedelta(days=CONTRACT_EXPIRING_DAYS)
+        limit = timezone.localdate() + datetime.timedelta(days=int_setting("contracts.expiring_days"))
         cond = Q(next_contract_end__isnull=False, next_contract_end__lte=limit)
         return queryset.filter(cond) if value else queryset.exclude(cond)
 
@@ -125,7 +126,6 @@ class CustomerFilter(filters.FilterSet):
         )
 
 # Finestra di "contratto in scadenza" per la vista e l'indicatore della pagina Clienti.
-CONTRACT_EXPIRING_DAYS = 60
 
 
 def _count_subquery(related_qs, *, distinct=False, group_field="customer_id"):
@@ -152,8 +152,6 @@ def _count_subquery(related_qs, *, distinct=False, group_field="customer_id"):
 
 class CustomerSerializer(CustomFieldsValidationMixin, serializers.ModelSerializer):
     custom_fields_entity = "customer"
-    status_key = serializers.CharField(source="status.key", read_only=True)
-    status_label = serializers.CharField(source="status.label", read_only=True)
 
     # Convenience/computed fields for list UI.
     # `city` legge dall'annotazione Coalesce del queryset (unica fonte di verità).
@@ -229,9 +227,6 @@ class CustomerSerializer(CustomFieldsValidationMixin, serializers.ModelSerialize
             "primary_contact_phone",
             "vat_number",
             "tax_code",
-            "status",
-            "status_key",
-            "status_label",
             "notes",
             "has_vpn",
             "assets_count",
@@ -292,8 +287,6 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
         "display_name",
         "city",
         "province",
-        "status_label",
-        "status__label",
         "primary_contact_name",
         "primary_contact_email",
         "primary_contact_phone",
@@ -360,11 +353,10 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
 
         # Il cliente segnaposto delle issue è soft-deleted di proposito: fuori anche dal
         # Cestino, così non si ripristina né si elimina per errore.
-        qs = Customer.objects.select_related("status").exclude(code=PLACEHOLDER_CUSTOMER_CODE)
+        qs = Customer.objects.exclude(code=PLACEHOLDER_CUSTOMER_CODE)
 
         # Annotate city for ordering/filtering (best-effort: supports common keys)
         qs = qs.annotate(
-            status_label=F("status__label"),
             city=Coalesce(
                 KeyTextTransform("city", "custom_fields"),
                 KeyTextTransform("citta", "custom_fields"),
@@ -480,7 +472,7 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
     def summary(self, request):
         """Indicatori della pagina Clienti (clienti attivi, non cestinati)."""
         qs = self.get_queryset().filter(deleted_at__isnull=True).order_by()
-        limit = timezone.localdate() + datetime.timedelta(days=CONTRACT_EXPIRING_DAYS)
+        limit = timezone.localdate() + datetime.timedelta(days=int_setting("contracts.expiring_days"))
         agg = qs.aggregate(
             total=Count("id"),
             sites=Sum("sites_count"),
@@ -494,7 +486,6 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
         top = top3[0] if top3 else None
         expiring = list(qs.filter(next_contract_end__isnull=False, next_contract_end__lte=limit).order_by("next_contract_end").values("id", "display_name", "name", "next_contract_end", "next_contract_title")[:12])
         nearest = expiring[0] if expiring else None
-        by_vendor = list(qs.values("status__key", "status__label").annotate(n=Count("id")).order_by("-n", "status__label"))
         extra = qs.aggregate(
             under_contract=Count("id", filter=Q(active_contracts_count__gt=0)),
             with_vpn=Count("id", filter=Q(has_vpn=True)),
@@ -522,7 +513,7 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
             "open_issues": agg["open_issues"] or 0,
             "top_open_issues": ({"id": top["id"], "name": top["display_name"] or top["name"], "count": top["open_issues_count"]} if top else None),
             "contracts_expiring": agg["contracts_expiring"] or 0,
-            "expiring_days": CONTRACT_EXPIRING_DAYS,
+            "expiring_days": int_setting("contracts.expiring_days"),
             "nearest_expiry": ({"id": nearest["id"], "name": nearest["display_name"] or nearest["name"], "date": nearest["next_contract_end"], "title": nearest["next_contract_title"]} if nearest else None),
             "incomplete": agg["incomplete"] or 0,
             "missing_vat": extra["missing_vat"] or 0,
@@ -532,7 +523,6 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
             "top_open_issues_list": [{"id": t["id"], "name": t["display_name"] or t["name"], "count": t["open_issues_count"]} for t in top3],
             "expiring": [{"id": e["id"], "name": e["display_name"] or e["name"], "date": e["next_contract_end"], "title": e["next_contract_title"], "days": (e["next_contract_end"] - today).days} for e in expiring],
             "growth": growth,
-            "by_vendor": [{"key": v["status__key"], "label": v["status__label"], "count": v["n"]} for v in by_vendor],
         })
 
     # ── Export Excel flat (cliente → siti → inventory) ─────────────────────
@@ -568,7 +558,7 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
         )
 
         headers = [
-            "Cliente codice", "Cliente nome", "Cliente città", "Cliente provincia", "Cliente stato",
+            "Cliente codice", "Cliente nome", "Cliente città", "Cliente provincia",
             "Sito nome", "Sito indirizzo", "Sito città", "Sito provincia", "Sito stato",
             "Asset nome", "Asset tipo", "K-Number", "Numero seriale", "Hostname",
             "IP locale", "IP SRSA", "Produttore", "Modello", "Asset stato",
@@ -599,7 +589,6 @@ class CustomerViewSet(PortalScopedMixin, PurgeActionMixin, RestoreActionMixin, S
             customer.name or "",
             customer.city or "",  # annotato da get_queryset() (Coalesce su custom_fields), presente anche via get_object()
             customer.province or "",
-            customer.status.label if customer.status_id else "",
         ]
 
         if inventories:

@@ -23,7 +23,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIClient
 
 from core.crypto import decrypt, is_encrypted
-from core.models import CustomerStatus, SiteStatus
+from core.models import SiteStatus
 from crm.models import Customer, Site
 from device.api import WIFI_CERT_MAX_BYTES
 from device.models import Device, DeviceStatus, DeviceType, DeviceWifi
@@ -73,17 +73,15 @@ def _auth_client(user) -> APIClient:
 
 
 def _make_device(user, *, suffix="a", wifi=True):
-    customer_status = CustomerStatus.objects.get_or_create(
-        key=f"wifi_e2e_cs_{suffix}", defaults={"label": "Active"},
-    )[0]
     site_status = SiteStatus.objects.get_or_create(
         key=f"wifi_e2e_ss_{suffix}", defaults={"label": "Active"},
     )[0]
     device_status = DeviceStatus.objects.get_or_create(name=f"Attivo_wifi_e2e_{suffix}")[0]
     device_type = DeviceType.objects.get_or_create(name=f"Modalita_wifi_e2e_{suffix}")[0]
-    customer = Customer.objects.create(name=f"WifiE2E_{suffix}", status=customer_status)
+    customer = Customer.objects.create(name=f"WifiE2E_{suffix}")
     site = Site.objects.create(customer=customer, name="HQ", status=site_status)
     return Device.objects.create(
+        vendor="Biotron",  # seguito: visibile anche in contesto Archie (spec 2026-11-21)
         customer=customer, site=site, type=device_type, status=device_status,
         wifi=wifi, created_by=user, updated_by=user,
     )
@@ -548,12 +546,7 @@ def test_portal_user_cannot_see_wifi_of_another_customer():
 def test_portal_user_cannot_create_wifi_for_device_of_another_customer():
     admin = _superuser()
     device_b = _make_device(admin, suffix="tenantwifiwriteb")
-    other_customer = Customer.objects.create(
-        name="TenantWriteA",
-        status=CustomerStatus.objects.get_or_create(
-            key="wifi_e2e_cs_tenantwritea", defaults={"label": "Active"},
-        )[0],
-    )
+    other_customer = Customer.objects.create(name="TenantWriteA")
 
     portal_user = _portal_user(other_customer, can_edit=True, can_view_secrets=True)
     client = _auth_client(portal_user)

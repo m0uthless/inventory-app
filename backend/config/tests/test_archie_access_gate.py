@@ -34,10 +34,10 @@ def _login(client, username: str, **extra):
     )
 
 
-def _portal_profile(user, customer_status):
+def _portal_profile(user):
     from portal.models import PortalUserProfile
 
-    customer = Customer.objects.create(name="Cliente portal", status=customer_status)
+    customer = Customer.objects.create(name="Cliente portal")
     profile = PortalUserProfile.objects.create(user=user, customer=customer)
     profile.customers.set([customer])
     return profile
@@ -61,9 +61,9 @@ def test_login_without_ambito_with_access_archie_is_unchanged(client):
     assert resp.json()["ambito"] == "site-repo"
 
 
-def test_portal_only_user_without_ambito_lands_on_portal(client, customer_status):
+def test_portal_only_user_without_ambito_lands_on_portal(client):
     user = _user("cliente")
-    _portal_profile(user, customer_status)
+    _portal_profile(user)
 
     resp = _login(client, "cliente")
 

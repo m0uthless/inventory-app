@@ -18,7 +18,6 @@ from django.contrib.auth.models import Permission
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from core.models import CustomerStatus
 from crm.models import Contact, Customer
 from core.testing import make_archie_user
 
@@ -46,12 +45,8 @@ def _auth_client(user) -> APIClient:
 
 
 def _make_customer(user) -> Customer:
-    cs = CustomerStatus.objects.get_or_create(
-        key="active_contact", defaults={"label": "Active"}
-    )[0]
     return Customer.objects.create(
         name=f"Co_{uuid.uuid4().hex[:4]}",
-        status=cs,
         created_by=user,
         updated_by=user,
     )

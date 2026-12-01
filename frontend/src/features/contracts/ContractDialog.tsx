@@ -18,7 +18,7 @@ import {
   AmountPreview, CodeTitle, CustomerField, Group, NotesField, PdfField, PeriodFields, PeriodPreview,
   SellerCompany, StatusChips, TypeCards, TypeChips, ValueBilling,
 } from './ContractFormParts'
-import { CONTRACT_STATUS_OPTIONS, type CompanyOption, type ContractDetail, type CustomerOption, type Seller } from './types'
+import { CONTRACT_STATUS_OPTIONS, type ContractDetail, type CustomerOption, type Seller } from './types'
 
 export type ContractDialogProps = {
   open: boolean
@@ -28,8 +28,8 @@ export type ContractDialogProps = {
   initialCustomer?: number | null
   customers: CustomerOption[]
   sellers: Seller[]
-  /** Scelte per la Società (`/customer-statuses/`). */
-  companies: CompanyOption[]
+  /** Scelte per la Società: l'elenco «Vendor» delle Impostazioni (`/vendors/`). */
+  companies: string[]
   /** `contracts.view_contract_value`: senza, valore e PDF non sono né mostrati né inviati. */
   canViewValue: boolean
   onClose: () => void
@@ -164,7 +164,7 @@ export default function ContractDialog({ open, contract, initialCustomer = null,
           <>
             <CustomerField {...parts} customers={customers} autoFocus />
             <TypeCards {...parts} />
-            <SellerCompany {...parts} sellers={sellers} companies={companies} customers={customers} />
+            <SellerCompany {...parts} sellers={sellers} companies={companies} />
           </>
         ) : step === 1 ? (
           <>
@@ -226,7 +226,7 @@ export default function ContractDialog({ open, contract, initialCustomer = null,
               <CustomerField {...parts} customers={customers} fallbackName={contract?.customer_name} />
               <TypeChips {...parts} />
               <StatusChips {...parts} />
-              <SellerCompany {...parts} sellers={sellers} companies={companies} customers={customers} />
+              <SellerCompany {...parts} sellers={sellers} companies={companies} />
               <CodeTitle {...parts} title={title} autoTitle={autoTitle} />
             </Group>
             <Group n={2} title="Periodo"><PeriodFields {...parts} /></Group>

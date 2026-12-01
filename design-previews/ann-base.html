@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · Comunicazioni · ARCHIE</title>
+<style>
+@font-face { font-family: "Geist"; src: url("fonts/Geist-300_800-normal.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }
+:root {
+  color-scheme: light;
+  --primary: #1f6b5c; --bg: #eef2f1; --surface: #fff; --surface-2: #f5f8f7; --border: #d5dedb; --border-strong: #c2cfcb; --text: #15201e; --muted: #5b6b67; --faint: #6f807b;
+  --verde-bg: #e2f0eb; --verde-ink: #17463c; --verde-mid: #2f7f6d; --dark: #1c4f45; --dark-ink: #eaf5f1;
+  --salvia-bg: #ecf3ef; --salvia-ink: #1f5a4d; --salvia-mid: #6aa898;
+  --acciaio-bg: #e7eef4; --acciaio-ink: #2b4258; --acciaio-mid: #6f8fa8;
+  --danger: #b42318; --danger-bg: #fbe4e1; --warn: #9a5b00; --warn-bg: #fbefd9; --focus: 0 0 0 3px rgb(31 107 92 / .28);
+  --shadow: 0 12px 32px -12px rgb(16 40 34 / .22), 0 2px 6px rgb(16 40 34 / .06);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #5fb8a3; --bg: #101716; --surface: #151e1c; --surface-2: #1a2523; --border: #2a3734; --border-strong: #35453f; --text: #e4ecea; --muted: #93a4a0; --faint: #8a9b97;
+  --verde-bg: #183a33; --verde-ink: #a6e3d3; --verde-mid: #5fb8a3; --dark: #173b34; --dark-ink: #e4f2ee;
+  --salvia-bg: #1a2d28; --salvia-ink: #b5d4cb; --salvia-mid: #6aa898;
+  --acciaio-bg: #1c2834; --acciaio-ink: #c4d4e4; --acciaio-mid: #7e9cbb;
+  --danger: #f07a6c; --danger-bg: #3a1d1a; --warn: #e0a43a; --warn-bg: #3a2c12; --focus: 0 0 0 3px rgb(95 184 163 / .35); --shadow: 0 16px 40px -12px rgb(0 0 0 / .6);
+}
+* { box-sizing: border-box; }
+::selection { background: color-mix(in srgb, var(--primary) 28%, transparent); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Geist, system-ui, sans-serif; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 120px; display: grid; gap: 18px; }
+h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.note { margin: 0; font-size: 13px; color: var(--muted); max-width: 72ch; }
+.stage { display: grid; grid-template-columns: 420px 260px 210px; gap: 14px; align-items: start; }
+.side { border-radius: 14px; height: 238px; padding: 16px 18px; }
+.side.dark { background: var(--dark); color: var(--dark-ink); }
+.side.paper { background: var(--surface-2); border: 1px solid var(--border); }
+.side b { font-size: 15px; } .side p { margin: 8px 0 0; font-size: 12.5px; opacity: .75; }
+.how { margin-top: 14px !important; font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; margin: 0; padding-left: 18px; max-width: 80ch; }
+.how b { color: var(--text); font-weight: 600; }
+
+/* Guscio comune del widget, come WidgetShell */
+.w { height: 238px; border-radius: 14px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; position: relative; }
+.w.paper { background: var(--surface); border: 1px solid var(--border); }
+.w.acciaio { background: var(--acciaio-bg); color: var(--acciaio-ink); }
+.wh { display: flex; align-items: center; gap: 8px; padding: 14px 16px 8px; font-weight: 650; font-size: 15px; flex: none; }
+.wh .end { margin-left: auto; display: flex; align-items: center; gap: 4px; font-weight: 500; }
+.icb { width: 26px; height: 26px; border: 0; border-radius: 7px; background: none; color: inherit; display: inline-grid; place-items: center; cursor: pointer; }
+.icb:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.icb:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: none; box-shadow: var(--focus); }
+.icb[disabled] { opacity: .35; cursor: default; background: none; }
+svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.count { font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.w.acciaio .count { color: color-mix(in srgb, var(--acciaio-ink) 75%, transparent); }
+.cat { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 5px; font-size: 10.5px; font-weight: 650; flex: none; white-space: nowrap; }
+.cat.news { color: var(--acciaio-ink); background: color-mix(in srgb, var(--acciaio-mid) 22%, transparent); }
+.cat.warning { color: var(--danger); background: var(--danger-bg); }
+.cat.maintenance { color: var(--salvia-ink); background: color-mix(in srgb, var(--salvia-mid) 24%, transparent); }
+.new { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); flex: none; }
+.meta { font-size: 11.5px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.body { font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; color: var(--muted); margin: 0; }
+.scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.acc, .bl { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); }
+.staff-only { display: none; }
+body.staff .staff-only { display: inline-flex; align-items: center; }
+body.staff .icb.staff-only { display: inline-grid; }
+
+/* A · Fisarmonica */
+.acc { list-style: none; margin: 0; padding: 0 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; flex: 1; min-height: 0; align-content: start; }
+.acc li { border-radius: 10px; transition: background .18s; min-width: 0; }
+.acc li[aria-expanded="true"] { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); }
+.acc .hd { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 8px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.acc .hd:hover { background: var(--surface-2); }
+.acc .t { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.acc .chev { transition: transform .2s cubic-bezier(.2,.8,.2,1); color: var(--faint); }
+.acc li[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.acc .pn { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s cubic-bezier(.2,.8,.2,1); }
+.acc li[aria-expanded="true"] .pn { grid-template-rows: 1fr; }
+.acc .pn > div { overflow: hidden; }
+.acc .pn .in { padding: 0 10px 8px 10px; display: grid; gap: 4px; }
+.acc .pn .body { max-height: 76px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+.acc .by { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--faint); }
+.acc .by .sp { flex: 1; }
+
+/* B · Sfoglia */
+.pg { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px 12px; gap: 8px; }
+.pg .card { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 11px; background: color-mix(in srgb, var(--surface) 82%, transparent); }
+:root[data-theme="dark"] .pg .card { background: rgb(255 255 255 / .05); }
+.pg .top { display: flex; align-items: center; gap: 8px; }
+.pg .t { font-size: 14px; font-weight: 650; color: var(--text); line-height: 1.3; }
+.pg .card .scroll { flex: 1; min-height: 0; }
+.pg .card .body { color: var(--muted); }
+.pg .foot { display: flex; align-items: center; gap: 8px; }
+.dots { display: flex; gap: 5px; flex: 1; }
+.dots button { width: 22px; height: 6px; border-radius: 3px; border: 0; padding: 0; cursor: pointer; background: color-mix(in srgb, var(--acciaio-mid) 35%, transparent); transition: background .2s, width .2s; }
+.dots button[aria-current="true"] { width: 34px; background: var(--acciaio-ink); }
+.dots button.warning { background: color-mix(in srgb, var(--danger) 45%, transparent); }
+.dots button.warning[aria-current="true"] { background: var(--danger); }
+.pg .fade { animation: fade .26s cubic-bezier(.2,.8,.2,1); }
+@keyframes fade { from { opacity: .3; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* C · Bacheca con lettura */
+.bl { list-style: none; margin: 0; padding: 0 8px 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; flex: 1; min-height: 0; align-content: start; }
+.bl button { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 2px 10px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.bl button:hover { background: var(--surface-2); }
+.bl .l1 { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.bl .t { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl .ex { grid-column: 1 / -1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 0; }
+.rd { position: absolute; inset: 0; background: var(--surface); display: flex; flex-direction: column; transform: translateX(100%); visibility: hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s .28s; }
+.rd.open { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2,.8,.2,1); }
+.rd .rh { display: flex; align-items: center; gap: 6px; padding: 10px 12px 6px 8px; flex: none; }
+.rd .back { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px 0 4px; border: 0; border-radius: 7px; background: none; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.rd .back:hover { background: var(--verde-bg); }
+.rd .rb { flex: 1; min-height: 0; padding: 2px 16px 14px; display: grid; gap: 6px; align-content: start; }
+.rd .t { font-size: 15px; font-weight: 650; line-height: 1.3; }
+.rd .body { color: var(--text); opacity: .86; }
+
+/* Barra anteprima */
+.pv { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 4px; align-items: center; padding: 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); z-index: 10; font-size: 12.5px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 24px); }
+.pv button { height: 28px; padding: 0 10px; border-radius: 6px; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; display: inline-flex; align-items: center; }
+.pv button[aria-pressed="true"] { background: var(--verde-bg); color: var(--text); font-weight: 600; }
+.pv .lbl { color: var(--faint); padding: 0 4px; }
+.pv .sep { width: 1px; height: 18px; background: var(--border); }
+section[hidden] { display: none; }
+@media (max-width: 960px) { .stage { grid-template-columns: minmax(0, 1fr); } .side { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body class="staff">
+<div class="wrap">
+  <h1>Comunicazioni · tre proposte</h1>
+  <p class="note">Il widget nella sua misura vera sulla Dashboard (due colonne, altezza di una riga), accanto ai widget vicini. In tutte e tre ogni comunicazione si legge per intero, non solo l'ultima. Con «Staff» si vedono aggiungi, modifica ed elimina.</p>
+
+  <section data-v="A">
+    <div class="stage">
+      <div class="w paper" id="wa"></div>
+      <div class="side paper"><b>Contributor del mese</b><p>widget vicino</p></div>
+      <div class="side paper"><b>Compleanni</b><p>widget vicino</p></div>
+    </div>
+    <ul class="how">
+      <li><b>A · Fisarmonica.</b> Tutte le comunicazioni in fila con categoria, titolo e data. Si apre una alla volta, sul posto, con il testo intero e l'autore. All'arrivo è aperta la più nuova.</li>
+      <li>Il pallino verde segna quelle non ancora aperte da te. Modifica ed elimina stanno nella comunicazione aperta.</li>
+    </ul>
+  </section>
+
+  <section data-v="B" hidden>
+    <div class="stage">
+      <div class="w acciaio" id="wb"></div>
+      <div class="side paper"><b>Contributor del mese</b><p>widget vicino</p></div>
+      <div class="side paper"><b>Compleanni</b><p>widget vicino</p></div>
+    </div>
+    <ul class="how">
+      <li><b>B · Sfoglia.</b> Una comunicazione per volta, intera, su un foglio dentro il widget color acciaio. Si sfoglia con le frecce, con i trattini in basso o con ← → da tastiera; «2 di 5» dice dove sei.</li>
+      <li>Gli avvisi hanno il trattino rosso, così si vede subito se tra le altre ce n'è uno. Il testo lungo scorre dentro il foglio.</li>
+    </ul>
+  </section>
+
+  <section data-v="C" hidden>
+    <div class="stage">
+      <div class="w paper" id="wc"></div>
+      <div class="side paper"><b>Contributor del mese</b><p>widget vicino</p></div>
+      <div class="side paper"><b>Compleanni</b><p>widget vicino</p></div>
+    </div>
+    <ul class="how">
+      <li><b>C · Bacheca con lettura.</b> Elenco compatto: titolo e prima riga del testo per ognuna, così ne stanno quattro a colpo d'occhio. Un clic fa scorrere dentro il widget la comunicazione intera; «Tutte» torna all'elenco.</li>
+      <li>Niente finestre sopra la Dashboard: si legge e si torna indietro senza perdere il posto.</li>
+    </ul>
+  </section>
+</div>
+
+<nav class="pv" aria-label="Anteprima">
+  <span class="lbl">Variante</span>
+  <button data-set="A" aria-pressed="true">A · Fisarmonica</button>
+  <button data-set="B" aria-pressed="false">B · Sfoglia</button>
+  <button data-set="C" aria-pressed="false">C · Bacheca</button>
+  <span class="sep"></span>
+  <button id="staff" aria-pressed="true">Staff</button>
+  <button id="theme" aria-pressed="false">Scuro</button>
+</nav>
+
+<script>
+const I = {
+  mega: '<svg class="i" viewBox="0 0 24 24"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
+  plus: '<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  chev: '<svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  left: '<svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>',
+  right: '<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  edit: '<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z"/></svg>',
+  del: '<svg class="i" viewBox="0 0 24 24"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
+}
+const CAT = { news: 'News', warning: 'Avviso', maintenance: 'Manutenzione' }
+const A = [
+  { id: 1, cat: 'warning', title: 'Note spese di novembre entro venerdì 28', by: 'Laura Bianchi', date: '24 nov', isNew: true,
+    body: 'Le note spese di novembre vanno inviate da Rimborso spese entro venerdì 28.\nQuelle che arrivano dopo passano al mese di dicembre: l\'amministrazione chiude i conti lunedì 1.' },
+  { id: 2, cat: 'maintenance', title: 'Manutenzione VPN Romagna, sabato 29 dalle 7 alle 9', by: 'Marco Bassi', date: '20 nov', isNew: true,
+    body: 'Sabato 29 dalle 7 alle 9 la VPN verso AUSL Romagna è ferma per l\'aggiornamento del concentratore.\nChi è di reperibilità usa l\'accesso di riserva descritto nella Wiki («VPN Romagna · accesso di riserva»). Le credenziali sono nell\'inventario del firewall di Cesena.\nSe dopo le 9 la VPN non torna, aprite una issue nell\'area Romagna.' },
+  { id: 3, cat: 'news', title: 'Rapportini firmati dal telefono', by: 'Federico Mutuale', date: '18 nov', isNew: false,
+    body: 'Da oggi il rapportino di manutenzione si compila e si fa firmare dal cliente sul telefono: dalla scadenza, «Compila e firma».\nIl PDF finisce da solo nella scadenza, con il numero di Biotron o di Medical Imaging.' },
+  { id: 4, cat: 'news', title: 'Nuovo Archie in prova', by: 'Federico Mutuale', date: '11 nov', isNew: false,
+    body: 'Questa è la nuova versione di Archie. Segnalate quello che non va da «Bug e feature».' },
+  { id: 5, cat: 'maintenance', title: 'Aggiornamento PACS al Sant\'Orsola, giovedì notte', by: 'Marco Bassi', date: '6 nov', isNew: false,
+    body: 'Giovedì dalle 22 il PACS del Sant\'Orsola passa alla 4.4.553. Il fermo previsto è di due ore.' },
+]
+const head = (end) => `<div class="wh">${I.mega}<span>Comunicazioni</span><span class="end">${end}<button class="icb staff-only" aria-label="Nuova comunicazione" title="Nuova comunicazione">${I.plus}</button></span></div>`
+const staffActs = (a) => `<span class="staff-only" style="gap:2px"><button class="icb" aria-label="Modifica ${a.title}" title="Modifica">${I.edit}</button><button class="icb" aria-label="Elimina ${a.title}" title="Elimina">${I.del}</button></span>`
+
+// A
+let openA = 1
+function renderA() {
+  const el = document.getElementById('wa')
+  el.innerHTML = head(`<span class="count">${A.length}</span>`) + `<ul class="acc scroll">${A.map((a) => `
+    <li aria-expanded="${a.id === openA}">
+      <button class="hd" data-id="${a.id}" aria-controls="pa${a.id}">${a.isNew ? '<span class="new" title="Non ancora letta"></span>' : ''}<span class="cat ${a.cat}">${CAT[a.cat]}</span><span class="t">${a.title}</span><span class="meta">${a.date}</span>${I.chev}</button>
+      <div class="pn" id="pa${a.id}"><div><div class="in"><p class="body">${a.body}</p><div class="by"><span>${a.by}</span><span class="sp"></span>${staffActs(a)}</div></div></div></div>
+    </li>`).join('')}</ul>`
+  el.querySelectorAll('.hd').forEach((b) => b.onclick = () => { const id = +b.dataset.id; openA = openA === id ? 0 : id; const it = A.find((x) => x.id === id); it.isNew = false; renderA() })
+}
+
+// B
+let iB = 0
+function renderB(anim) {
+  const el = document.getElementById('wb'); const a = A[iB]
+  el.innerHTML = head(`<span class="count">${iB + 1} di ${A.length}</span>`) + `<div class="pg">
+    <div class="card${anim ? ' fade' : ''}" tabindex="0" aria-roledescription="comunicazione" aria-label="${a.title}">
+      <div class="top"><span class="cat ${a.cat}">${CAT[a.cat]}</span><span class="meta">${a.by} · ${a.date}</span><span style="flex:1"></span>${staffActs(a)}</div>
+      <div class="t">${a.title}</div>
+      <div class="scroll"><p class="body">${a.body}</p></div>
+    </div>
+    <div class="foot">
+      <div class="dots" role="tablist" aria-label="Comunicazioni">${A.map((x, i) => `<button role="tab" class="${x.cat === 'warning' ? 'warning' : ''}" aria-current="${i === iB}" aria-label="${x.title}" title="${x.title}" data-i="${i}"></button>`).join('')}</div>
+      <button class="icb" aria-label="Precedente" ${iB === 0 ? 'disabled' : ''} data-d="-1">${I.left}</button>
+      <button class="icb" aria-label="Successiva" ${iB === A.length - 1 ? 'disabled' : ''} data-d="1">${I.right}</button>
+    </div></div>`
+  el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => { iB = +b.dataset.i; renderB(true) })
+  el.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { iB = Math.max(0, Math.min(A.length - 1, iB + +b.dataset.d)); renderB(true) })
+}
+document.getElementById('wb').addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && iB < A.length - 1) { iB++; renderB(true) } if (e.key === 'ArrowLeft' && iB > 0) { iB--; renderB(true) } })
+
+// C
+let openC = null
+function renderC() {
+  const el = document.getElementById('wc')
+  el.innerHTML = head(`<span class="count">${A.length}</span>`) + `<ul class="bl scroll">${A.map((a) => `
+    <li><button data-id="${a.id}"><span class="l1">${a.isNew ? '<span class="new" title="Non ancora letta"></span>' : ''}<span class="cat ${a.cat}">${CAT[a.cat]}</span><span class="t">${a.title}</span></span><span class="meta">${a.date}</span><span class="ex">${a.body.split('\n')[0]}</span></button></li>`).join('')}</ul>
+    <div class="rd" id="rd" aria-hidden="true"></div>`
+  el.querySelectorAll('.bl button').forEach((b) => b.onclick = () => openReader(+b.dataset.id))
+}
+function openReader(id) {
+  const a = A.find((x) => x.id === id); a.isNew = false; openC = id
+  renderC()
+  const rd = document.getElementById('rd')
+  rd.innerHTML = `<div class="rh"><button class="back" aria-label="Torna a tutte le comunicazioni">${I.left}Tutte</button><span style="flex:1"></span>${staffActs(a)}</div>
+    <div class="rb scroll"><div style="display:flex;gap:8px;align-items:center"><span class="cat ${a.cat}">${CAT[a.cat]}</span><span class="meta">${a.by} · ${a.date}</span></div><div class="t">${a.title}</div><p class="body">${a.body}</p></div>`
+  requestAnimationFrame(() => { rd.classList.add('open'); rd.setAttribute('aria-hidden', 'false'); rd.querySelector('.back').focus() })
+  rd.querySelector('.back').onclick = () => { rd.classList.remove('open'); rd.setAttribute('aria-hidden', 'true'); setTimeout(() => { openC = null; renderC() }, 280) }
+}
+
+renderA(); renderB(false); renderC()
+document.querySelectorAll('[data-set]').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('[data-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+  document.querySelectorAll('section[data-v]').forEach((s) => s.hidden = s.dataset.v !== b.dataset.set)
+})
+document.getElementById('staff').onclick = (e) => { const on = document.body.classList.toggle('staff'); e.currentTarget.setAttribute('aria-pressed', String(on)) }
+document.getElementById('theme').onclick = (e) => { const d = document.documentElement.dataset.theme !== 'dark'; document.documentElement.dataset.theme = d ? 'dark' : 'light'; e.currentTarget.setAttribute('aria-pressed', String(d)) }
+</script>
+</body>
+</html>
